@@ -1,0 +1,5 @@
+{
+  "allow": [
+    { "glob": "services/speed-networking/networkingGoalIntent.ts", "group": "B", "reason": "speed networking (customer product runtime): an attendee's networking goal, personal data, is read into labels by Workers AI on this Cloudflare account only, capped at 50,000 neurons a month with a keyword fallback; the plan's free lanes may train on that text; pending her ruling" }
+  ]
+}

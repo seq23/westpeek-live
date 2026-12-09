@@ -130,7 +130,7 @@
     "tier4:live-provider-operational-proof": "node scripts/tier4_live_provider_operational_proof.mjs",
     "tier4:real-provider-journey-probe": "node scripts/tier4_real_provider_journey_probe.mjs",
     "typecheck": "tsc --noEmit",
-    "validate": "npm run validate:authenticated-usability && npm run typecheck && npm run lint && npm run test && npm run validate:v5-hard && npm run validate:v7 && npm run validate:deploy-parity",
+    "validate": "npm run -s model-plan:check && npm run validate:authenticated-usability && npm run typecheck && npm run lint && npm run test && npm run validate:v5-hard && npm run validate:v7 && npm run validate:deploy-parity",
     "validate:access-boundaries": "node scripts/validate_access_boundary_contract.js",
     "validate:access-codes-contract": "node scripts/validate_access_codes_contract.js",
     "validate:access-codes-vault-contract": "node scripts/validate_access_codes_vault_contract.js",
@@ -206,7 +206,8 @@
     "validate:env": "node scripts/validate-env.mjs",
     "validate:shelf-email-assets-house-defaults": "node scripts/validate_shelf_email_assets_and_house_defaults.js",
     "validate:v5-publishing": "node scripts/validate_v5_publishing.js",
-    "validate:attendee-roster-contract": "node scripts/validate_attendee_roster_contract.js"
+    "validate:attendee-roster-contract": "node scripts/validate_attendee_roster_contract.js",
+    "model-plan:check": "node node_modules/search-loop/bin/model-call-check.mjs --allow model-plan.allow.json"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",
@@ -235,6 +236,7 @@
     "eslint-config-next": "16.4.6",
     "miniflare": "^4.20260515.0",
     "postcss": "8.5.33",
+    "search-loop": "github:seq23/search-loop#v1.22.0",
     "tailwindcss": "3.4.13",
     "typescript": "5.6.3",
     "vitest": "4.1.12",
