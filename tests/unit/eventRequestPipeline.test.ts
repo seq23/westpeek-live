@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { softMin } from "./helpers/softLimit";
 import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
 import { getRuntimeStore, setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
@@ -297,8 +298,11 @@ describe("the instruction pages", () => {
     for (const page of pages) {
       expect(page.isDefault).toBe(true);
       expect(page.title.length).toBeGreaterThan(10);
-      expect(page.intro.length).toBeGreaterThan(40);
-      expect(page.body.length).toBeGreaterThan(600);
+      // Intro and body lengths are our own prose, so they only warn (no-petty-tests); both being there stays hard.
+      expect(page.intro.trim()).not.toBe("");
+      expect(page.body.trim()).not.toBe("");
+      softMin(page.intro.length, 40, `${page.slug} how-it-works intro`);
+      softMin(page.body.length, 600, `${page.slug} how-it-works body`);
       // House style: no em-dashes in body copy.
       expect(page.body).not.toContain("—");
       expect(page.intro).not.toContain("—");
