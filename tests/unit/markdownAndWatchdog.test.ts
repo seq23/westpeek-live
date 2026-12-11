@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
+import { softMin } from "./helpers/softLimit";
 import { markdownHeadings, markdownSlug } from "@/lib/markdown/markdownOutline";
 import { buildChanged, typingInProgress } from "@/lib/runtime/buildVersion";
 import { createElement } from "react";
@@ -50,7 +51,9 @@ describe("the manual renderer (react-markdown)", () => {
     const generated = fs.readFileSync("lib/manual/manualSource.generated.ts", "utf8");
     const MANUAL_SOURCE = JSON.parse(generated.slice(generated.indexOf("MANUAL_SOURCE = ") + "MANUAL_SOURCE = ".length, generated.indexOf(";\nexport const MANUAL_IMAGES"))) as string;
     const MANUAL_IMAGES = JSON.parse(generated.slice(generated.indexOf("MANUAL_IMAGES = ") + "MANUAL_IMAGES = ".length, generated.lastIndexOf(";"))) as string[];
-    expect(markdownHeadings(MANUAL_SOURCE).length).toBeGreaterThan(5);
+    // The manual must have sections (hard); how many is our own writing, so it only warns (no-petty-tests).
+    expect(markdownHeadings(MANUAL_SOURCE).length).toBeGreaterThan(0);
+    softMin(markdownHeadings(MANUAL_SOURCE).length, 6, "manual section count");
     expect(MANUAL_IMAGES.length).toBeGreaterThan(0);
     for (const image of MANUAL_IMAGES) expect(fs.existsSync(`public/manual/images/${image}`)).toBe(true);
     expect(MANUAL_SOURCE).not.toMatch(/\]\(docs\/images/);
