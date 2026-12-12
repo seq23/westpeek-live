@@ -149,6 +149,7 @@ export async function EventRegistration({ slug, prefillEmail = "", waitSeconds }
               <input id={String(field)} name={String(field)} required={Boolean(required)} aria-required={Boolean(required)} type={String(type)} placeholder={String(placeholder)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-brand-orange" />
             </div>
           ))}
+          <p className="text-xs text-slate-600" data-testid="registration-recording-notice">This event may be recorded, and clips may appear on the host&rsquo;s and its sponsors&rsquo; channels. Watching and chat never put you on camera. If you&rsquo;d rather not appear, stay off camera and off stage.</p>
           <button type="submit" className="w-full rounded-xl bg-slate-950 px-4 py-3 font-semibold text-white">Submit registration</button>
         </div>
       </form>
