@@ -2,6 +2,10 @@
 
 This repository is governed by the user's local Repo Operator system.
 
+## Docs first
+
+Before using a library, framework, API or cloud service, read its current official docs for the version in this repo's lockfile or pins: the vendor's docs site, its `llms.txt` or `--help`; for Anthropic and Claude docs, the Claude Docs MCP when it is connected. Never write against memory of an API. Cite the doc URL in the PR body.
+
 ## Source of authority
 
 1. Read this repository's existing authority files first (`AGENTS.md`, `REPO_IDENTITY.md`, `*AUTHORITY*.md`, `*GOVERNANCE*.md`, `*RUNBOOK*.md`, `_repo_update_contract.json`, `_repo_validation_matrix.json`, `_repo_lifecycle_profile.json`).
