@@ -23,6 +23,15 @@ async function overflow(page: Page) {
   return page.evaluate(() => {
     const width = window.innerWidth;
     const offenders = Array.from(document.querySelectorAll("body *"))
+      .filter((el) => {
+        // Only what can widen the page: not inside a closed menu, not inside a box that clips or scrolls itself.
+        for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+          if (up.tagName === "DETAILS" && !(up as HTMLDetailsElement).open && !(el.parentElement === up && el.tagName === "SUMMARY")) return false;
+          const style = getComputedStyle(up);
+          if (style.overflowX !== "visible") return false;
+        }
+        return true;
+      })
       .map((el) => ({ el, right: Math.round(el.getBoundingClientRect().right) }))
       .filter((item) => item.right > width + 1)
       .sort((a, b) => b.right - a.right)
