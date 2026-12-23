@@ -20,7 +20,7 @@ describe("links to API routes", () => {
   it("none is a next/link <Link>", () => {
     const all = [...files(join(process.cwd(), "components")), ...files(join(process.cwd(), "app"))];
     expect(all.length).toBeGreaterThan(100);
-    const bad = all.filter((f) => /<Link\b[^>]*href=(?:"|\{`|\{")\/api\//s.test(readFileSync(f, "utf8")));
+    const bad = all.filter((f) => /<Link\b[^>]*href=(?:"|\{`|\{")\/api\//.test(readFileSync(f, "utf8")));
     expect(bad).toEqual([]);
   });
 });
