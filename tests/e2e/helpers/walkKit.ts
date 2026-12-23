@@ -240,6 +240,7 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
       };
       const path: string[] = [];
       let node: Element = document.body;
+      const width = root.scrollWidth;
       for (let depth = 0; depth < 12; depth++) {
         let best: { el: HTMLElement; width: number } | null = null;
         for (const child of Array.from(node.children) as HTMLElement[]) {
