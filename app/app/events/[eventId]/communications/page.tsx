@@ -1,5 +1,6 @@
 import { ManageEventTabs } from "@/components/events/ManageEventTabs";
 import { EventEmailCenter } from "@/components/email/EventEmailCenter";
+import { MilesRemindersPanel } from "@/components/miles/MilesRemindersPanel";
 import { SafeSection } from "@/components/system/SafeSection";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 
@@ -21,6 +22,7 @@ export default async function EventCommunicationsPage({ params, searchParams }: 
     <div className="space-y-6">
       <ManageEventTabs eventId={eventId} />
       <SafeSection label="Communications" render={() => EventEmailCenter({ eventId, sent: query?.sent, workflowSent: query?.workflow, error: query?.emailError })} />
+      <SafeSection label="Miles reminders" render={() => MilesRemindersPanel({ eventId })} />
     </div>
   );
 }

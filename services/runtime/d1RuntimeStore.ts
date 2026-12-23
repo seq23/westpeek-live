@@ -1,4 +1,4 @@
-import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesTemplateApproval } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import { getDbClient } from "@/lib/d1/binding";
 import type { DbClient } from "@/lib/d1/query";
@@ -23,7 +23,7 @@ import type { SupplierEventLink, SupplierKind, SupplierRateKind, SupplierRecord,
 import type { EmailGroupSend, EmailUnsubscribeRecord } from "@/types/emailAudience";
 import type { EmailSendLog } from "@/types/emailProduction";
 import type { EventTemplateRecord } from "@/types/eventTemplates";
-import { emptyRuntimeSnapshot, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6ShowTimerRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
+import { emptyRuntimeSnapshot, MILES_SEND_TRIES, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6ShowTimerRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
 
 
 function mapLiveChatMessage(row: Record<string, unknown>): LiveChatMessage {
@@ -845,6 +845,51 @@ export class D1RuntimeStore implements RuntimeStore {
     const { data, error } = await this.client.from("miles_client_memory").select("*").eq("client_id", clientId).order("created_at", { ascending: false }).limit(limit);
     if (error) fail(`miles_client_memory read: ${error.message}`);
     return ((data || []) as Array<Record<string, unknown>>).map((row): MilesClientMemory => ({ id: String(row.id), clientId: String(row.client_id), eventId: String(row.event_id), eventName: String(row.event_name || ""), asked: String(row.asked || ""), createdAt: String(row.created_at || "") }));
+  }
+
+  async listMilesApprovals() {
+    const { data, error } = await this.client.from("miles_template_approvals").select("*");
+    if (error) fail(`miles_template_approvals read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map((row): MilesTemplateApproval => ({ id: String(row.id) as MilesTemplateApproval["id"], textHash: String(row.text_hash), approved: Number(row.approved) === 1, changedBy: String(row.changed_by), changedAt: String(row.changed_at) }));
+  }
+
+  async setMilesApproval(approval: MilesTemplateApproval) {
+    const { error } = await this.client.from("miles_template_approvals").upsert({ id: approval.id, text_hash: approval.textHash, approved: approval.approved ? 1 : 0, changed_by: approval.changedBy, changed_at: approval.changedAt }, { onConflict: "id" });
+    if (error) fail(`miles_template_approvals: ${error.message}`);
+  }
+
+  async claimMilesSend(send: Pick<MilesSend, "id" | "eventId" | "rung" | "createdAt">) {
+    const { results } = await this.client.db
+      .prepare(`INSERT INTO miles_sends (id, event_id, rung, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)
+        ON CONFLICT (id) DO UPDATE SET status = 'claimed', attempts = miles_sends.attempts + 1, reason = NULL, updated_at = excluded.updated_at
+        WHERE miles_sends.status = 'failed' AND miles_sends.attempts < ?5
+        RETURNING id`)
+      .bind(send.id, send.eventId, send.rung, send.createdAt, MILES_SEND_TRIES)
+      .all<{ id: string }>();
+    return results.length === 1;
+  }
+
+  async settleMilesSend(send: Pick<MilesSend, "id" | "reason" | "updatedAt"> & { status: "sent" | "failed" }) {
+    const { error } = await this.client.from("miles_sends").update({ status: send.status, reason: send.reason ?? null, updated_at: send.updatedAt }).eq("id", send.id);
+    if (error) fail(`miles_sends settle: ${error.message}`);
+  }
+
+  async listMilesSends(eventId: string) {
+    const { results } = await this.client.db.prepare("SELECT * FROM miles_sends WHERE event_id = ?").bind(eventId).all<Record<string, unknown>>();
+    return results.map((row): MilesSend => ({ id: String(row.id), eventId: String(row.event_id), rung: String(row.rung), status: String(row.status) as MilesSend["status"], attempts: Number(row.attempts), reason: row.reason ? String(row.reason) : undefined, createdAt: String(row.created_at), updatedAt: String(row.updated_at) }));
+  }
+
+  async getMilesCheck() {
+    const { data, error } = await this.client.from("miles_checks").select("*").eq("id", "reminders").maybeSingle();
+    if (error) fail(`miles_checks read: ${error.message}`);
+    if (!data) return undefined;
+    const row = data as Record<string, unknown>;
+    return { ranAt: String(row.ran_at), sent: Number(row.sent), failed: Number(row.failed), note: String(row.note || "") } satisfies MilesCheck;
+  }
+
+  async setMilesCheck(check: MilesCheck) {
+    const { error } = await this.client.from("miles_checks").upsert({ id: "reminders", ran_at: check.ranAt, sent: check.sent, failed: check.failed, note: check.note }, { onConflict: "id" });
+    if (error) fail(`miles_checks: ${error.message}`);
   }
 
   appendEmailEvent(event: V6EmailRuntimeEvent) {

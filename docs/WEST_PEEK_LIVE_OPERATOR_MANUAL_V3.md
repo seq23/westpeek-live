@@ -343,7 +343,8 @@ is an AI assistant, says so first, and cannot agree to prices, packages, schedul
   prices. Miles reads it back word for word. Left empty, he sends the sponsor to a person.
 - **Phone alerts:** **Settings → Show alerts on your phone**. On an iPhone, first add West Peek Live to
   the Home Screen and open it from there. Press *Send a test alert*; the page shows how many seconds it
-  took. It buzzes for two things only: an ask that belongs to Scooter, and a high or critical incident.
+  took. It buzzes for three things only: an ask that belongs to Scooter, a high or critical incident, and
+  a reminder Miles could not send.
 - **Email:** the owner also gets an email if their address is on the team list in Settings.
 - **A returning client** sees what they last asked for, on an earlier event of theirs, when they tap
   *Talk to a person*. Only that client sees it. Legal asks and anything about money are left out.
@@ -351,6 +352,32 @@ is an AI assistant, says so first, and cannot agree to prices, packages, schedul
   **Settings** show the caps, what was spent this month, and **Stop Miles's AI**. Anyone on shift can
   press stop; only the owner or signed-in staff can allow it again. The buttons and the show timers
   keep working either way.
+
+### Reminders and the morning report
+
+Miles can email people on a timer. **He sends nothing until two people have said yes:**
+
+1. **The words.** **Settings → Miles · AI producer: emails** shows all five emails word for word. Each
+   one is a draft until someone with the owner login (Scooter or Sequoia) presses *Approve these words*. If the
+   words are ever edited, the approval is gone and has to be given again. *Send Sequoia a TEST* mails one
+   copy with made-up details to Sequoia's address on the team list, and to nobody else.
+2. **The event.** On the event's **Communications** page, *Switch reminders on*. The owner or signed-in
+   staff can switch on; anyone on shift can switch off.
+
+| Who | When |
+|---|---|
+| Speakers | 48 hours before (tech check, unless they passed it), 2 hours, 15 minutes |
+| Sponsors | 48 hours and 1 hour before, with their signed package word for word |
+| Registered attendees | 24 hours and 10 minutes before, with a one-tap unsubscribe |
+| The client | 8:00 the next morning in the event's time zone: the figures, what ran late, and replays |
+| Scooter (Sequoia for West Peek's own events) | the same morning: a short recap with open asks and the show clock log |
+
+- A speaker with their own segment is reminded before that segment, not before the show.
+- A sponsor with no package typed in is not written to. The page names them; add the package and the
+  next check sends it, if there is still time.
+- Miles checks every five minutes. A reminder that is too late to be useful is not sent. Each email is
+  tried three times. If the day's email allowance cannot hold everyone, nobody is sent that one.
+- Recordings are not connected yet, so the report links the replay page and says none is ready.
 
 ## 7. If you are a SPECIAL GUEST — speaker, sponsor, VIP, client
 

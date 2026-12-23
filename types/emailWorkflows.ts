@@ -25,7 +25,10 @@ export type EmailWorkflowType =
   // Miles hands an ask to Scooter or Sequoia (migration 0011). Internal only: it never goes to a guest.
   | "miles_handoff"
   // Miles's AI spend reached 80% or 100% of a cap (migration 0012). Internal only.
-  | "miles_cap";
+  | "miles_cap"
+  // Miles's reminder ladder and morning report (migration 0013): approved wording only, event switch on.
+  | "miles_reminder"
+  | "miles_report";
 
 export interface EmailWorkflowPayload {
   agencyId?: string;
@@ -37,6 +40,8 @@ export interface EmailWorkflowPayload {
   eventName?: string;
   recipientName?: string;
   actionUrl?: string;
+  /** The words on the button; "Open task" when absent. */
+  actionLabel?: string;
   dueAt?: string;
   summary?: string;
 }

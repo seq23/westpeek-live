@@ -15,6 +15,8 @@ export interface ProductionEmailRequest {
   recipient: ProductionEmailRecipient;
   subject: string;
   html: string;
+  /** A sender name of its own, on the verified domain; absent means the house address. */
+  from?: string;
   text: string;
   actionUrl?: string;
   metadata?: Record<string, unknown>;

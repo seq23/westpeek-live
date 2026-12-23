@@ -18,7 +18,7 @@ import type { EventRequestBotCheck, EventRequestRecord } from "@/types/eventRequ
 import type { HowItWorksAudience, HowItWorksPageRecord } from "@/types/howItWorks";
 import type { EventGuestStateRecord, SpecialGuestProfile, SpecialGuestRole } from "@/types/specialGuest";
 import type { SpeedNetworkingMatchRecord, SpeedNetworkingQueueEntry } from "@/types/speedNetworking";
-import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSpend } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesSpend, MilesTemplateApproval } from "@/types/miles";
 
 export interface V5AccessAttemptRuntimeEvent {
   id: string;
@@ -160,6 +160,9 @@ export interface V6RuntimeSnapshot {
   milesAiCalls?: MilesAiCall[];
   milesCapAlerts?: string[];
   milesClientMemory?: MilesClientMemory[];
+  milesApprovals?: MilesTemplateApproval[];
+  milesSends?: MilesSend[];
+  milesCheck?: MilesCheck;
   stageStreamStates: StageStreamState[];
   eventBackupRooms: EventBackupRoomRecord[];
   eventCodeHistory: SupersededCodeRecord[];
@@ -190,6 +193,9 @@ export interface V6RuntimeSnapshot {
 }
 
 export type RuntimeStoreKind = "d1" | "file";
+
+/** One email is tried this many times, then left as failed. */
+export const MILES_SEND_TRIES = 3;
 
 export interface RuntimeStore {
   /** Explicit, because class names are minified in the Worker bundle and cannot identify the store. */
@@ -240,6 +246,15 @@ export interface RuntimeStore {
   appendMilesClientMemory(memory: MilesClientMemory): Promise<void>;
   /** One client's rows, newest first. */
   listMilesClientMemory(clientId: string, limit: number): Promise<MilesClientMemory[]>;
+  // Miles's reminders and morning report (migration 0013).
+  listMilesApprovals(): Promise<MilesTemplateApproval[]>;
+  setMilesApproval(approval: MilesTemplateApproval): Promise<void>;
+  /** True when this caller may send it: nobody has yet, or the last try failed and tries are left. One step. */
+  claimMilesSend(send: Pick<MilesSend, "id" | "eventId" | "rung" | "createdAt">): Promise<boolean>;
+  settleMilesSend(send: Pick<MilesSend, "id" | "reason" | "updatedAt"> & { status: "sent" | "failed" }): Promise<void>;
+  listMilesSends(eventId: string): Promise<MilesSend[]>;
+  getMilesCheck(): Promise<MilesCheck | undefined>;
+  setMilesCheck(check: MilesCheck): Promise<void>;
   appendEmailEvent(event: V6EmailRuntimeEvent): Promise<V6EmailRuntimeEvent>;
   appendRegistration(event: V6RegistrationRuntimeEvent): Promise<V6RegistrationRuntimeEvent>;
   upsertAttendeeProfile(profile: AttendeeProfile): Promise<AttendeeProfile>;

@@ -12,6 +12,9 @@ import { isMilesSurface, mintVisitor, resolveMilesAsker } from "@/services/miles
 import { addPhone, getPushKeys, sendAlert, turnOffPhone } from "@/services/miles/alerts";
 import { notifyOwner } from "@/services/miles/notifyOwner";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
+import { setRemindersOn } from "@/services/miles/reminders";
+import { sendTemplateTest } from "@/services/miles/templateTest";
+import { setTemplateApproval } from "@/services/miles/templates";
 import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
 
 const DOWN = "I can't answer right now. Please email info@westpeek.ventures and a person will help.";
@@ -163,4 +166,48 @@ export async function setMilesStoppedAction(_: FormResult | undefined, formData:
   }
   for (const path of ["/app/settings", "/app/capacity"]) revalidatePath(path);
   return { ok: true, message: stopped ? "Stopped. Miles makes no AI calls." : "Allowed again, inside the cap in force." };
+}
+
+/**
+ * Yes, or no longer, to the exact words of one email. A partner's call (Scooter or Sequoia), so it takes
+ * the owner login; staff and operators cannot. Anyone in the workspace can take a yes back.
+ */
+export async function approveMilesTemplateAction(_: FormResult | undefined, formData: FormData): Promise<FormResult> {
+  const approved = field(formData, "approved") === "yes";
+  const actor = await getWorkspaceActor();
+  if (!actor || (approved && actor.kind !== "owner")) return { ok: false, message: approved ? "Only the owner login (Scooter or Sequoia) can approve this." : "Sign in to the workspace to stop this email." };
+  try {
+    const result = await setTemplateApproval({ id: field(formData, "template"), textHash: field(formData, "textHash"), approved, changedBy: actor.label });
+    if (!result.ok) return { ok: false, message: result.error };
+  } catch {
+    return { ok: false, message: approved ? "That was not saved. Nothing will send." : "The stop was NOT saved. Press it again." };
+  }
+  revalidatePath("/app/settings");
+  return { ok: true, message: approved ? "Approved. It sends only for events with reminders switched on." : "Stopped. This email no longer sends." };
+}
+
+/** One TEST copy to Sequoia's address on the team list. The form takes no address, so it can go nowhere else. */
+export async function testMilesTemplateAction(_: FormResult | undefined, formData: FormData): Promise<FormResult> {
+  if (!(await getSettingsActor())) return { ok: false, message: "Only the owner or signed-in staff can send a test." };
+  try {
+    return await sendTemplateTest(field(formData, "template"));
+  } catch {
+    return { ok: false, message: "The test did not go out. Try again." };
+  }
+}
+
+/** One event's switch. Turning it on follows Settings; anyone in the workspace can turn it off. */
+export async function setMilesRemindersAction(_: FormResult | undefined, formData: FormData): Promise<FormResult> {
+  const on = field(formData, "on") === "yes";
+  const eventId = field(formData, "eventId");
+  const actor = on ? await getSettingsActor() : await getWorkspaceActor();
+  if (!actor) return { ok: false, message: on ? "Only the owner or signed-in staff can switch reminders on." : "Sign in to the workspace to switch reminders off." };
+  try {
+    const result = await setRemindersOn({ eventId, on, changedBy: actor.label });
+    if (!result.ok) return { ok: false, message: result.error };
+  } catch {
+    return { ok: false, message: on ? "That was not saved. Reminders are still off." : "The switch was NOT saved. Press it again." };
+  }
+  revalidatePath(`/app/events/${eventId}/communications`);
+  return { ok: true, message: on ? "On. Miles sends the approved emails for this event." : "Off. Miles sends nothing more for this event." };
 }

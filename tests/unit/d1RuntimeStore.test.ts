@@ -142,6 +142,32 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(await store.listMilesClientMemory("client-acme", 10)).toEqual([memory]);
   });
 
+  it("lets one check at a time send an email, retries a failure twice, and keeps the yeses (migration 0013)", async () => {
+    // As deployed: no wording is approved and no check has run.
+    expect(await store.listMilesApprovals()).toEqual([]);
+    expect(await store.getMilesCheck()).toBeUndefined();
+    const approval = { id: "speaker_call" as const, textHash: "hash-1", approved: true, changedBy: "Owner", changedAt: T0 };
+    await store.setMilesApproval(approval);
+    await store.setMilesApproval({ ...approval, approved: false, changedAt: T1 });
+    expect(await store.listMilesApprovals()).toEqual([{ ...approval, approved: false, changedAt: T1 }]);
+
+    const claim = (id: string, createdAt = T0) => store.claimMilesSend({ id, eventId: "evt-a", rung: "speaker-2h", createdAt });
+    expect((await Promise.all(Array.from({ length: 10 }, () => claim("send-1")))).filter(Boolean)).toHaveLength(1);
+    for (const attempts of [1, 2, 3]) {
+      await store.settleMilesSend({ id: "send-1", status: "failed", reason: "503", updatedAt: T1 });
+      expect((await store.listMilesSends("evt-a"))[0]).toEqual({ id: "send-1", eventId: "evt-a", rung: "speaker-2h", status: "failed", attempts, reason: "503", createdAt: T0, updatedAt: T1 });
+      expect(await claim("send-1", T2)).toBe(attempts < 3);
+    }
+    expect(await claim("send-2")).toBe(true);
+    await store.settleMilesSend({ id: "send-2", status: "sent", updatedAt: T1 });
+    expect(await claim("send-2")).toBe(false);
+    expect(await store.listMilesSends("evt-b")).toEqual([]);
+
+    await store.setMilesCheck({ ranAt: T0, sent: 1, failed: 0, note: "" });
+    await store.setMilesCheck({ ranAt: T1, sent: 0, failed: 2, note: "down" });
+    expect(await store.getMilesCheck()).toEqual({ ranAt: T1, sent: 0, failed: 2, note: "down" });
+  });
+
   it("keeps a per-event incident log with source, reporter and resolution (migration 0007)", async () => {
     await store.appendIncident({ id: "inc-2", eventId: EVENT, title: "Stage moved to Daily", severity: "critical", status: "open", ownerRole: "system", details: "auto", createdAt: T1, source: "automatic", reportedBy: "Logged by the app" });
     await store.appendIncident({ id: "inc-other", eventId: "evt-other", title: "Elsewhere", severity: "low", status: "open", ownerRole: "crew", details: "", createdAt: T2 });
