@@ -85,6 +85,32 @@ function appUrl() {
   return (getEnv().NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 }
 
+/** One link a minute and five an hour to any one inbox, whoever asks and from wherever. */
+export const RETURN_LINK_PER_MINUTE = 1;
+export const RETURN_LINK_PER_HOUR = 5;
+
+/**
+ * The per-recipient send limit. The ledger is the keyed recent-timestamps row the runtime store
+ * already keeps (the chat flood guard's table, under a `return-link:` key of its own: it holds only
+ * a hash and times). An attempt is written down BEFORE the mail goes, so a slow or failing provider
+ * cannot be used to send more. A store that cannot be read or written refuses: unsure is "do not mail".
+ */
+async function mayMailThisRecipient(store: ReturnType<typeof getRuntimeStore>, eventId: string, emailHash: string, now: Date): Promise<boolean> {
+  const key = `return-link:${eventId}:${emailHash}`;
+  try {
+    const row = await store.getLiveChatRateState(key);
+    const nowMs = now.getTime();
+    const recent = (row?.recentPostsAt || []).map((at) => Date.parse(at)).filter((ms) => Number.isFinite(ms) && ms > nowMs - 3_600_000 && ms <= nowMs + 60_000);
+    if (recent.filter((ms) => ms > nowMs - 60_000).length >= RETURN_LINK_PER_MINUTE) return false;
+    if (recent.length >= RETURN_LINK_PER_HOUR) return false;
+    const stamps = [now.toISOString(), ...recent.map((ms) => new Date(ms).toISOString())].slice(0, RETURN_LINK_PER_HOUR);
+    await store.setLiveChatRateState({ key, eventId, attendeeId: emailHash, recentPostsAt: stamps, updatedAt: now.toISOString() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * "I already registered": counts the ask, and when the address is a registration for this event
  * emails it a link. The answer is `asked` either way, and also when the email could not be sent:
@@ -100,11 +126,15 @@ export async function requestReturnLink(input: { eventId: string; email: string;
 
   const secret = getV5AccessCookieSecret();
   if (!secret) return { status: "asked" };
+  // The limiter let this ask through only because it is down: nothing is mailed on that footing.
+  if ("degraded" in gate && gate.degraded) return { status: "asked" };
   const store = getRuntimeStore();
-  const existing = await store.getAttendeeProfileByEmailHash(input.eventId, await sha256Hex(email)).catch(() => undefined);
+  const emailHash = await sha256Hex(email);
+  const existing = await store.getAttendeeProfileByEmailHash(input.eventId, emailHash).catch(() => undefined);
   if (!existing || existing.status !== "active") return { status: "asked" };
 
   const now = input.now || new Date();
+  if (!(await mayMailThisRecipient(store, input.eventId, emailHash, now))) return { status: "asked" };
   const token = await signReturnToken({ eventId: input.eventId, attendeeId: existing.attendeeId, expiresAtMs: now.getTime() + RETURN_LINK_MINUTES * 60_000, secret });
   if (!token) return { status: "asked" };
   const link = `${appUrl()}/api/attendee-return?token=${encodeURIComponent(token)}`;

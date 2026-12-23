@@ -58,7 +58,7 @@ const restore = check("services/attendees/attendeeReturnService.ts", [
   "export async function redeemReturnToken",
   'gate: "attendee_return"',
   'takeGateAttempt({ ip: input.ip, scope: input.eventId, gate: "attendee_return" })',
-  "getAttendeeProfileByEmailHash(input.eventId, await sha256Hex(email))",
+  "getAttendeeProfileByEmailHash(input.eventId, emailHash)",
   "upsertContactFromProfile(profile)",
   'createAttendeeSession(profile, { assurance: "email_restored" })',
   "RETURN_LINK_MINUTES = 15",
@@ -72,7 +72,8 @@ if (restore.indexOf("takeGateAttempt(") > restore.indexOf("getAttendeeProfileByE
 // The only session this path may create is the one after a verified link: not in the request half.
 const requestHalf = restore.slice(restore.indexOf("export async function requestReturnLink"), restore.indexOf("export async function redeemReturnToken"));
 if (requestHalf.includes("createAttendeeSession(")) throw new Error("Asking for a link must never create a session; only opening a verified link may.");
-const action = check("lib/actions/attendeeReturnActions.ts", ["restoreRegistrationOnThisDeviceAction", "requestIpHash", "ensureRuntimeEvent(eventId)", "requestReturnLink(", "?sent=1&email=${encodeURIComponent(", "?wait=${outcome.retryInSeconds}"]);
+const action = check("lib/actions/attendeeReturnActions.ts", ["restoreRegistrationOnThisDeviceAction", "requestIpHash", "ensureRuntimeEvent(eventId)", "requestReturnLink(", "?sent=1`", "?wait=${outcome.retryInSeconds}"]);
+if (/[?&]email=/.test(action)) throw new Error("The form action must not put the address in a URL.");
 if (/createAttendeeSession|restoreAttendeeOnThisDevice/.test(action)) throw new Error("The form action must only ask for a link; it may not create a session.");
 const route = check("app/api/attendee-return/route.ts", ["redeemReturnToken({ token })", "registration_restored_on_new_device", "safeLocalPath(", '"Cache-Control", "no-store"']);
 if (/email: email|attendeeEmail|metadata: \{[^}]*\bemail\s*:[^}]*\}/.test(route.split("recordAnalyticsEvent({")[1] || "")) throw new Error("Analytics for a return must not carry the address.");
@@ -89,7 +90,7 @@ check("components/venue/RegistrationContinuityNote.tsx", ["getAttendeeSessionSta
 check("components/venue/ReturningAttendeeForm.tsx", ["restoreRegistrationOnThisDeviceAction", "returning-attendee-email", "Email me a link", "returning-attendee-sent"]);
 check("components/venue/VenueLobbyDashboard.tsx", ["RegistrationContinuityNote", "justReturned"]);
 check("components/venue/PublicEventPage.tsx", ["ReturningAttendeeForm", "registeredForWords(sessionDays)", "prefillEmail", "registration-lifetime-note"]);
-check("app/events/[slug]/register/page.tsx", ["prefillEmail", "waitSeconds", "linkSent"]);
+check("app/events/[slug]/register/page.tsx", ["waitSeconds", "linkSent"]);
 check("types/attendeeSession.ts", ["AttendeeSessionAssurance", '"email_restored"']);
 check("tests/unit/registrationContinuity.test.ts", ["no privileged state crosses an unverified email", "cannot be used to enumerate who registered", "a typed email alone never restores", "matched and healed", "an expired session gets the way back"]);
 

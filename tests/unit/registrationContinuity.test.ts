@@ -29,7 +29,7 @@ import { redeemReturnToken, requestReturnLink } from "@/services/attendees/atten
 import { ATTENDEE_SESSION_COOKIE, createAttendeeSession, currentAttendeeMayHoldPrivilege, getAttendeeSessionStanding, getCurrentAttendeeProfile } from "@/services/attendees/attendeeSessionService";
 import { DEFAULT_ATTENDEE_SESSION_DAYS, RETURN_HINT_DAYS, clampSessionDays, dayWord, registeredForWords, remainingWords, sessionMaxAgeSeconds } from "@/services/attendees/attendeeSessionPolicy";
 import { grantVip, isVip } from "@/services/guests/vipGrantService";
-import { resetGateAttemptsForTests, GATE_ATTEMPTS_PER_WINDOW } from "@/services/access/gateAttemptLimiter";
+import { resetGateAttemptsForTests, setGateLimiterForTests, GATE_ATTEMPTS_PER_WINDOW } from "@/services/access/gateAttemptLimiter";
 import { sha256Hex } from "@/lib/security/portableCrypto";
 import type { AttendeeProfile } from "@/types/attendeeRegistration";
 
@@ -58,9 +58,12 @@ async function registerHere(email: string, extra: Record<string, unknown> = {}) 
 }
 
 /** Asks for the link and, when one was mailed, returns the token inside it (what the inbox holds). */
+let askClock = Date.now();
 async function askForLink(email: string, ip = "203.0.113.9") {
   const before = outbox.length;
-  const outcome = await requestReturnLink({ eventId: EVENT, email, ip });
+  // Each ask is a minute and a second after the last, so the per-inbox allowance is not what these tests are about.
+  askClock += 61_000;
+  const outcome = await requestReturnLink({ eventId: EVENT, email, ip, now: new Date(askClock) });
   const message = outbox.length > before ? outbox[outbox.length - 1] : undefined;
   const token = message ? decodeURIComponent(/token=([^\s"&]+)/.exec(message.text || "")?.[1] || "") : undefined;
   return { outcome, message, token };
@@ -85,6 +88,7 @@ describe("registration continuity: one browser, the next device, and the way bac
     outbox.length = 0;
     mail.fail = false;
     secretGone.on = false;
+    askClock = Date.now();
   });
   afterEach(() => { setRuntimeStoreForTests(undefined); resetGateAttemptsForTests(); fs.rmSync(tempDir, { recursive: true, force: true }); });
 
@@ -141,8 +145,8 @@ describe("registration continuity: one browser, the next device, and the way bac
     expect(await refused(`${eventId}.${attendeeId}.${exp}.`)).toBe("refused");
     expect(await refused("")).toBe("refused");
     expect(await refused("a.b.c")).toBe("refused");
-    // Expired: the same good token, a minute past fifteen.
-    const late = await redeemReturnToken({ token: token!, now: new Date(Date.now() + 16 * 60_000) });
+    // Expired: the same good token, a minute past the fifteen.
+    const late = await redeemReturnToken({ token: token!, now: new Date(Date.now() + 17 * 60_000) });
     expect(late).toEqual({ status: "refused", reason: "expired" });
     // No signing key on the server: nothing is mailed and nothing is accepted.
     secretGone.on = true;
@@ -192,6 +196,83 @@ describe("registration continuity: one browser, the next device, and the way bac
     expect(jar.get(ATTENDEE_SESSION_COOKIE)).toBeUndefined();
     expect(await getRuntimeStore().getAttendeeProfileByEmailHash(EVENT, await sha256Hex("stranger@example.com"))).toBeUndefined();
     expect(JSON.stringify(stranger)).not.toMatch(/not registered|unknown|no such/i);
+  });
+
+  describe("one inbox cannot be flooded with links", () => {
+    const T0 = new Date("2026-12-22T12:00:00Z");
+    const at = (seconds: number) => new Date(T0.getTime() + seconds * 1000);
+    // A different asking address each time, so the per-address gate is never what stops a send.
+    const ask = (seconds: number, n = seconds) => requestReturnLink({ eventId: EVENT, email: "ada@example.com", ip: `198.51.100.${(n % 200) + 1}`, now: at(seconds) });
+
+    it("the second ask inside a minute sends nothing, and answers exactly like the first", async () => {
+      await registerHere("ada@example.com");
+      newDevice();
+      const first = await ask(0);
+      const second = await ask(30);
+      expect(outbox).toHaveLength(1);
+      expect(second).toEqual(first);
+      expect(await ask(61)).toEqual(first);
+      expect(outbox).toHaveLength(2);
+    });
+
+    it("the sixth ask inside an hour sends nothing, the seventh an hour later does", async () => {
+      await registerHere("ada@example.com");
+      newDevice();
+      const answers = [];
+      for (let i = 0; i < 6; i += 1) answers.push(await ask(i * 120));
+      expect(outbox).toHaveLength(5);
+      expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1);
+      expect(await ask(3700)).toEqual(answers[0]);
+      expect(outbox).toHaveLength(6);
+    });
+
+    it("another event's inbox and another address have their own allowance", async () => {
+      await registerHere("ada@example.com");
+      await registerHere("grace@example.com");
+      newDevice();
+      await ask(0);
+      await requestReturnLink({ eventId: EVENT, email: "grace@example.com", ip: "198.51.100.77", now: at(5) });
+      expect(outbox.map((m) => m.to)).toEqual(["ada@example.com", "grace@example.com"]);
+    });
+
+    it("a missed address is never counted: asking for strangers does not use anyone's allowance", async () => {
+      await registerHere("ada@example.com");
+      newDevice();
+      for (let i = 0; i < 4; i += 1) await requestReturnLink({ eventId: EVENT, email: "nobody@example.com", ip: `198.51.100.${i + 1}`, now: at(i) });
+      expect(outbox).toHaveLength(0);
+      await ask(10);
+      expect(outbox).toHaveLength(1);
+    });
+
+    it("with the limiter down, nothing is mailed and the answer is the same neutral one", async () => {
+      await registerHere("ada@example.com");
+      newDevice();
+      const normal = await ask(0);
+      outbox.length = 0;
+      const down = { limit: async () => { throw new Error("limiter down"); } };
+      setGateLimiterForTests(down, down);
+      try {
+        expect(await ask(300)).toEqual(normal);
+        expect(outbox).toHaveLength(0);
+      } finally {
+        setGateLimiterForTests("unset");
+      }
+    });
+
+    it("with the allowance record unreadable or unwritable, nothing is mailed", async () => {
+      await registerHere("ada@example.com");
+      newDevice();
+      const store = getRuntimeStore();
+      const normal = await ask(0);
+      outbox.length = 0;
+      const spy = vi.spyOn(store, "setLiveChatRateState").mockRejectedValue(new Error("D1_ERROR"));
+      expect(await ask(300)).toEqual(normal);
+      spy.mockRestore();
+      vi.spyOn(store, "getLiveChatRateState").mockRejectedValue(new Error("D1_ERROR"));
+      expect(await ask(600)).toEqual(normal);
+      expect(outbox).toHaveLength(0);
+      vi.restoreAllMocks();
+    });
   });
 
   it("an expired session gets the way back, not a blank form", async () => {

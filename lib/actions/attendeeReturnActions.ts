@@ -24,7 +24,7 @@ export async function restoreRegistrationOnThisDeviceAction(formData: FormData) 
   const email = normalizeReturnEmail(clean(formData.get("email")));
   if (!eventId) throw new Error("Returning to an event requires event identity.");
   const registerHref = `/events/${encodeURIComponent(slug)}/register`;
-  if (!email.includes("@")) redirect(`${registerHref}?email=${encodeURIComponent(email.slice(0, 254))}`);
+  if (!email.includes("@")) redirect(registerHref);
 
   // Same reason registration hydrates here: a server action can run in an isolate no page has warmed.
   await ensureRuntimeEvent(eventId);
@@ -33,5 +33,5 @@ export async function restoreRegistrationOnThisDeviceAction(formData: FormData) 
 
   if (outcome.status === "rate_limited") redirect(`${registerHref}?wait=${outcome.retryInSeconds}`);
   // Hit, miss and "could not send" all land here.
-  redirect(`${registerHref}?sent=1&email=${encodeURIComponent(email.slice(0, 254))}`);
+  redirect(`${registerHref}?sent=1`);
 }
