@@ -39,7 +39,7 @@ describe("VIP is code-bound", () => {
     expect(wrong.ok).toBe(false);
     expect(await isVip(eventId, "att-1")).toBe(false);
     // Case, spaces and dashes are forgiven, the way every other code is.
-    const right = await redeemVipCode(eventId, ` ${code.toLowerCase().replace(/-/g, " ")} `, { attendeeId: "att-1", name: "Cal" });
+    const right = await redeemVipCode(eventId, ` ${code!.toLowerCase().replace(/-/g, " ")} `, { attendeeId: "att-1", name: "Cal" });
     expect(right.ok).toBe(true);
     expect(await isVip(eventId, "att-1")).toBe(true);
     expect((await vipStandingFor(eventId, "att-1"))?.source).toBe("entered_code");
