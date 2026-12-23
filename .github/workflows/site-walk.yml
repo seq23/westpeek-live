@@ -28,8 +28,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # seq23/seq-bin PR "journeys: scroll every page the walk reaches (SCROLL_JUMP) and watch it for errors (WALK_ERROR)".
-  SEQ_BIN_REF: d87466bbda83fd05cb4d2822b570b0b211a7691d
+  # seq23/seq-bin main: journeys-lib from "journeys: scroll every walked page (SCROLL_JUMP) and watch it for errors (WALK_ERROR)" (#429, merged).
+  SEQ_BIN_REF: 649b7a527b3b2b2522612c0b74437cc60e9c0e18
 
 jobs:
   walk:

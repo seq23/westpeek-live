@@ -29,3 +29,13 @@ describe("the chat sheet that takes a phone's screen", () => {
     expect(src).toMatch(/removeEventListener\("keydown", onKey\)/);
   });
 });
+
+describe("the breakout room fits a 320 px screen", () => {
+  // The grid had no single-column track, so it took the width of its widest unbreakable content (page 349 px at 320 px).
+  const room = read("components/venue/BreakoutRoomExperience.tsx");
+  it("is one shrinkable column below xl, and its video panel and chat may shrink", () => {
+    expect(room).toMatch(/className="grid grid-cols-1 [^"]*xl:grid-cols-\[minmax\(0,1fr\)_24rem\]"/);
+    expect(room).toMatch(/<section className="wpl-as-authored min-w-0 /);
+    expect(read("components/venue/LiveRoomChat.tsx")).toMatch(/<aside className="flex min-w-0 /);
+  });
+});

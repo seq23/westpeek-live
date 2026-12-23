@@ -231,26 +231,32 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
   if (body.trim().split(/\s+/).length <= 8) problem(at, "the page has hardly any words on it");
   const w = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
   if (w.page > w.screen) {
-    // Name the widest elements past the screen edge, so the finding says what to fix.
-    const wide = await page.evaluate((screen) => {
-      const out: string[] = [];
-      for (const el of Array.from(document.body.querySelectorAll("*"))) {
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.right > screen + 1) {
-          // Only what really widens the page: skip an element a scroller or clip already holds, and one whose parent is past the edge too (the parent is the cause).
-          let held = false;
-          for (let up = el.parentElement; up && up !== document.body && !held; up = up.parentElement) {
-            const ox = getComputedStyle(up).overflowX;
-            if (ox !== "visible" && up.getBoundingClientRect().right <= screen + 1) held = true;
-          }
-          const parent = el.parentElement;
-          if (held || (parent && parent !== document.body && parent.getBoundingClientRect().right > screen + 1)) continue;
-          const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
-          out.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""} right=${Math.round(r.right)}`);
+    // Name what makes the page wide: hide parts one at a time and follow the part whose removal shrinks the page most, down to the element itself.
+    const wide = await page.evaluate(() => {
+      const root = document.documentElement;
+      const label = (el: Element) => {
+        const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
+        return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""}`;
+      };
+      const path: string[] = [];
+      let node: Element = document.body;
+      for (let depth = 0; depth < 12; depth++) {
+        let best: { el: HTMLElement; width: number } | null = null;
+        for (const child of Array.from(node.children) as HTMLElement[]) {
+          if (child.getBoundingClientRect().width === 0 && child.getBoundingClientRect().height === 0) continue;
+          const before = child.style.display;
+          child.style.display = "none";
+          const after = root.scrollWidth;
+          child.style.display = before;
+          if (after < width && (!best || after < best.width)) best = { el: child, width: after };
         }
+        if (!best) break;
+        node = best.el;
+        const r = node.getBoundingClientRect();
+        path.push(`${label(node)} (right ${Math.round(r.right)}, width ${Math.round(r.width)})`);
       }
-      return out.slice(0, 4);
-    }, w.screen).catch(() => [] as string[]);
+      return path.slice(-4);
+    }).catch(() => [] as string[]);
     problem(at, `scrolls sideways at ${settings.vpName}: page ${w.page} px, screen ${w.screen} px; past the edge: ${wide.join(" | ") || "unknown"}`);
   }
   // A person using a screen reader hears nothing for a button, link or field with no name.
