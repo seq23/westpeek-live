@@ -10,6 +10,7 @@ import { endShowForEvent } from "@/services/video/showEndService";
 import type { StageStreamSignal } from "@/types/stageStream";
 import { rungReadiness, type LadderSource } from "@/lib/video/fallbackReadiness";
 import { getEventBackupRoom, saveEventBackupRoom } from "@/services/video/backupRoomService";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 /** Owner, operator, or event-scoped crew whose role may `go_live`. Attendees, anonymous callers, and the other crew roles are refused before any write, with the role reason. */
 async function requireControl(eventId: string, action: CrewAction = "go_live") {
@@ -97,7 +98,7 @@ export async function endTheShow(formData: FormData): Promise<void> {
 export async function saveBackupRoomsAction(formData: FormData): Promise<void> {
   const eventId = String(formData.get("eventId") || "");
   const stageId = String(formData.get("stageId") || "main-stage");
-  const returnTo = String(formData.get("returnTo") || "");
+  const returnTo = safeLocalPath(String(formData.get("returnTo") || ""), "");
   if (!eventId) return;
   const auth = await requireControl(eventId);
   const savedBy = auth.actorRole === "crew" ? `crew:${auth.crewRole}` : auth.actorRole;

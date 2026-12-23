@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentGuestIdentity, getCurrentSpecialGuestAccess, registerGuestIdentity } from "@/services/guests/guestIdentityService";
 import { markSpeakerOnStage, parseCueCardLines, parseLines, recordSpeakerTechCheck, saveCueDeckVersion, saveSponsorBooth } from "@/services/guests/guestStateService";
 import type { SpecialGuestRole, SpeakerTechCheckState } from "@/types/specialGuest";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 function field(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -11,7 +12,7 @@ function field(formData: FormData, key: string) {
 }
 
 function safeReturnTo(value: string, fallback: string) {
-  return value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+  return safeLocalPath(value, fallback);
 }
 
 /** The special-guest cookie must carry this event and role; the person is then recorded once. */

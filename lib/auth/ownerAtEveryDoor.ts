@@ -5,6 +5,7 @@ import { createV5AccessCookie, getV5CookieOptions } from "@/lib/auth/productionA
 import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret, matchOwnerMasterPassword, type OwnerMasterKey } from "@/lib/env";
 import { logAccessAttempt } from "@/services/access/accessAuditService";
 import type { GateAttempt, GateName } from "@/services/access/gateAttemptLimiter";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 /**
  * The owner password is accepted at every door (her ruling, 22 Nov 2026: "the owner password should
@@ -34,13 +35,14 @@ export const OWNER_PASSWORD_DOORS: Record<GateName, { file: string } | { file: s
   reset_email: { file: "lib/auth/actions.ts", noSecret: "the forgot-password form takes only an email; it opens nothing, it mails a link" },
   request_event: { file: "services/events/requestEventAdmission.ts", noSecret: "the public event-request form has no secret field; it is counted so strangers cannot flood the inbox" },
   video_viewer: { file: "app/api/video/livekit-token/route.ts", noSecret: "a watch-only viewer types nothing; it is counted so a script cannot mint tokens" },
+  analytics_beacon: { file: "app/api/analytics/route.ts", noSecret: "the page beacon takes no secret; it is counted per session so a script cannot fill an event's numbers" },
 };
 
 const OWNER_HOURS = 12;
 
 function safeTarget(next: string | undefined, fallback: string) {
   const value = next || fallback;
-  return value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+  return safeLocalPath(value, fallback);
 }
 
 async function ownerCookieFor(password: string, door: GateName, attempt: GateAttempt): Promise<{ name: string; value: string; key: OwnerMasterKey } | undefined> {

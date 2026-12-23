@@ -43,13 +43,13 @@ const GATE: Record<Exclude<AccessCodeField, "join">, string> = { crew: "/product
 
 /**
  * A guest link, like the host link: the right gate with the event code and the role code
- * prefilled. The person presses Continue; nothing is submitted for them. Crew links carry
- * role=crew (the host link is the same gate with role=executive_producer).
+ * prefilled. The person presses Continue; nothing is submitted for them. The crew gate takes the role
+ * from the code, so no link carries a role= parameter.
  */
 export function guestGatePath(event: Pick<RuntimeEventRecord, "joinCode" | "accessCodes">, role: Exclude<AccessCodeField, "join">) {
   const code = event.accessCodes[role];
   const query = `event=${encodeURIComponent(displayCode(event.joinCode))}&code=${encodeURIComponent(displayCode(code))}`;
-  return role === "crew" ? `${GATE.crew}?${query}&role=crew` : `${GATE[role]}?${query}`;
+  return `${GATE[role]}?${query}`;
 }
 
 /**

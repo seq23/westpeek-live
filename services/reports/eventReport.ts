@@ -60,7 +60,6 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
     figure("stage-joins", "Main stage joins", kind("attendee_joined_session"), "times the stage or a session was joined"),
   ];
   const engagement: ReportFigure[] = [
-    figure("questions", "Questions asked", kind("question_asked"), "questions sent from the venue"),
     figure("stage-requests", "Requests to speak", stageRequests.length, "people who asked to come on stage"),
     figure("stage-approved", "Brought on stage", stageRequests.filter((item) => item.requestStatus === "approved").length, "requests to speak the crew approved"),
     figure("chat", "Chat messages", chat.length, "messages posted in the event's chat"),

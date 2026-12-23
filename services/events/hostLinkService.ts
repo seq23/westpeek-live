@@ -9,6 +9,8 @@ import { crewRoleCode } from "@/lib/access/crewRoleCodes";
 import { getV5AccessCookieSecret } from "@/lib/env";
 import { recordSupersededCode } from "@/services/events/supersededCodeService";
 import type { SupersededCodeReason } from "@/types/supersededCode";
+import { CREW_ROLES } from "@/lib/auth/crewRolePermissions";
+import type { V4CrewRole } from "@/types/v4";
 
 /**
  * "Changing host should be super easy." The host of an event is the executive_producer crew role
@@ -65,18 +67,40 @@ async function setHostLinkState(eventId: string, state: HostLinkState) {
   return state;
 }
 
+type LinkEvent = Pick<RuntimeEventRecord, "id" | "joinCode" | "accessCodes">;
+
 /**
- * The link itself: the crew gate, prefilled with a code bound to the host role (crewRoleCodes), so the
- * role comes from the code the server checks, not from anything in the page. Never auto-submits.
- * Without the access secret it falls back to the plain crew code, which opens the lowest role.
+ * A link that opens the crew gate prefilled with a code bound to ONE role (crewRoleCodes): the
+ * event, the crew code and the role are all inside the code's MAC, so the role comes from the code
+ * the server checks, not from anything in the page, and the link dies the moment the crew code is
+ * regenerated. Never auto-submits. Without the access secret there is no honest link for a
+ * non-view-only role, so it returns undefined; it never falls back to the view-only crew code
+ * under a role's name.
  */
-export async function hostLinkPath(event: Pick<RuntimeEventRecord, "id" | "joinCode" | "accessCodes">) {
-  const code = await crewRoleCode({ eventId: event.id, crewCode: event.accessCodes.crew, role: "executive_producer", secret: getV5AccessCookieSecret() }) || displayCode(event.accessCodes.crew);
+export async function crewRoleLinkPath(event: LinkEvent, role: V4CrewRole) {
+  const code = await crewRoleCode({ eventId: event.id, crewCode: event.accessCodes.crew, role, secret: getV5AccessCookieSecret() });
+  if (!code) return undefined;
   return `/production-access/crew?event=${encodeURIComponent(displayCode(event.joinCode))}&code=${encodeURIComponent(code)}`;
 }
 
-export async function hostLinkUrl(event: Pick<RuntimeEventRecord, "id" | "joinCode" | "accessCodes">) {
+/** The host link: the Executive Producer's. Without the secret it falls back to the plain crew code, which opens the lowest role. */
+export async function hostLinkPath(event: LinkEvent) {
+  return (await crewRoleLinkPath(event, "executive_producer"))
+    ?? `/production-access/crew?event=${encodeURIComponent(displayCode(event.joinCode))}&code=${encodeURIComponent(displayCode(event.accessCodes.crew))}`;
+}
+
+export async function hostLinkUrl(event: LinkEvent) {
   return `${await appBaseUrl()}${await hostLinkPath(event)}`;
+}
+
+/** One link per crew role except `crew` (the plain crew code already is the view-only door), for the owner screen. */
+export async function crewRoleLinks(event: LinkEvent) {
+  const base = await appBaseUrl();
+  const roles = CREW_ROLES.filter((role) => role !== "crew");
+  return Promise.all(roles.map(async (role) => {
+    const path = await crewRoleLinkPath(event, role);
+    return { role, url: path ? `${base}${path}` : undefined };
+  }));
 }
 
 /** Records a grant against the current code version and returns the state; the caller renders the link. */

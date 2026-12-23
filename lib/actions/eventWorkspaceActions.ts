@@ -7,6 +7,7 @@ import { parseQuestionLines } from "@/services/attendees/registrationQuestions";
 import { getEventTemplate } from "@/services/events/eventTemplateService";
 import { archiveEventRecord, createClientRecord, createEventRecord, isRuntimeSchemaMissing, restoreEventRecord, setEventStatus, updateEventRecord, type CreateEventInput } from "@/services/events/eventRepository";
 import type { EventStatus } from "@/types/core";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 function field(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -82,7 +83,7 @@ export async function publishEventAction(formData: FormData): Promise<void> {
 
 export async function archiveEventAction(formData: FormData): Promise<void> {
   const eventId = field(formData, "eventId");
-  const returnTo = field(formData, "returnTo") || "/app/events";
+  const returnTo = safeLocalPath(field(formData, "returnTo"), "/app/events");
   try {
     const actor = await requireWorkspaceActor();
     await archiveEventRecord(eventId, actor);
@@ -96,7 +97,7 @@ export async function archiveEventAction(formData: FormData): Promise<void> {
 
 export async function restoreEventAction(formData: FormData): Promise<void> {
   const eventId = field(formData, "eventId");
-  const returnTo = field(formData, "returnTo") || "/app/events?showArchived=1";
+  const returnTo = safeLocalPath(field(formData, "returnTo"), "/app/events?showArchived=1");
   try {
     const actor = await requireWorkspaceActor();
     await restoreEventRecord(eventId, actor);
@@ -131,7 +132,7 @@ export async function updateEventBasicsAction(formData: FormData): Promise<void>
 }
 
 export async function createClientAction(formData: FormData): Promise<void> {
-  const returnTo = field(formData, "returnTo") || "/app/clients";
+  const returnTo = safeLocalPath(field(formData, "returnTo"), "/app/clients");
   let destination = returnTo;
   try {
     const actor = await requireWorkspaceActor();

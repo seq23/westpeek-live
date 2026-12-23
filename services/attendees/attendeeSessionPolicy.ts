@@ -60,4 +60,4 @@ export function registeredForWords(days: number) {
   return `You are registered for this event on this device for the next ${dayWord(days)}.`;
 }
 
-export const SECOND_DEVICE_WORDS = "On another phone or computer, open the same link and enter this email. Your details come back with you.";
+export const SECOND_DEVICE_WORDS = "On another phone or computer, open the same link and enter this email. We send a link to that inbox; open it there and your details come back with you.";

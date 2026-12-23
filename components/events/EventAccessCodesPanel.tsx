@@ -78,7 +78,7 @@ export async function EventAccessCodesPanel({ event, notice }: { event: RuntimeE
             <div key={row.key} className="rounded-2xl border border-brand-line p-4" data-testid={`access-code-row-${row.key}`}>
               <dt className="text-xs font-black uppercase tracking-wide text-brand-muted">{row.label}</dt>
               <dd className="mt-2 flex flex-wrap items-center gap-3">
-                <code className="rounded bg-brand-ash px-2 py-1 font-mono text-sm font-bold" data-testid={row.testId}>{displayCode(event.accessCodes[row.key])}</code>
+                <code className="break-all rounded bg-brand-ash px-2 py-1 font-mono text-sm font-bold" data-testid={row.testId}>{displayCode(event.accessCodes[row.key])}</code>
                 <CopyButton value={displayCode(event.accessCodes[row.key])} label="Copy" testId={`copy-${row.key}-code`} />
                 <CopyButton value={link} label="Copy link" testId={`copy-${row.key}-link`} />
               </dd>

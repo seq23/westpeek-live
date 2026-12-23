@@ -7,7 +7,7 @@ const fs = require("fs");
  *
  * Three things must stay true, and each of them has been quietly false before:
  *   1. the lifetime is a named, per-event value, and no sentence hard-codes it;
- *   2. a second device gets in on the email alone, rate-limited, never saying who is registered;
+ *   2. a second device gets in only through a signed, expiring link emailed to the address (a typed email alone restores nothing), rate-limited, never saying who is registered;
  *   3. NOTHING PRIVILEGED crosses an unverified email — the restored session is stamped, and every
  *      privileged read checks the stamp. A guard that nothing calls is the defect this repo keeps
  *      producing, so the call sites are asserted one by one, not just the guard's existence.
@@ -52,22 +52,31 @@ check("services/events/eventRepository.ts", ['"attendeeSessionDays"']);
   examined += 1;
 }
 
-// 2 · The second device: one field, rate-limited, and silent about who is registered.
+// 2 · The second device: one field, an emailed signed link, rate-limited, and silent about who is registered.
 const restore = check("services/attendees/attendeeReturnService.ts", [
-  "export async function restoreAttendeeOnThisDevice",
+  "export async function requestReturnLink",
+  "export async function redeemReturnToken",
   'gate: "attendee_return"',
   'takeGateAttempt({ ip: input.ip, scope: input.eventId, gate: "attendee_return" })',
   "getAttendeeProfileByEmailHash(input.eventId, emailHash)",
   "upsertContactFromProfile(profile)",
   'createAttendeeSession(profile, { assurance: "email_restored" })',
+  "RETURN_LINK_MINUTES = 15",
+  'if (!input.secret ||',
 ]);
 if (/not registered|no such (attendee|email)|never registered/i.test(restore)) throw new Error("The return path must never say whether an address is registered.");
 // The counter must run before the lookup's outcome is known, or a hit is a free oracle.
 if (restore.indexOf("takeGateAttempt(") > restore.indexOf("getAttendeeProfileByEmailHash")) {
   throw new Error("Every attempt must be counted before the match is known, hit or miss.");
 }
-const action = check("lib/actions/attendeeReturnActions.ts", ["restoreRegistrationOnThisDeviceAction", "requestIpHash", "ensureRuntimeEvent(eventId)", "?email=${encodeURIComponent(email)}", "?wait=${outcome.retryInSeconds}", "registration_restored_on_new_device"]);
-if (/email: email|attendeeEmail|metadata: \{[^}]*email[^}]*\}/.test(action.split("recordAnalyticsEvent")[1] || "")) throw new Error("Analytics for a return must not carry the address.");
+// The only session this path may create is the one after a verified link: not in the request half.
+const requestHalf = restore.slice(restore.indexOf("export async function requestReturnLink"), restore.indexOf("export async function redeemReturnToken"));
+if (requestHalf.includes("createAttendeeSession(")) throw new Error("Asking for a link must never create a session; only opening a verified link may.");
+const action = check("lib/actions/attendeeReturnActions.ts", ["restoreRegistrationOnThisDeviceAction", "requestIpHash", "ensureRuntimeEvent(eventId)", "requestReturnLink(", "?sent=1`", "?wait=${outcome.retryInSeconds}"]);
+if (/[?&]email=/.test(action)) throw new Error("The form action must not put the address in a URL.");
+if (/createAttendeeSession|restoreAttendeeOnThisDevice/.test(action)) throw new Error("The form action must only ask for a link; it may not create a session.");
+const route = check("app/api/attendee-return/route.ts", ["redeemReturnToken({ token })", "registration_restored_on_new_device", "safeLocalPath(", '"Cache-Control", "no-store"']);
+if (/email: email|attendeeEmail|metadata: \{[^}]*\bemail\s*:[^}]*\}/.test(route.split("recordAnalyticsEvent({")[1] || "")) throw new Error("Analytics for a return must not carry the address.");
 
 // 3 · The guard is called. Each privileged surface, named.
 check("app/venue/[eventId]/lobby/page.tsx", ["currentAttendeeMayHoldPrivilege", "attendee && mayHoldPrivilege ? await vipStandingFor("]);
@@ -78,12 +87,12 @@ if (!/canPublishAudio: false, canPublishVideo: false, canShareScreen: false/.tes
 
 // The copy the guest actually reads, and the way back out of an expired session.
 check("components/venue/RegistrationContinuityNote.tsx", ["getAttendeeSessionStanding", "registeredForWords(standing.days)", "SECOND_DEVICE_WORDS", "ReturningAttendeeForm", 'data-continuity-state']);
-check("components/venue/ReturningAttendeeForm.tsx", ["restoreRegistrationOnThisDeviceAction", "returning-attendee-email", "Bring my registration back"]);
+check("components/venue/ReturningAttendeeForm.tsx", ["restoreRegistrationOnThisDeviceAction", "returning-attendee-email", "Email me a link", "returning-attendee-sent"]);
 check("components/venue/VenueLobbyDashboard.tsx", ["RegistrationContinuityNote", "justReturned"]);
 check("components/venue/PublicEventPage.tsx", ["ReturningAttendeeForm", "registeredForWords(sessionDays)", "prefillEmail", "registration-lifetime-note"]);
-check("app/events/[slug]/register/page.tsx", ["prefillEmail", "waitSeconds"]);
+check("app/events/[slug]/register/page.tsx", ["waitSeconds", "linkSent"]);
 check("types/attendeeSession.ts", ["AttendeeSessionAssurance", '"email_restored"']);
-check("tests/unit/registrationContinuity.test.ts", ["no privileged state crosses an unverified email", "cannot be used to enumerate who registered", "matched and healed", "an expired session gets the way back"]);
+check("tests/unit/registrationContinuity.test.ts", ["no privileged state crosses an unverified email", "cannot be used to enumerate who registered", "a typed email alone never restores", "matched and healed", "an expired session gets the way back"]);
 
 if (examined < 16) throw new Error(`validate_registration_continuity examined only ${examined} files; it must not pass on an empty loop.`);
-console.log(`validate_registration_continuity: PASS — ${examined} files examined; the lifetime is named and per-event, the second device needs only an email, and no privileged state crosses an unverified one.`);
+console.log(`validate_registration_continuity: PASS — ${examined} files examined; the lifetime is named and per-event, the second device needs an emailed signed link, and no privileged state crosses an unverified one.`);

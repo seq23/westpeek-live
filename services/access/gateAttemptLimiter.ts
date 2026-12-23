@@ -29,7 +29,7 @@ export const GATE_WIDE_ATTEMPTS_PER_WINDOW = 20; // must match ratelimits[GATE_L
 /** The scope for an attempt whose event the server could not resolve: all such attempts share one count. */
 export const UNKNOWN_EVENT_SCOPE = "unknown-event";
 
-export type GateName = "owner" | "operator" | "crew" | "special_guest" | "attendee_return" | "vip_redeem" | "login" | "reset_email" | "request_event" | "video_viewer";
+export type GateName = "owner" | "operator" | "crew" | "special_guest" | "attendee_return" | "vip_redeem" | "login" | "reset_email" | "request_event" | "video_viewer" | "analytics_beacon";
 
 /**
  * When the limiter itself is down. The production doors (owner opens every event, operator and crew
@@ -54,6 +54,8 @@ const FAIL_CLOSED: Record<GateName, boolean> = {
   reset_email: true,
   request_event: true,
   video_viewer: false,
+  // A lost page beacon costs one count; an open one lets a script fill an event's numbers.
+  analytics_beacon: true,
 };
 
 export type GateAttempt =

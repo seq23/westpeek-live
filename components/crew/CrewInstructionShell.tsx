@@ -82,14 +82,15 @@ export async function CrewInstructionShell({
  * as such. On every crew page through the shell.
  */
 export function CrewRoleBadge({ viewer, eventName, eventCode }: { viewer: CrewViewer; eventName: string; eventCode: string }) {
-  const switchHref = `/production-access/crew?event=${encodeURIComponent(eventCode)}${viewer.role ? `&role=${encodeURIComponent(viewer.role)}` : ""}`;
+  // The role comes from the code someone types, never from the URL, so the link carries only the event.
+  const switchHref = `/production-access/crew?event=${encodeURIComponent(eventCode)}`;
   return (
     <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-brand-line bg-brand-ash p-4 sm:flex-row sm:items-center sm:justify-between" data-testid="crew-role-badge" data-viewer-kind={viewer.kind} data-viewer-role={viewer.role || viewer.kind} data-is-host={viewer.isHost ? "true" : "false"}>
       <div>
         <p className="text-sm font-black text-brand-black"><span data-testid="crew-role-label">You are in as {viewer.label}</span> · {eventName}{viewer.isHost ? <span className="ml-2 rounded-full bg-brand-orange px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-white" data-testid="crew-host-pill">Host</span> : null}</p>
         <p className="mt-1 text-xs leading-5 text-brand-muted" data-testid="crew-role-description">{viewer.description}</p>
       </div>
-      {viewer.kind === "crew" || viewer.kind === "none" ? <Link href={switchHref} className="shrink-0 rounded-full border border-brand-black px-4 py-2 text-xs font-bold hover:border-brand-orange hover:text-brand-orange" data-testid="crew-switch-role">Switch role</Link> : null}
+      {viewer.kind === "crew" || viewer.kind === "none" ? <Link href={switchHref} className="shrink-0 rounded-full border border-brand-black px-4 py-2 text-xs font-bold hover:border-brand-orange hover:text-brand-orange" data-testid="crew-switch-role">Enter a different code</Link> : null}
     </div>
   );
 }

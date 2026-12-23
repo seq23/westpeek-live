@@ -37,7 +37,7 @@ describe("the post-event report", () => {
     snapshot.analyticsEvents = [
       { id: "1", eventId: E, kind: "attendee_joined_lobby", createdAt: t }, { id: "2", eventId: E, kind: "attendee_joined_lobby", createdAt: t },
       { id: "3", eventId: E, kind: "question_asked", createdAt: t }, { id: "4", eventId: E, kind: "attendee_visited_sponsor_booth", createdAt: t },
-      { id: "5", eventId: "other", kind: "question_asked", createdAt: t },
+      { id: "5", eventId: "other", kind: "attendee_joined_lobby", createdAt: t },
     ];
     snapshot.attendeeLiveCapabilities = [
       { eventId: E, attendeeId: "a1", requestStatus: "approved", requestedAt: t } as never,
@@ -58,9 +58,11 @@ describe("the post-event report", () => {
     const report = buildEventReport(E, snapshot, show, incidents);
     const v = values(report);
     expect(report.hasData).toBe(true);
-    expect(v).toMatchObject({ registered: 3, "seen-in-venue": 1, "lobby-joins": 2, "stage-joins": 0, questions: 1, "stage-requests": 2, "stage-approved": 1, "booth-visits": 1, analytics: 4 });
+    expect(v).toMatchObject({ registered: 3, "seen-in-venue": 1, "lobby-joins": 2, "stage-joins": 0, "stage-requests": 2, "stage-approved": 1, "booth-visits": 1, analytics: 4 });
     expect(v).toMatchObject({ segments: 3, "on-time": 1, late: 1, skipped: 1, incidents: 2, "incidents-serious": 1, "incidents-open": 1 });
     // Nothing that is not recorded appears; zero engagement lines are left out.
+    // No question feature writes "question_asked" (a stray row of that kind exists above), so the report shows no questions figure.
+    expect(v).not.toHaveProperty("questions");
     expect(v).not.toHaveProperty("peak");
     expect(v).not.toHaveProperty("chat");
     expect(v).not.toHaveProperty("not-timed");

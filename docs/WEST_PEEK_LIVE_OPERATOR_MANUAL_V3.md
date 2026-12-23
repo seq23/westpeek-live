@@ -75,7 +75,7 @@ The video model is layered on purpose:
 
 **Owner = host everywhere.** The master password makes you a host on any event and opens every crew, operator and guest surface without collecting another password. A crew member holding the `executive_producer` role is also a host. There are **two master passwords**; both work on every gate, and the console tells you which one you came in on.
 
-**Each password names its own door** — `owner-access-2027!`, `operator-launchpad-2027!`, `crew-access-2027!` — and they rotate with the year. That makes them guessable on purpose, so the defending happens at the gate: six wrong attempts from one place and it stops answering for two minutes. The values themselves are in the vault (§5), never in this document.
+**Each password names its own door** — `owner-access-2027!`, `operator-launchpad-2027!`, `crew-access-2027!` — the year is part of the name. That makes them guessable on purpose, so the defending happens at the gate: six wrong attempts from one place and it stops answering for two minutes. The values themselves are in the vault (§5), never in this document.
 
 ---
 
@@ -230,7 +230,7 @@ Every code you replace is now remembered for **90 days**, and the answer an old 
 | **The event code** | The person is taken to the event anyway, with one line telling them the code changed and this is the right place. They type nothing. | An event code is an invitation, not a credential. You changed it, they did not. |
 | **Crew, speaker, sponsor, client, VIP** | **Refused.** They are told which code it was, the day it was replaced, and to ask the producer for the current one. | These are credentials. Ending somebody's access is the whole reason to rotate one, so rotating still genuinely ends it. |
 
-So rotating a role code after a show still locks that person out, exactly as before. What changed is that they get an answer they can act on instead of one that looks like their own mistake.
+So a role code that has been changed still locks that person out, exactly as before. What changed is that they get an answer they can act on instead of one that looks like their own mistake.
 
 After 90 days an old code is forgotten and goes back to being unrecognised. The codes an event has retired are listed on its **Access** page under **Codes this event has retired**, with the date each one went.
 
@@ -251,7 +251,7 @@ The four **global** gate passwords sit in the same place:
 | Crew / Production Team Access | `crew-access-<year>!` | Value shown |
 | Owner Access — second key | *(not derived from anything)* | Marked **set**; the value is never shown, here or in the vault |
 
-The first three name the door they open and carry the year, so they rotate on a schedule you can remember. Rotating is one command, printed on the card in the vault.
+The first three name the door they open and carry the year, and the crew code is permanent by owner decision (22 Dec 2026).
 
 **The second owner key is different on purpose.** It is the West Peek password Sequoia and Scooter already share — *an address, in camel case* — and it is the one to use when the predictable key is not appropriate: from a borrowed machine, over a shoulder, or if the first key has been handed around and not yet rotated. It follows no pattern anyone could work out from the outside, it is **never displayed** in the vault or anywhere else in the app, and it is not written down here. Both keys open every gate; the console tells you which one you came in on.
 
@@ -627,6 +627,7 @@ A schema change is written once, as `migrations-d1/00NN_name.sql`. The deploy wo
 - Seed and demo data never appear as real data on an `/app` page.
 - Access codes are shown in the app, never written into a document or a repo.
 - A rotated code kills every link built from the old one.
+- **Crew codes are permanent by owner decision (22 Dec 2026): they are never rotated on a schedule. Crew role links stay valid until a code is changed. The one exception is the host screen's "Revoke host link" button: pressing it changes that event's crew code and signs out every crew role link and everyone signed in with the crew code, so it is only for a host link sent to the wrong person.**
 - Test rows (`example.com`, `example.invalid`, Playwright fixtures) are hidden from real people lists.
 - Client instructions are **editable pages**, never frozen attachments.
 - Files are **archived, never deleted** — there is no delete path in the product.

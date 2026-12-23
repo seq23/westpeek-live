@@ -12,6 +12,7 @@ import { alreadyAuthorisedDestination } from "@/lib/auth/ownerNeverEntersACode";
 
 // Day 1 access defaults are registry-managed; do not display or hardcode human passwords here.
 // The role is decided on the server from the code (lib/access/crewRoleCodes); the form no longer asks.
+// A `role` query value is tolerated in old links and ignored.
 
 export default async function CrewAccessPage({ searchParams }: { searchParams?: Promise<{ error?: string; retry?: string; next?: string; event?: string; role?: string; code?: string; codeField?: string; on?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;

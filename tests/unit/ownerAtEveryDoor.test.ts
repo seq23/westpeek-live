@@ -61,6 +61,7 @@ const ENTER: Record<GateName, ((secret: string) => Promise<{ location: string; c
   reset_email: null,
   request_event: null,
   video_viewer: null,
+  analytics_beacon: null,
 };
 
 async function ownerCookies(cookies: string[]) {

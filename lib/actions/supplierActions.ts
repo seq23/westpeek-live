@@ -6,6 +6,7 @@ import { requireWorkspaceActor, WorkspaceActorRequiredError } from "@/lib/auth/w
 import { isRuntimeSchemaMissing } from "@/services/events/eventRepository";
 import { archiveSupplier, attachSupplierToEvent, createSupplier, detachSupplierFromEvent, setSupplierStatus, updateSupplier } from "@/services/suppliers/supplierRepository";
 import { isSupplierKind, isSupplierStatus, type SupplierKind, type SupplierStatus } from "@/types/suppliers";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 /**
  * Every write behind the Contractors and Vendors pages. Each one is the owner's or operator's, is
@@ -24,7 +25,7 @@ function kindOf(formData: FormData): SupplierKind {
 
 /** Where the owner came from: an event's own page, or the global list for that kind. */
 function returnTo(formData: FormData, kind: SupplierKind) {
-  const explicit = field(formData, "returnTo");
+  const explicit = safeLocalPath(field(formData, "returnTo"), "");
   if (explicit.startsWith("/app/")) return explicit;
   return kind === "vendor" ? "/app/vendors" : "/app/contractors";
 }

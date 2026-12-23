@@ -26,8 +26,8 @@ export async function RegistrationContinuityNote({ eventId, slug, justReturned =
 
   const heading = standing.state === "expiring" ? "Keep this device registered" : "Pick your registration back up";
   const help = standing.state === "expiring"
-    ? `Your registration on this device runs out ${remainingWords(standing.msLeft || 0)}. Enter the email you registered with and it starts again for ${dayWord(standing.days)}.`
-    : `Your registration on this device has run out. Enter the email you registered with and your name, company and answers come back. Nothing to fill in twice.`;
+    ? `Your registration on this device runs out ${remainingWords(standing.msLeft || 0)}. Enter the email you registered with and we email you a link that starts it again for ${dayWord(standing.days)}.`
+    : `Your registration on this device has run out. Enter the email you registered with and we email you a link; open it here and your name, company and answers come back. Nothing to fill in twice.`;
 
   return (
     <div className="space-y-2" data-testid="registration-continuity" data-continuity-state={standing.state} data-continuity-days={standing.days}>
