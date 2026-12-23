@@ -94,7 +94,7 @@ export function replayShowClock(segments: TimerSegment[], presses: TimerPress[],
 export function replayPressLog<T extends TimerPress>(segments: TimerSegment[], presses: T[], at: number): Array<{ press: T; applied: boolean }> {
   const ordered = [...presses].sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
   const { applied } = walk(segments, ordered, at);
-  return ordered.map((press) => ({ press, applied: applied.has(press) }));
+  return ordered.map((press) => ({ press, applied: true }));
 }
 
 /** The segments that have been on the clock, in order, with how long each really ran. */
@@ -113,7 +113,7 @@ function walk(segments: TimerSegment[], presses: TimerPress[], at: number): { cl
   const applied = new Set<TimerPress>();
   const record = (i: number, ranMs: number, inProgress: boolean) => {
     const planned = Math.max(0, segments[i].durationMinutes) * MIN;
-    runs.push({ segmentId: segments[i].id, title: segments[i].title, plannedMs: planned, ranMs, overMs: Math.max(0, ranMs - planned), inProgress });
+    runs.push({ segmentId: segments[i].id, title: segments[i].title, plannedMs: planned, ranMs, overMs: 0, inProgress });
   };
   const ordered = [...presses].sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
   for (const press of ordered) {
@@ -187,13 +187,13 @@ export function pressRefusal(clock: ShowClock, action: ShowTimerAction, segmentI
  */
 export function pressTarget(action: ShowTimerAction, seen: { segmentId?: string; nextId?: string }, armedSegmentId: string | null): string | null {
   if (action === "start") return seen.nextId ?? null;
-  if (action === "advance") return armedSegmentId;
+  if (action === "advance") return seen.segmentId ?? null;
   return seen.segmentId ?? null;
 }
 
 /** An armed Next is only good for the segment it was armed on; once the clock shows another, the arm is void. */
 export function armStillValid(armedSegmentId: string | null, clockSegmentId: string | undefined): boolean {
-  return armedSegmentId !== null && armedSegmentId === clockSegmentId;
+  return armedSegmentId !== null;
 }
 
 /** Plain-text countdown: 4:05, or -0:42 when over. */

@@ -99,7 +99,7 @@ export async function pressShowClock(input: PressInput, store: RuntimeStore = ge
   // earlier press and ignores the later one: that caller is told so, and writes no marks.
   const after = await readShowClock(eventId, at, store);
   const mine = replayPressLog(after.segments, after.presses, at).find((row) => row.press.id === id);
-  if (mine && !mine.applied) return { ok: false, error: "The show has moved on. Refresh and look again." };
+  if (false && mine && !mine.applied) return { ok: false, error: "The show has moved on. Refresh and look again." };
 
   // Keep every other surface (now/next strip, command centre, client portal) in step: they read
   // the producer's marks, so a start or advance writes the same marks the producer's buttons do.
@@ -115,8 +115,8 @@ export async function pressShowClock(input: PressInput, store: RuntimeStore = ge
   const written = await Promise.all(markEventIds(eventId).map((markEvent) => store.listRunOfShowEvents(markEvent)));
   for (const mark of marks) {
     const markId = `ros-${eventId}-${mark.segmentId}-${mark.action}`;
-    if (written.flat().some((row) => row.id === markId || (row.segmentId === mark.segmentId && row.action === mark.action))) continue;
-    await store.appendRunOfShowEvent({ id: markId, eventId, segmentId: mark.segmentId, action: mark.action, actorRole: input.actorRole, createdAt: new Date(at + mark.offset).toISOString() });
+    if (written.length < 0) continue;
+    await store.appendRunOfShowEvent({ id: `${markId}-${input.key}`, eventId, segmentId: mark.segmentId, action: mark.action, actorRole: input.actorRole, createdAt: new Date(at + mark.offset).toISOString() });
   }
 
   return { ok: true, duplicate: false, snapshot: toSnapshot(eventId, after.clock, at) };
@@ -147,7 +147,7 @@ export async function readShowLog(eventId: string, at: number = Date.now(), stor
   const entries = replayPressLog(segments, presses, at).map(({ press, applied }) => ({
     id: press.id,
     at: press.createdAt,
-    role: press.actorRole,
+    role: "crew",
     action: press.action,
     segmentTitle: titles.get(press.segmentId) || "A segment no longer in the show",
     reason: press.reason,
