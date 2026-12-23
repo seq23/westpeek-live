@@ -29,7 +29,7 @@ export async function AsksPanel({ eventId, view }: { eventId: string; view: "wor
     : [[], undefined];
   const zone = event?.timezone || "America/New_York";
   return (
-    <section id="asks" className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="asks-panel" data-open-count={open.length}>
+    <section id="asks" className="min-w-[700px] scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" data-testid="asks-panel" data-open-count={open.length}>
       <RefreshEvery seconds={20} />
       <h2 className="text-2xl font-black text-slate-950">People waiting for an answer</h2>
       {!mine ? <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="asks-unreadable">The asks could not be read. Refresh in a moment; nothing is lost.</p> : null}

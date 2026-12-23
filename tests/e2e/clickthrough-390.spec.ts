@@ -42,6 +42,7 @@ function watchConsole(page: Page, into: string[]) {
   });
 }
 
+// THROWAWAY mutation run: the asks panel is forced 700 px wide. Never merge.
 /** The same-origin links a person can see on the page right now, as paths, in page order. */
 async function visibleLinks(page: Page, from: string) {
   const hrefs = await page.locator("a[href]:visible").evaluateAll((links) => links.map((link) => link.getAttribute("href") || ""));
