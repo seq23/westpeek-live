@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { assertNoDemoSecrets } from "@/lib/env/safeEnv";
+import { checkDemoSecrets } from "@/lib/env/safeEnv";
 
 const emailIdentitySchema = z.string().min(3).refine((value) => {
   if (!value) return true;
@@ -55,7 +55,7 @@ const envSchema = z.object({
 export type AppEnv = z.infer<typeof envSchema>;
 
 export function getEnv(): AppEnv {
-  assertNoDemoSecrets();
+  checkDemoSecrets();
   const videoProvider = process.env.VIDEO_PROVIDER || (isProduction ? "livekit" : "mock");
   return envSchema.parse({
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",

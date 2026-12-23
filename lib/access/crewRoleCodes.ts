@@ -54,3 +54,13 @@ export async function roleForCrewCode(input: { eventId: string; crewCode: string
   }
   return found;
 }
+
+/**
+ * The crew code a role-bound code was made from: `<crew code>-<TAG>-<MAC>` gives back `<crew code>`.
+ * Used only to say "this code was replaced" about a host link whose crew code has since been rotated:
+ * the caller must still check the old MAC (roleForCrewCode against the OLD crew code) before saying it.
+ */
+export function crewCodeBehindRoleCode(typed: string): string | undefined {
+  const match = /^(.+)-([A-Za-z]{3})-([A-Za-z0-9]{10})$/.exec(String(typed || "").trim());
+  return match ? match[1] : undefined;
+}

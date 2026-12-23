@@ -5,8 +5,12 @@ const demoDefaults = registry.demoDefaults as Record<string, string | undefined>
 /**
  * 22 Dec 2026 security scan: deployment/env-var-registry.json is public and holds DEMO values for
  * local runs and the test suite. The app used to fall back to them, so an unset production secret
- * quietly became a published one. There is no fallback any more, and in production a secret that
- * equals its registry demo value is refused with a named error.
+ * quietly became a published one. There is no fallback any more. A secret that still equals its demo
+ * value is WARNED about first (key names only, never values) in the server log and on the owner console,
+ * so a deploy can never lock the owner and crew out. getEnv refuses only once the owner sets
+ * REFUSE_DEMO_SECRETS=true, after the console readout is empty. The LiveKit HMAC webhook path (a custom
+ * caller, not a person; LiveKit itself signs with a JWT) refuses a demo secret at once.
+ * The five EVENT_DEMO_*_CODE keys are not listed: the app no longer reads them.
  */
 const DEMO_SECRET_KEYS = [
   'CREW_ACCESS_PASSWORD',
@@ -17,11 +21,6 @@ const DEMO_SECRET_KEYS = [
   'LIVEKIT_WEBHOOK_SECRET',
   'LIVEKIT_WEBHOOK_API_SECRET',
   'LIVEKIT_API_SECRET',
-  'EVENT_DEMO_CLIENT_CODE',
-  'EVENT_DEMO_SPEAKER_CODE',
-  'EVENT_DEMO_SPONSOR_CODE',
-  'EVENT_DEMO_VIP_CODE',
-  'EVENT_DEMO_CREW_LITE_CODE',
 ] as const;
 
 export class DemoSecretInProductionError extends Error {
@@ -52,13 +51,33 @@ function runsOnLocalhostForE2e(env: Record<string, string | undefined>) {
   }
 }
 
-/** Throws in production when a secret is still its published demo value. The local e2e server (production mode on localhost, opted in by playwright.config.ts) is the only exception. */
+/** Names (never values) of demo secrets in use where it matters: production, not the build, not the local e2e server. */
+export function productionDemoSecretKeys(env: Record<string, string | undefined> = process.env, only?: readonly string[]): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  if (env.NEXT_PHASE === 'phase-production-build') return [];
+  if (runsOnLocalhostForE2e(env)) return [];
+  return demoSecretKeysInUse(env).filter((key) => !only || only.includes(key));
+}
+
+/** Throws in production when a secret is still its published demo value (used for the webhook HMAC path). */
 export function assertNoDemoSecrets(env: Record<string, string | undefined> = process.env, only?: readonly string[]) {
-  if (env.NODE_ENV !== 'production') return;
-  if (env.NEXT_PHASE === 'phase-production-build') return;
-  if (runsOnLocalhostForE2e(env)) return;
-  const keys = demoSecretKeysInUse(env).filter((key) => !only || only.includes(key));
+  const keys = productionDemoSecretKeys(env, only);
   if (keys.length) throw new DemoSecretInProductionError(keys);
+}
+
+let lastWarned = '';
+
+/** Called by getEnv: warns (names only) and never blocks, unless REFUSE_DEMO_SECRETS=true. Returns the names. */
+export function checkDemoSecrets(env: Record<string, string | undefined> = process.env): string[] {
+  const keys = productionDemoSecretKeys(env);
+  if (!keys.length) return keys;
+  if (env.REFUSE_DEMO_SECRETS === 'true') throw new DemoSecretInProductionError(keys);
+  const line = keys.join(', ');
+  if (line !== lastWarned) {
+    lastWarned = line;
+    console.warn(`DEMO_SECRET_IN_PRODUCTION (warning only): ${line} still hold the published demo value. Set private values in the host's secrets, then set REFUSE_DEMO_SECRETS=true.`);
+  }
+  return keys;
 }
 
 export function missingAccessEnv() {

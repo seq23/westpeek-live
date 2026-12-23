@@ -114,6 +114,21 @@ describe("crew gate: the role comes from the code, never from the form", () => {
     expect((await enter({ eventCode: event.joinCode, password: good })).role).toBeUndefined();
   });
 
+  it("a host link whose crew code was rotated says this code was replaced; a forged one says invalid", async () => {
+    const link = await hostCode();
+    await setEventAccessCode(event.id, "crew", { regenerate: true }, "owner");
+    resetOverlayForTests();
+    const refused = await enter({ eventCode: event.joinCode, password: link });
+    expect(refused.role).toBeUndefined();
+    expect(refused.location).toContain("error=superseded");
+    expect(refused.location).toContain("codeField=crew");
+    // The old crew code with a guessed role suffix is not a link anyone was given: plain invalid, nothing revealed.
+    const forged = link.slice(0, -1) + (link.endsWith("A") ? "B" : "A");
+    const guess = await enter({ eventCode: event.joinCode, password: forged });
+    expect(guess.location).toContain("error=invalid");
+    expect(guess.location).not.toContain("superseded");
+  });
+
   it("each role gets a different code, and without the server secret no role code is issued or read", async () => {
     const eventId = event.id; const crewCode = event.accessCodes.crew;
     const codes = await Promise.all(CREW_ROLES.map((role) => crewRoleCode({ eventId, crewCode, role, secret: SECRET })));

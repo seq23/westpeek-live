@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import registry from "@/deployment/env-var-registry.json";
 import { getEnv } from "@/lib/env";
-import { accessDefaultLines, assertNoDemoSecrets, DemoSecretInProductionError, demoSecretKeysInUse } from "@/lib/env/safeEnv";
+import { accessDefaultLines, assertNoDemoSecrets, checkDemoSecrets, DemoSecretInProductionError, demoSecretKeysInUse, productionDemoSecretKeys } from "@/lib/env/safeEnv";
 import { POST } from "@/app/api/video/livekit-webhook/route";
 
 /**
@@ -40,10 +40,38 @@ describe("demo secrets in production", () => {
     expect(() => assertNoDemoSecrets({ ...local, NEXT_PUBLIC_APP_URL: "" })).toThrow(/DEMO_SECRET_IN_PRODUCTION/);
   });
 
-  it("env loading (getEnv) refuses a demo secret in production", () => {
+  it("env loading (getEnv) only WARNS in production: it names the keys, never prints a value, and never blocks", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("CREW_ACCESS_PASSWORD", demo.CREW_ACCESS_PASSWORD);
-    expect(() => getEnv()).toThrow(/DEMO_SECRET_IN_PRODUCTION/);
+    vi.stubEnv("OWNER_MASTER_ACCESS_PASSWORD", demo.OWNER_MASTER_ACCESS_PASSWORD);
+    expect(() => getEnv()).not.toThrow();
+    const printed = warn.mock.calls.map((call) => String(call[0])).join("\n");
+    expect(printed).toContain("DEMO_SECRET_IN_PRODUCTION");
+    expect(printed).toContain("CREW_ACCESS_PASSWORD");
+    expect(printed).not.toContain(demo.CREW_ACCESS_PASSWORD);
+    expect(printed).not.toContain(demo.OWNER_MASTER_ACCESS_PASSWORD);
+    warn.mockRestore();
+  });
+
+  it("the owner-console readout lists the demo keys by name and is empty once they are private", () => {
+    expect(productionDemoSecretKeys({ ...PROD, CREW_ACCESS_PASSWORD: demo.CREW_ACCESS_PASSWORD, OPERATOR_LAUNCHPAD_PASSWORD: "private-value-123456" })).toEqual(["CREW_ACCESS_PASSWORD"]);
+    expect(productionDemoSecretKeys({ ...PROD, CREW_ACCESS_PASSWORD: "private-value-123456" })).toEqual([]);
+    expect(productionDemoSecretKeys({ NODE_ENV: "development", CREW_ACCESS_PASSWORD: demo.CREW_ACCESS_PASSWORD })).toEqual([]);
+  });
+
+  it("refuses only once the owner sets REFUSE_DEMO_SECRETS=true", () => {
+    const env = { ...PROD, CREW_ACCESS_PASSWORD: demo.CREW_ACCESS_PASSWORD };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => checkDemoSecrets(env)).not.toThrow();
+    expect(() => checkDemoSecrets({ ...env, REFUSE_DEMO_SECRETS: "true" })).toThrow(/DEMO_SECRET_IN_PRODUCTION/);
+    expect(() => checkDemoSecrets({ ...PROD, CREW_ACCESS_PASSWORD: "private-value-123456", REFUSE_DEMO_SECRETS: "true" })).not.toThrow();
+    warn.mockRestore();
+  });
+
+  it("the five demo event-code keys are not on the list: the app no longer reads them", () => {
+    const keys = demoSecretKeysInUse(Object.fromEntries(Object.entries(demo)));
+    expect(keys.filter((key) => key.startsWith("EVENT_DEMO_"))).toEqual([]);
   });
 
   it("a webhook signed with the demo secret is refused in production", async () => {

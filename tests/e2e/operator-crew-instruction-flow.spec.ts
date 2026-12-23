@@ -36,7 +36,7 @@ test("crew without operator access is refused from operator launchpad but still 
   await gotoAndAssert(page, "/production-access/crew");
   await page.getByLabel(/crew password/i).fill(process.env.E2E_CREW_PASSWORD || requiredDay1Default("CREW_ACCESS_PASSWORD"));
   await page.getByLabel(/event code/i).fill("demo");
-  await page.getByLabel(/production role/i).selectOption("crew");
+  await expect(page.getByLabel(/production role/i)).toHaveCount(0); // the role comes from the code, never a form box
   await page.getByRole("button", { name: /enter crew workspace/i }).click();
 
   await expect(page).toHaveURL(/\/crew\/events\/(demo|event-summit)/);

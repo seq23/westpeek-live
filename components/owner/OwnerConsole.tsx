@@ -17,6 +17,7 @@ import { displayCode, guestGatePath } from "@/lib/access/accessCodes";
 import { CURRENT_BUILD_ID } from "@/lib/runtime/buildVersion";
 import { appBaseUrl } from "@/lib/runtime/appBaseUrl";
 import { getCrewAccessPassword, getEnv, getOperatorLaunchpadPassword } from "@/lib/env";
+import { productionDemoSecretKeys } from "@/lib/env/safeEnv";
 import { getRuntimeSchemaStatus, listEventRecords } from "@/services/events/eventRepository";
 import { getWorkspaceActor, ownerKeyLabel } from "@/lib/auth/workspaceActor";
 import { getHostLinkState, hostLinkPath } from "@/services/events/hostLinkService";
@@ -182,6 +183,7 @@ export async function OwnerConsole() {
   try { env = getEnv(); } catch { env = undefined; }
   const crewPasswordSet = Boolean(env && getCrewAccessPassword(env));
   const operatorPasswordSet = Boolean(env && getOperatorLaunchpadPassword(env));
+  const demoSecretKeys = productionDemoSecretKeys();
   const resendSet = Boolean(env?.RESEND_API_KEY);
   const schema = await getRuntimeSchemaStatus().catch((error) => ({ ok: false, store: "unknown", missingTables: [], migrationFile: "", detail: error instanceof Error ? error.message : String(error) }));
   const consoleActor = await getWorkspaceActor();
@@ -254,6 +256,7 @@ export async function OwnerConsole() {
         <ul className="grid gap-2 text-sm md:grid-cols-2">
           <li className="rounded-2xl border border-brand-line p-3"><Link href="/app/settings" className="font-black underline">Agency settings</Link><p className="text-xs text-brand-muted">Name, colours, members.</p></li>
           <li className="rounded-2xl border border-brand-line p-3" data-testid="console-livekit-status"><p className="font-black">LiveKit webhook</p><p className="text-xs text-brand-muted">{stage?.lastWebhookEvent ? <>Last webhook: {stage.lastWebhookEvent}{stage.lastWebhookAt ? <> · <LocalTime iso={stage.lastWebhookAt} mode="datetime" /></> : null}</> : stage?.lastHealthCheckAt ? "No webhook yet — polling is carrying the state" : "No stage activity yet"}{newestLive ? ` (${newestLive.name})` : ""}</p></li>
+          <li className="rounded-2xl border border-brand-line p-3" data-testid="console-demo-secrets" data-ok={demoSecretKeys.length ? "false" : "true"}><p className="font-black">Published demo secrets</p><p className="text-xs text-brand-muted">{demoSecretKeys.length ? <>Still the published demo value: <code>{demoSecretKeys.join(", ")}</code>. Set private values in the host&apos;s secrets; once this list is empty, set REFUSE_DEMO_SECRETS=true so a demo secret is refused.</> : "None: every secret is private."}</p></li>
           <li className="rounded-2xl border border-brand-line p-3" data-testid="console-resend-status"><p className="font-black">Email (Resend)</p><p className="text-xs text-brand-muted">{resendSet ? "Configured" : "Not configured — emails are recorded, not sent"}</p></li>
           <li className="rounded-2xl border border-brand-line p-3" data-testid="console-database-status" data-ok={schema.ok ? "true" : "false"}><p className="font-black">Database (D1)</p><p className="text-xs text-brand-muted">{schema.ok ? `Healthy · store ${schema.store}` : `Problem: ${schema.missingTables.length ? `missing ${schema.missingTables.join(", ")}` : schema.detail || "unknown"}`}</p></li>
           <li className="rounded-2xl border border-brand-line p-3" data-testid="console-build"><p className="font-black">Build</p><p className="text-xs text-brand-muted"><code>{CURRENT_BUILD_ID}</code></p></li>
