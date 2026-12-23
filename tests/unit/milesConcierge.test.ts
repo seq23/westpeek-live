@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined), set: (name: string, value: string) => { jar.set(name, value); } }), headers: async () => new Headers({ "cf-connecting-ip": "10.1.2.3" }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-let workspace: { kind: "user"; id: string; label: string; role: string } | null = null;
+let workspace: { kind: "user" | "operator"; id: string; label: string; role: string } | null = null;
 vi.mock("@/lib/auth/workspaceActor", () => ({ getWorkspaceActor: async () => workspace }));
 const control = vi.fn<() => Promise<{ ok: true; actorRole: string; crewRole?: string } | { ok: false; error: string }>>();
 vi.mock("@/lib/auth/liveControlRequestGuard", () => ({ requireLiveEventControlAccessForRequest: () => control() }));
@@ -25,7 +25,7 @@ import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
 import { MILES_VISITOR_COOKIE } from "@/services/miles/asker";
 import { addPhone, secondsToPhone, sendAlert, turnOffPhone } from "@/services/miles/alerts";
 import { logIncident } from "@/services/incidents/incidentLog";
-import { answerAskAction, phoneAlertKeyAction, pressMilesAction, saveSponsorPackageAction, testPhoneAlertAction, turnOnPhoneAlertsAction } from "@/lib/actions/milesActions";
+import { answerAskAction, phoneAlertKeyAction, pressMilesAction, saveSponsorPackageAction, testPhoneAlertAction, turnOffPhoneAlertsAction, turnOnPhoneAlertsAction } from "@/lib/actions/milesActions";
 import { GET as asksGet } from "@/app/api/miles/asks/route";
 import { POST as shownPost } from "@/app/api/miles/alert-shown/route";
 import { GUEST_IDENTITY_COOKIE } from "@/services/guests/guestIdentityService";
@@ -231,7 +231,15 @@ describe("who is asking comes from the cookies", () => {
     expect(await phoneAlertKeyAction()).toMatchObject({ ok: false });
     expect(await turnOnPhoneAlertsAction({ endpoint: "https://fcm.googleapis.com/x", ...KEYS, label: "x" })).toMatchObject({ ok: false });
     expect(await testPhoneAlertAction()).toMatchObject({ ok: false });
+    // An operator code cannot open Settings, so it cannot put a client's words on its own phone either.
+    workspace = { kind: "operator", id: "operator", label: "Operator", role: "executive_producer" };
+    expect(await phoneAlertKeyAction()).toMatchObject({ ok: false });
+    expect(await turnOnPhoneAlertsAction({ endpoint: "https://fcm.googleapis.com/x", ...KEYS, label: "x" })).toMatchObject({ ok: false });
+    expect(await turnOffPhoneAlertsAction("https://fcm.googleapis.com/x")).toMatchObject({ ok: false });
+    expect(await testPhoneAlertAction()).toMatchObject({ ok: false });
     expect(await store.listMilesPhones()).toEqual([]);
+    workspace = { kind: "user", id: "u1", label: "Staff", role: "agency_member" };
+    expect(await turnOnPhoneAlertsAction({ endpoint: "https://fcm.googleapis.com/x", ...KEYS, label: "x" })).toMatchObject({ ok: true });
   });
 });
 

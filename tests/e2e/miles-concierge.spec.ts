@@ -1,8 +1,9 @@
 import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, test, type Browser, type Page } from "./fixtures";
+import { chromium, expect, test, type Page } from "./fixtures";
 import { gotoAndAssert } from "./helpers/assertNoAppError";
+import { requiredDay1Default } from "./helpers/day1AccessDefaults";
 import { grantCrewAccess, grantSpecialGuestAccess, isDeployedBrowserRun, loginAsOperator, openStageChat } from "./helpers/roleJourney";
 
 /**
@@ -21,6 +22,9 @@ import { grantCrewAccess, grantSpecialGuestAccess, isDeployedBrowserRun, loginAs
  * No email can leave: this server has no mail key.
  */
 test.skip(isDeployedBrowserRun(), "local runtime-store journey; the deployed proof is the owner's own phone in the rehearsal");
+
+// A tap that cannot happen fails here in seconds, by name, not at the end of the whole test.
+test.use({ actionTimeout: 15_000 });
 
 const DISCLOSURE = "I'm an AI assistant, not a person.";
 const STANDING_LINE = "Miles is an AI assistant and can't agree to prices, packages, schedule changes or any terms. Only Scooter or Sequoia can, in writing.";
@@ -102,8 +106,9 @@ test("a sponsor two days out: the package word for word, the ask with a named ow
   await expect(row).toHaveAttribute("data-owner", "sequoia");
   await expect(row).toContainText("5 extra minutes");
   await row.getByTestId("ask-reply").fill("Your logo is on the holding slide. I will call you about the minutes.");
+  await row.getByTestId("ask-replied-by").fill("Sequoia");
   await row.getByTestId("ask-reply-send").click();
-  await expect(sponsor.getByTestId("miles-ask-reply")).toContainText("I will call you about the minutes.", { timeout: 25_000 });
+  await expect(sponsor.getByTestId("miles-ask-reply")).toContainText("Sequoia replied: Your logo is on the holding slide. I will call you about the minutes.", { timeout: 25_000 });
   await page.reload();
   await page.getByTestId("miles-log").locator("summary").click();
   await expect(page.getByTestId("miles-log-row")).toHaveCount(3); // package, start time, person
@@ -186,8 +191,14 @@ function decryptPush(body: Buffer, phone: ReturnType<typeof createECDH>, auth: B
   return plain.subarray(0, plain.lastIndexOf(2)).toString("utf8");
 }
 
-/** The producer's phone: a real browser with a real service worker, and a stand-in push service. */
-async function producerPhone(browser: Browser) {
+/**
+ * The producer's phone: a real browser with a real service worker, and a stand-in push service. The
+ * suite's headless shell refuses every notification, so this one is the full Chromium, which
+ * `playwright install chromium` brings along; FULL_CHROMIUM_PATH points at another one on a laptop.
+ */
+async function producerPhone() {
+  const own = process.env.FULL_CHROMIUM_PATH;
+  const browser = await chromium.launch(own ? { executablePath: own } : { channel: "chromium" });
   const keys = createECDH("prime256v1");
   keys.generateKeys();
   const auth = randomBytes(16);
@@ -231,7 +242,7 @@ async function producerPhone(browser: Browser) {
     if (live) deliver = async (payload) => { await cdp.send("ServiceWorker.deliverPushMessage", { origin: new URL(live.scopeURL).origin, registrationId: live.registrationId, data: payload }); };
   });
   await cdp.send("ServiceWorker.enable");
-  return { page, received, close: async () => { await context.close(); await new Promise((resolve) => server.close(resolve)); } };
+  return { page, received, close: async () => { await browser.close(); await new Promise((resolve) => server.close(resolve)); } };
 }
 
 test("a client taps Talk to a person mid-show: the producer's phone shows it in under 60 seconds, and the client sees who has it", async ({ page, browser }) => {
@@ -239,8 +250,11 @@ test("a client taps Talk to a person mid-show: the producer's phone shows it in 
   const name = `Miles Client ${Date.now()}`;
   const eventId = await createEvent(page, name, { client: `Acme ${Date.now()}` });
 
-  const phone = await producerPhone(browser);
-  await loginAsOperator(phone.page, "/app/settings");
+  const phone = await producerPhone();
+  await gotoAndAssert(phone.page, "/production-access/owner?next=/app/settings");
+  await phone.page.getByLabel(/owner master password/i).fill(process.env.E2E_OWNER_PASSWORD || process.env.OWNER_MASTER_ACCESS_PASSWORD || requiredDay1Default("OWNER_MASTER_ACCESS_PASSWORD"));
+  await phone.page.getByRole("button", { name: /enter owner workspace/i }).click();
+  await expect(phone.page).toHaveURL(/\/app\/settings$/);
   await phone.page.getByTestId("phone-alerts-on").click();
   await expect(phone.page.getByTestId("phone-alerts-result")).toContainText("Alerts are on for this phone.");
   await phone.page.getByTestId("phone-alerts-test").click();
@@ -289,7 +303,6 @@ test("a client taps Talk to a person mid-show: the producer's phone shows it in 
     await expect(client.getByTestId("miles-button-person")).toBeVisible();
   }
 
-  await phone.page.getByTestId("phone-alerts-switch").scrollIntoViewIfNeeded();
   await context.close();
   await phone.close();
 });

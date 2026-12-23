@@ -96,11 +96,17 @@ export async function saveSponsorPackageAction(_: FormResult | undefined, formDa
   return { ok: true, message: "Saved. Miles reads this back word for word." };
 }
 
-const SIGN_IN = "Sign in to the workspace to change phone alerts.";
+const SIGN_IN = "Sign in as the owner to change phone alerts.";
+
+/** Phone alerts carry what clients write, so they follow the Settings page: the owner or signed-in staff, never an operator code. */
+async function getSettingsActor() {
+  const actor = await getWorkspaceActor();
+  return actor?.kind === "operator" ? null : actor;
+}
 
 /** The public half of the app's push key: the browser needs it to subscribe. */
 export async function phoneAlertKeyAction(): Promise<{ ok: true; publicKey: string } | { ok: false; error: string }> {
-  if (!(await getWorkspaceActor())) return { ok: false, error: SIGN_IN };
+  if (!(await getSettingsActor())) return { ok: false, error: SIGN_IN };
   try {
     return { ok: true, publicKey: (await getPushKeys()).publicKey };
   } catch {
@@ -109,7 +115,7 @@ export async function phoneAlertKeyAction(): Promise<{ ok: true; publicKey: stri
 }
 
 export async function turnOnPhoneAlertsAction(input: { endpoint: string; p256dh: string; auth: string; label: string }): Promise<FormResult> {
-  const actor = await getWorkspaceActor();
+  const actor = await getSettingsActor();
   if (!actor) return { ok: false, message: SIGN_IN };
   try {
     const result = await addPhone({ endpoint: String(input?.endpoint || ""), p256dh: String(input?.p256dh || ""), auth: String(input?.auth || ""), label: String(input?.label || ""), addedBy: actor.label });
@@ -122,7 +128,7 @@ export async function turnOnPhoneAlertsAction(input: { endpoint: string; p256dh:
 }
 
 export async function turnOffPhoneAlertsAction(endpoint: string): Promise<FormResult> {
-  if (!(await getWorkspaceActor())) return { ok: false, message: SIGN_IN };
+  if (!(await getSettingsActor())) return { ok: false, message: SIGN_IN };
   try {
     await turnOffPhone(String(endpoint || ""));
   } catch {
@@ -133,7 +139,7 @@ export async function turnOffPhoneAlertsAction(endpoint: string): Promise<FormRe
 }
 
 export async function testPhoneAlertAction(): Promise<FormResult> {
-  if (!(await getWorkspaceActor())) return { ok: false, message: SIGN_IN };
+  if (!(await getSettingsActor())) return { ok: false, message: SIGN_IN };
   try {
     const alert = await sendAlert({ kind: "test", title: "TEST alert from West Peek Live", body: "This is what a client ask or a show problem looks like.", url: "/app/settings#phone-alerts" });
     revalidatePath("/app/settings");
