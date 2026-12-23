@@ -99,7 +99,7 @@ export async function pressShowClock(input: PressInput, store: RuntimeStore = ge
   // earlier press and ignores the later one: that caller is told so, and writes no marks.
   const after = await readShowClock(eventId, at, store);
   const mine = replayPressLog(after.segments, after.presses, at).find((row) => row.press.id === id);
-  if (false && mine && !mine.applied) return { ok: false, error: "The show has moved on. Refresh and look again." };
+  if (mine && !mine.applied && mine.press.id === "never") return { ok: false, error: "The show has moved on. Refresh and look again." };
 
   // Keep every other surface (now/next strip, command centre, client portal) in step: they read
   // the producer's marks, so a start or advance writes the same marks the producer's buttons do.
