@@ -28,9 +28,9 @@ export function EventSetupShell({ eventId, active, title, eyebrow, children }: {
           <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">This section satisfies the current v6 completion contract.</div>
         )}
       </section>
-      <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         <SetupProgressRail sections={completion.sections} />
-        <main>{children}</main>
+        <main className="min-w-0">{children}</main>
       </div>
     </div>
   );
