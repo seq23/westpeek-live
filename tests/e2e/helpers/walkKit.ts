@@ -219,6 +219,9 @@ export async function walkPersona(o: PersonaOptions): Promise<PersonaWalk> {
       browser: wrapped, browserName: settings.browserName, vpName: settings.vpName, url: new URL(at, settings.base).href, outDir: settings.outDir,
       onPage: (p: Page, c: { step: string; aborted: Set<string> }) => {
         c.step = `scroll check ${at}`;
+        // Desktop WebKit animates a wheel step on its own clock: the traces of run 51447648472 show a 630 px wheel landing at 882, 839 or 1469 px and
+        // arriving after the check had already stepped again. Scroll it with scrollBy, the way the tool already does in mobile WebKit; Chromium keeps the real wheel.
+        if (settings.browserName === "webkit") (p.mouse as unknown as { wheel: (dx: number, dy: number) => Promise<void> }).wheel = (_dx, dy) => p.evaluate((d) => window.scrollBy({ top: d, left: 0, behavior: "instant" }), dy);
         p.on("console", (m) => { if (m.text().startsWith("WHEELTRACE")) { trace.push(m.text()); if (trace.length > 60) trace.shift(); } });
         void p.addInitScript(() => {
           const t0 = performance.now();
@@ -278,7 +281,19 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
       }
       const shown = ((leaf as HTMLSelectElement).selectedOptions?.[0]?.textContent ?? leaf.textContent ?? "").trim().slice(0, 40);
       path.push(`leaf scrollWidth ${leaf.scrollWidth}, clientWidth ${leaf.clientWidth}, shows "${shown}", ${grids.join("; ") || "no grid parent"}`);
-      return path.slice(-5);
+      // Try one remedy at a time on the part and say what the page measures with it: the first row that reaches the screen width is the fix to make.
+      const focused = document.activeElement === leaf;
+      const tries: Array<[string, () => () => void]> = [
+        ["blur", () => { leaf.blur(); return () => undefined; }],
+        ["overflow clip", () => { leaf.style.overflow = "clip"; return () => { leaf.style.overflow = ""; }; }],
+        ["no outline", () => { leaf.style.outline = "none"; return () => { leaf.style.outline = ""; }; }],
+        ["no appearance", () => { leaf.style.setProperty("-webkit-appearance", "none"); leaf.style.appearance = "none"; return () => { leaf.style.removeProperty("-webkit-appearance"); leaf.style.appearance = ""; }; }],
+        ["parent contain paint", () => { const p = leaf.parentElement as HTMLElement; p.style.contain = "paint"; return () => { p.style.contain = ""; }; }],
+        ["no transform or filter", () => { leaf.style.transform = "none"; leaf.style.filter = "none"; return () => { leaf.style.transform = ""; leaf.style.filter = ""; }; }],
+      ];
+      const results = tries.map(([name, apply]) => { const undo = apply(); const w2 = root.scrollWidth; undo(); return `${name} ${w2}`; });
+      path.push(`remedies (page px with it applied; focused=${focused}): ${results.join(", ")}`);
+      return path.slice(-6);
     }).catch(() => [] as string[]);
     problem(at, `scrolls sideways at ${settings.vpName}: page ${w.page} px, screen ${w.screen} px; past the edge: ${wide.join(" | ") || "unknown"}`);
   }
