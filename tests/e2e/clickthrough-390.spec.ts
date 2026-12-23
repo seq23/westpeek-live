@@ -39,7 +39,6 @@ function watchConsole(page: Page, into: string[]) {
     into.push(`console error: ${text.slice(0, 160)}`);
   });
 }
-}
 
 /** What a person notices on the page they landed on. */
 async function inspect(page: Page, label: string, console: string[]) {
