@@ -5,7 +5,7 @@
 // @ts-ignore -- built by `opennextjs-cloudflare build` before wrangler bundles this file
 import { default as openNextWorker } from "./.open-next/worker.js";
 import { handleAssetUpload } from "./services/assets/assetUploadHandler";
-import { TICK_HEADER, TICK_PATH, tickPass } from "./services/miles/tickAuth";
+import { callCheck } from "./services/miles/tickAuth";
 import type { R2BucketLike } from "./lib/d1/binding";
 
 type Env = { ASSETS_BUCKET?: R2BucketLike; V5_ACCESS_COOKIE_SECRET?: string } & Record<string, unknown>;
@@ -21,9 +21,6 @@ export default {
 
   /** Every five minutes: Miles's reminders and morning report. A throw marks the run failed in Cloudflare. */
   async scheduled(_controller: unknown, env: Env, ctx: unknown) {
-    if (!env.V5_ACCESS_COOKIE_SECRET) throw new Error("NAMED STOP [SECRET_MISSING] V5_ACCESS_COOKIE_SECRET");
-    const request = new Request(`https://westpeek.live${TICK_PATH}`, { method: "POST", headers: { [TICK_HEADER]: await tickPass(env.V5_ACCESS_COOKIE_SECRET) } });
-    const response: Response = await openNextWorker.fetch(request, env, ctx);
-    if (!response.ok) throw new Error(`NAMED STOP [MILES_CHECK_FAILED] the check answered ${response.status}`);
+    await callCheck(openNextWorker, env, ctx);
   },
 };

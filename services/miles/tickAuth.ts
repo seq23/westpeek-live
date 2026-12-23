@@ -24,3 +24,13 @@ export async function tickPassHolds(pass: string | null, secret: string, now = D
   for (let index = 0; index < mac.length; index += 1) difference |= mac.charCodeAt(index) ^ expected.charCodeAt(index);
   return difference === 0;
 }
+
+interface App<Env> { fetch(request: Request, env: Env, ctx: unknown): Promise<Response> }
+
+/** What the Worker's cron does: one signed knock on the app's own door. A failure is thrown by name, never swallowed. */
+export async function callCheck<Env extends { V5_ACCESS_COOKIE_SECRET?: string }>(app: App<Env>, env: Env, ctx: unknown): Promise<void> {
+  if (!env.V5_ACCESS_COOKIE_SECRET) throw new Error("NAMED STOP [SECRET_MISSING] V5_ACCESS_COOKIE_SECRET");
+  const request = new Request(`https://westpeek.live${TICK_PATH}`, { method: "POST", headers: { [TICK_HEADER]: await tickPass(env.V5_ACCESS_COOKIE_SECRET) } });
+  const response = await app.fetch(request, env, ctx);
+  if (!response.ok) throw new Error(`NAMED STOP [MILES_CHECK_FAILED] the check answered ${response.status}`);
+}

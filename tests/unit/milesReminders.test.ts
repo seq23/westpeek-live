@@ -20,7 +20,7 @@ import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
 import { reportDueAt, timingText } from "@/services/miles/morningReport";
 import { isDue, LADDER, runReminders, setRemindersOn } from "@/services/miles/reminders";
 import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
-import { TICK_HEADER, tickPass } from "@/services/miles/tickAuth";
+import { callCheck, TICK_HEADER, tickPass } from "@/services/miles/tickAuth";
 import { fillTemplate, MILES_TEMPLATES, setTemplateApproval, templateHash } from "@/services/miles/templates";
 import { MILES_STANDING_LINE } from "@/services/miles/voice";
 import type { EventReport } from "@/services/reports/eventReport";
@@ -386,5 +386,16 @@ describe("the five-minute check's door", () => {
     const answer = await knock(await tickPass(secret));
     expect(await answer.json()).toEqual({ ok: true, sent: 0, failed: 0 });
     expect((await store.getMilesCheck())?.note).toContain("No wording is approved yet");
+  });
+
+  it("is what the Worker's cron knocks on, and a failed check or a missing secret fails the run by name", async () => {
+    const env = { V5_ACCESS_COOKIE_SECRET: getV5AccessCookieSecret(getEnv()) };
+    const app = { fetch: vi.fn(async (request: Request) => tick(request)) };
+    await callCheck(app, env, "ctx");
+    expect(app.fetch).toHaveBeenCalledWith(expect.any(Request), env, "ctx");
+    expect(await store.getMilesCheck()).toBeDefined();
+    vi.spyOn(store, "listMilesApprovals").mockRejectedValue(new Error("down"));
+    await expect(callCheck(app, env, "ctx")).rejects.toThrow("MILES_CHECK_FAILED");
+    await expect(callCheck(app, {}, "ctx")).rejects.toThrow("SECRET_MISSING");
   });
 });
