@@ -256,7 +256,16 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
         const r = node.getBoundingClientRect();
         path.push(`${label(node)} (right ${Math.round(r.right)}, width ${Math.round(r.width)})`);
       }
-      return path.slice(-4);
+      // The last part named, in detail: its own scroll size, what it shows, and the column sizes of its grid parents.
+      const leaf = node as HTMLElement;
+      const grids: string[] = [];
+      for (let up: Element | null = leaf.parentElement; up && grids.length < 3; up = up.parentElement) {
+        const cs = getComputedStyle(up);
+        if (cs.display.includes("grid")) grids.push(`${label(up)} columns ${cs.gridTemplateColumns}`);
+      }
+      const shown = ((leaf as HTMLSelectElement).selectedOptions?.[0]?.textContent ?? leaf.textContent ?? "").trim().slice(0, 40);
+      path.push(`leaf scrollWidth ${leaf.scrollWidth}, clientWidth ${leaf.clientWidth}, shows "${shown}", ${grids.join("; ") || "no grid parent"}`);
+      return path.slice(-5);
     }).catch(() => [] as string[]);
     problem(at, `scrolls sideways at ${settings.vpName}: page ${w.page} px, screen ${w.screen} px; past the edge: ${wide.join(" | ") || "unknown"}`);
   }
