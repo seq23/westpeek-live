@@ -1,32 +1,12 @@
 import { NextResponse } from "next/server";
+import { verifyLiveKitWebhook } from "@/lib/video/livekitWebhookAuth";
 import { applyStageStreamSignal } from "@/services/video/stageStreamStateService";
-
-function base64UrlEncode(bytes: Uint8Array) {
-  let raw = "";
-  for (let index = 0; index < bytes.length; index += 1) raw += String.fromCharCode(bytes[index]);
-  return btoa(raw).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
-}
 
 async function hmacSha256Hex(secret: string, body: string) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(body));
   return Array.from(new Uint8Array(signature)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function hmacSha256Base64Url(secret: string, body: string) {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(body));
-  return base64UrlEncode(new Uint8Array(signature));
-}
-
-function base64UrlDecode(value: string) {
-  const padded = value.replaceAll("-", "+").replaceAll("_", "/").padEnd(Math.ceil(value.length / 4) * 4, "=");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return new TextDecoder().decode(bytes);
 }
 
 function timingSafeEqualText(a: string, b: string) {
@@ -43,28 +23,9 @@ async function verifyHmacWebhook(body: string, signature: string | null) {
   return timingSafeEqualText(expected, signature.replace(/^sha256=/, ""));
 }
 
-async function verifyLiveKitBearerToken(token: string | null) {
-  const secret = process.env.LIVEKIT_API_SECRET;
-  if (!secret || !token) return false;
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
-  const [header, payload, signature] = parts;
-  const expected = await hmacSha256Base64Url(secret, `${header}.${payload}`);
-  if (!timingSafeEqualText(expected, signature)) return false;
-  try {
-    const parsed = JSON.parse(base64UrlDecode(payload)) as { exp?: number; iss?: string };
-    if (parsed.exp && parsed.exp < Math.floor(Date.now() / 1000)) return false;
-    if (process.env.LIVEKIT_API_KEY && parsed.iss && parsed.iss !== process.env.LIVEKIT_API_KEY) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function verifyWebhook(body: string, request: Request) {
   const hmacSignature = request.headers.get("x-livekit-signature") || request.headers.get("x-west-peek-live-signature");
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") || null;
-  return (await verifyHmacWebhook(body, hmacSignature)) || (await verifyLiveKitBearerToken(bearer));
+  return (await verifyHmacWebhook(body, hmacSignature)) || (await verifyLiveKitWebhook(body, request.headers.get("authorization")));
 }
 
 function eventIdFromRoomName(roomName?: string) {
