@@ -104,7 +104,7 @@ export function AttendeeStageControls({ room, grant, className = "", goLive, goL
   useEffect(() => {
     const element = previewRef.current;
     if (!camera || !element) return;
-    camera.attach(element);
+    // MUTATION A: never attach the stream to the tile
     return () => { camera.detach(element); };
   }, [camera]);
 
