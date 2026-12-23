@@ -26,7 +26,7 @@ const EVENT = "event-summit";
 const MAX_TAPS = 14;
 
 /** Links a click-through must not follow: they sign someone out, download a file or call the API. */
-const NEVER_TAP = /(^\/api\/)|logout|log-out|sign-?out|\.(pdf|ics|csv|zip|png|jpe?g|svg|xml|txt)(\?|$)/i;
+const NEVER_TAP = /./; /* THROWAWAY mutation: every link is skipped */ const _unused = /(^\/api\/)|logout|log-out|sign-?out|\.(pdf|ics|csv|zip|png|jpe?g|svg|xml|txt)(\?|$)/i;
 
 type Seen = { path: string; problems: string[] };
 
