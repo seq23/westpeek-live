@@ -5,6 +5,7 @@ import { getEvent, getRunOfShowForEvent } from "@/lib/runtime/getRuntimeData";
 import { formatEventDate } from "@/lib/utils/format";
 import { getProducerNotes, getSpeakerCueDeck, getSpeakerLiveCue, getSpeakerStageState, getSpeakerTechCheck } from "@/services/guests/guestStateService";
 import { GREEN_ROOM_ID, type SpecialGuestProfile } from "@/types/specialGuest";
+import { ShowClockSection } from "@/components/run-of-show/ShowClockSection";
 import { SpeakerTeleprompterLive } from "./SpeakerTeleprompterLive";
 
 /**
@@ -60,6 +61,8 @@ export async function SpeakerGreenRoomLive({ eventId, speaker, error, viewAs }: 
           </section>
         </div>
       </div>
+
+      <ShowClockSection eventId={eventId} tone="speaker" speakerId={speaker.guestId} />
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="speaker-run-of-show">
         <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">Run of show · your slot</p>

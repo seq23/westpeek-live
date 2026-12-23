@@ -20,7 +20,7 @@ import type { EmailGroupSend, EmailUnsubscribeRecord } from "@/types/emailAudien
 import type { EmailSendLog } from "@/types/emailProduction";
 import type { EventTemplateRecord } from "@/types/eventTemplates";
 import type { ContactRecord } from "@/types/attendeeRegistration";
-import { emptyRuntimeSnapshot, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
+import { emptyRuntimeSnapshot, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6ShowTimerRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
 
 declare const require: undefined | ((moduleName: string) => unknown);
 
@@ -322,6 +322,17 @@ export class FileRuntimeStore implements RuntimeStore {
     snapshot.runOfShowEvents.push(event);
     this.write(snapshot);
     return event;
+  }
+
+  async appendShowTimerEvent(event: V6ShowTimerRuntimeEvent) {
+    const snapshot = this.read();
+    snapshot.showTimerEvents = [...(snapshot.showTimerEvents || []), event];
+    this.write(snapshot);
+    return event;
+  }
+
+  async listShowTimerEvents(eventId: string) {
+    return (this.read().showTimerEvents || []).filter((item) => item.eventId === eventId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   async listRunOfShowEvents(eventId: string) {

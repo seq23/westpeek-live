@@ -88,6 +88,15 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect((await store.listRunOfShowEvents(EVENT)).map((row) => [row.id, row.action])).toEqual([["ros-1", "mark_live"], ["ros-2", "mark_complete"]]);
   });
 
+  it("keeps the show clock's presses per event, oldest first, and refuses an action the table does not know (migration 0010)", async () => {
+    await store.appendShowTimerEvent({ id: "tmr-2", eventId: EVENT, segmentId: "seg-1", action: "pause", reason: "Mic fault", actorRole: "crew", createdAt: T2 });
+    await store.appendShowTimerEvent({ id: "tmr-1", eventId: EVENT, segmentId: "seg-1", action: "start", reason: "Doors open", actorRole: "owner", createdAt: T1 });
+    await store.appendShowTimerEvent({ id: "tmr-other", eventId: "evt-other", segmentId: "seg-9", action: "start", reason: "", actorRole: "owner", createdAt: T0 });
+    expect((await store.listShowTimerEvents(EVENT)).map((row) => [row.id, row.action, row.reason])).toEqual([["tmr-1", "start", "Doors open"], ["tmr-2", "pause", "Mic fault"]]);
+    await expect(store.appendShowTimerEvent({ id: "tmr-1", eventId: EVENT, segmentId: "seg-1", action: "start", reason: "", actorRole: "owner", createdAt: T2 })).rejects.toThrow();
+    await expect(store.appendShowTimerEvent({ id: "tmr-bad", eventId: EVENT, segmentId: "seg-1", action: "explode" as never, reason: "", actorRole: "owner", createdAt: T2 })).rejects.toThrow();
+  });
+
   it("keeps fallback, stage-stream and live-control state as JSON keyed by event and room", async () => {
     const fallback = { eventId: EVENT, roomType: "stage", activeProvider: "daily", nested: { list: [1, 2] } } as never;
     await store.setFallbackState(`${EVENT}:stage`, fallback);

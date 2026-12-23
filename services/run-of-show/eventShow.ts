@@ -61,7 +61,8 @@ const DEMO_IDS = ["demo", "event-summit"];
 function seedEventId(eventId: string) {
   return eventId === "demo" ? "event-summit" : eventId;
 }
-function markEventIds(eventId: string) {
+/** The event ids one show's rows may sit under: the demo is stored under both of its names. */
+export function markEventIds(eventId: string) {
   return DEMO_IDS.includes(eventId) ? DEMO_IDS : [eventId];
 }
 

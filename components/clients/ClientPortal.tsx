@@ -6,6 +6,7 @@ import { SectionCard } from "@/components/shared/SectionCard";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatEventDate } from "@/lib/utils/format";
 import { peekOverlayEvent } from "@/services/events/runtimeEventOverlay";
+import { ShowNowNext } from "@/components/run-of-show/ShowNowNext";
 import { ClientRuntimeOverview } from "./ClientRuntimeOverview";
 
 export async function ClientPortalDashboard({ clientSlug, eventId, surface }: { clientSlug: string; eventId?: string; surface?: "reports" }) {
@@ -37,6 +38,8 @@ export async function ClientPortalDashboard({ clientSlug, eventId, surface }: { 
             ))}
           </div>
         </SectionCard>
+
+        {selectedEvent && surface !== "reports" ? <ShowNowNext eventId={selectedEvent.id} /> : null}
 
         {selectedEvent && surface === "reports" ? (
           <SectionCard title="Reports" eyebrow="Client reports">
