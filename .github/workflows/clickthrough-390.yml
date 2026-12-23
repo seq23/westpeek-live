@@ -1,0 +1,63 @@
+name: Click-through at 390 px
+
+# One browser test file: an attendee in the venue and the owner on the launchpad, on a 390 px phone,
+# tap the links they can see, page by page, and each page they land on must render, not scroll
+# sideways and leave the console clean (tests/e2e/clickthrough-390.spec.ts). It runs only when the
+# test, the Playwright config or this file change, or by hand (workflow_dispatch), so it costs a few
+# minutes on those PRs and nothing on the rest. The full Playwright suite stays in "Browser suite"
+# (post-merge, never a merge gate).
+on:
+  pull_request:
+    paths:
+      - "tests/e2e/clickthrough-390.spec.ts"
+      - "playwright.config.ts"
+      - ".github/workflows/clickthrough-390.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clickthrough-390-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clickthrough-390:
+    name: Click-through at 390 px (attendee and owner)
+    # Pinned like browser-e2e.yml: ubuntu-latest became 26.04, which Playwright's browser install refuses.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: true
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium and its system libraries
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the 390 px click-through (production build, empty file store)
+        run: npx playwright test tests/e2e/clickthrough-390.spec.ts --project=mobile-chromium --reporter=list,html
+
+      - name: Upload the report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clickthrough-390-report-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
