@@ -165,8 +165,8 @@ export function SpeakerTeleprompterLive({ eventId, initial, fullScreenHref, spea
           <div className="mt-6">
             <p className="text-sm text-slate-400" data-testid="teleprompter-card-position">Card {Math.min(index, cards.length - 1) + 1} of {cards.length}</p>
             <div ref={viewport} className={`mt-2 overflow-y-auto pr-1 ${large ? "max-h-[62vh]" : "max-h-[55vh]"}`} style={prefs.mirror ? { transform: "scaleX(-1)" } : undefined} data-testid="teleprompter-viewport" tabIndex={0} aria-label="Cue card text">
-              <h2 className="font-black leading-tight" style={{ fontSize: `${titleRem}rem` }} data-testid="teleprompter-card-title">{card?.title}</h2>
-              {card?.body ? <p className="mt-4 whitespace-pre-wrap leading-relaxed" style={{ fontSize: `${bodyRem}rem` }} data-testid="teleprompter-card-body">{card.body}</p> : null}
+              <h2 className="break-words font-black leading-tight" style={{ fontSize: `${titleRem}rem` }} data-testid="teleprompter-card-title">{card?.title}</h2>
+              {card?.body ? <p className="mt-4 whitespace-pre-wrap break-words leading-relaxed" style={{ fontSize: `${bodyRem}rem` }} data-testid="teleprompter-card-body">{card.body}</p> : null}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Reading controls" data-testid="teleprompter-controls">
               <button type="button" onClick={toggleScroll} aria-pressed={scrolling} className="min-h-[44px] rounded-full bg-brand-orange px-5 text-sm font-black text-white" data-testid="teleprompter-scroll-toggle">{scrolling ? "Pause scroll" : atEnd ? "Scroll again" : "Start scroll"}</button>

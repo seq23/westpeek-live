@@ -73,7 +73,7 @@ describe("superseded access codes", () => {
     expect(await setEventAccessCode(event.id, "crew", { value: "crew-day-two" }, "owner")).toMatchObject({ ok: true });
     resetOverlayForTests();
 
-    const refused = await resolveCrewAccess(event.joinCode, "producer", oldCrew);
+    const refused = await resolveCrewAccess(event.joinCode, oldCrew);
     // The refusal is the load-bearing assertion: rotation must genuinely revoke.
     expect(refused.ok).toBe(false);
     expect(refused.destination).toBeUndefined();
@@ -85,7 +85,7 @@ describe("superseded access codes", () => {
     expect(refused.message).not.toMatch(/did not match/);
     expect(refused.message.toUpperCase()).not.toContain("CREW-DAY-TWO");
     // The current code still opens the door.
-    expect((await resolveCrewAccess(event.joinCode, "producer", "crew day two")).ok).toBe(true);
+    expect((await resolveCrewAccess(event.joinCode, "crew day two")).ok).toBe(true);
   });
 
   it("a superseded speaker code is refused informatively; the current one still grants", async () => {
@@ -111,7 +111,7 @@ describe("superseded access codes", () => {
     expect(invented.supersededCode).toBeUndefined();
     const guest = await resolveSpecialGuestAccess("wpl-moved", "SPK-NOPE01");
     expect(guest.reason).toBe("invalid_role_code");
-    const crew = await resolveCrewAccess("wpl-moved", "crew", "not-the-code");
+    const crew = await resolveCrewAccess("wpl-moved", "not-the-code");
     expect(crew.reason).toBe("invalid_password");
   });
 
@@ -163,7 +163,7 @@ describe("superseded access codes", () => {
     await revokeHostLinks(event.id, "owner");
     resetOverlayForTests();
     expect((await listSupersededCodes(event.id)).map((row) => row.code)).toContain(oldCrew);
-    const refused = await resolveCrewAccess(event.joinCode, "producer", oldCrew);
+    const refused = await resolveCrewAccess(event.joinCode, oldCrew);
     expect(refused.ok).toBe(false);
     expect(refused.reason).toBe("superseded_code");
     // Exactly one row: setEventAccessCode must not double-record what revokeHostLinks already did.

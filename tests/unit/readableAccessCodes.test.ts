@@ -56,11 +56,13 @@ describe("codes on a real event", () => {
   });
   afterEach(() => { setRuntimeStoreForTests(undefined); resetOverlayForTests(); fs.rmSync(tempDir, { recursive: true, force: true }); });
 
-  it("a new event gets the readable six", async () => {
+  it("a new event gets a readable join code and random role codes", async () => {
     const event = await createEventRecord({ name: "45 Minute AI workshop", when: "now" }, owner);
     expect(event.joinCode.toUpperCase()).toBe("WPL-45MINU");
-    expect(event.accessCodes.crew).toBe("WPL-CREW-45MINU");
-    expect(event.accessCodes.vip).toBe("WPL-VIP-45MINU");
+    // Role codes are random: nothing about them can be worked out from the public join code.
+    expect(event.accessCodes.crew).toMatch(/^WPL-CREW-[A-Z2-9]{8}$/);
+    expect(event.accessCodes.vip).toMatch(/^WPL-VIP-[A-Z2-9]{8}$/);
+    expect(event.accessCodes.crew).not.toBe(derivedCodes("45MINU").crew);
     expect(codeSchemeSummary(event).onScheme).toBe(true);
   });
 
@@ -69,7 +71,7 @@ describe("codes on a real event", () => {
     const second = await createEventRecord({ name: "Sequoia's second Room", when: "now" }, owner);
     expect(first.joinCode.toUpperCase()).toBe("WPL-SEQUOI");
     expect(second.joinCode.toUpperCase()).toBe("WPL-SEQUOI2");
-    expect(second.accessCodes.crew).toBe("WPL-CREW-SEQUOI2");
+    expect(second.accessCodes.crew).not.toBe(first.accessCodes.crew);
     const all = await getRuntimeStore().listRuntimeEvents();
     const every = all.flatMap((event) => [event.joinCode, ...Object.values(event.accessCodes)].map((code) => code.toUpperCase()));
     expect(new Set(every).size).toBe(every.length);
@@ -87,7 +89,9 @@ describe("codes on a real event", () => {
     expect(adopted.stem).toBe("FOUNDE");
     const after = await getRuntimeStore().getRuntimeEvent(event.id);
     expect(after?.joinCode.toUpperCase()).toBe("WPL-FOUNDE");
-    expect(after?.accessCodes.speaker).toBe("WPL-SPEAKER-FOUNDE");
+    // Role codes were never derived, so adopting moves only the join code and leaves them alone.
+    expect(adopted.changed).toEqual(["join"]);
+    expect(after?.accessCodes.speaker).toBe(event.accessCodes.speaker);
   });
 
   it("a hand-set code wins and survives adopting", async () => {
@@ -98,11 +102,11 @@ describe("codes on a real event", () => {
     expect(adopted.kept).toContain("client");
     const after = await getRuntimeStore().getRuntimeEvent(event.id);
     expect(after?.accessCodes.client).toBe("ACME-BOARD");
-    expect(after?.accessCodes.crew).toBe(roleCodeForStem("PROVID", "crew"));
+    expect(after?.accessCodes.crew).toBe(event.accessCodes.crew);
     // …unless the owner says replace everything.
     await adoptReadableCodes(event.id, "owner", { includeCustom: true });
     const replaced = await getRuntimeStore().getRuntimeEvent(event.id);
-    expect(codesMatch(replaced?.accessCodes.client, "WPL-CLIENT-PROVID")).toBe(true);
+    expect(replaced?.accessCodes.client).toMatch(/^WPL-CLIENT-[A-Z2-9]{8}$/);
   });
 
   it("an old-format event adopts the scheme in one call", async () => {
@@ -111,15 +115,30 @@ describe("codes on a real event", () => {
     const stale = await getRuntimeStore().getRuntimeEvent(event.id);
     expect(codeSchemeSummary(stale!).onScheme).toBe(false);
     const adopted = await adoptReadableCodes(event.id, "owner");
-    expect(adopted.changed).toEqual(expect.arrayContaining(["join", "crew", "speaker", "sponsor", "vip", "client"]));
+    // Old random role codes are already secret, so only the join code moves onto the stem.
+    expect(adopted.changed).toEqual(["join"]);
     const after = await getRuntimeStore().getRuntimeEvent(event.id);
     expect(codeSchemeSummary(after!).onScheme).toBe(true);
     expect(after?.joinCode.toUpperCase()).toBe("WPL-LEGACY");
   });
 
-  it("codesFromStem stores the join code lowercase and role codes uppercase", () => {
+  it("codesFromStem stores the join code lowercase and role codes uppercase and random", () => {
     const codes = codesFromStem("45MINU");
     expect(codes.joinCode).toBe("wpl-45minu");
-    expect(codes.accessCodes.sponsor).toBe("WPL-SPONSOR-45MINU");
+    expect(codes.accessCodes.sponsor).toMatch(/^WPL-SPONSOR-[A-Z2-9]{8}$/);
+    expect(codesFromStem("45MINU").accessCodes.sponsor).not.toBe(codes.accessCodes.sponsor);
+  });
+
+  it("an old event whose role codes are built from the public join code gets random ones on adopt", async () => {
+    const event = await createEventRecord({ name: "Derived Room", when: "now" }, owner);
+    const d = derivedCodes("DERIVE");
+    await getRuntimeStore().upsertRuntimeEvent({ ...event, joinCode: d.join.toLowerCase(), accessCodes: { crew: d.crew, speaker: d.speaker, sponsor: d.sponsor, vip: d.vip, client: d.client } });
+    const stale = await getRuntimeStore().getRuntimeEvent(event.id);
+    expect(codeSchemeSummary(stale!).onScheme).toBe(false);
+    const adopted = await adoptReadableCodes(event.id, "owner");
+    expect(adopted.changed).toEqual(expect.arrayContaining(["crew", "speaker", "sponsor", "vip", "client"]));
+    const after = await getRuntimeStore().getRuntimeEvent(event.id);
+    expect(after?.accessCodes.crew).not.toBe(d.crew);
+    expect(codeSchemeSummary(after!).onScheme).toBe(true);
   });
 });

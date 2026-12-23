@@ -5,6 +5,8 @@ import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { eventGuestStateKey, type EventGuestStateRecord } from "@/types/specialGuest";
 import type { RuntimeEventRecord } from "@/types/runtimeEvent";
 import { displayCode } from "@/lib/access/accessCodes";
+import { crewRoleCode } from "@/lib/access/crewRoleCodes";
+import { getV5AccessCookieSecret } from "@/lib/env";
 import { recordSupersededCode } from "@/services/events/supersededCodeService";
 import type { SupersededCodeReason } from "@/types/supersededCode";
 
@@ -63,13 +65,18 @@ async function setHostLinkState(eventId: string, state: HostLinkState) {
   return state;
 }
 
-/** The link itself: the crew gate, prefilled. Pure on the event row; never auto-submits. */
-export function hostLinkPath(event: Pick<RuntimeEventRecord, "joinCode" | "accessCodes">) {
-  return `/production-access/crew?event=${encodeURIComponent(displayCode(event.joinCode))}&role=executive_producer&code=${encodeURIComponent(displayCode(event.accessCodes.crew))}`;
+/**
+ * The link itself: the crew gate, prefilled with a code bound to the host role (crewRoleCodes), so the
+ * role comes from the code the server checks, not from anything in the page. Never auto-submits.
+ * Without the access secret it falls back to the plain crew code, which opens the lowest role.
+ */
+export async function hostLinkPath(event: Pick<RuntimeEventRecord, "id" | "joinCode" | "accessCodes">) {
+  const code = await crewRoleCode({ eventId: event.id, crewCode: event.accessCodes.crew, role: "executive_producer", secret: getV5AccessCookieSecret() }) || displayCode(event.accessCodes.crew);
+  return `/production-access/crew?event=${encodeURIComponent(displayCode(event.joinCode))}&code=${encodeURIComponent(code)}`;
 }
 
-export async function hostLinkUrl(event: Pick<RuntimeEventRecord, "joinCode" | "accessCodes">) {
-  return `${await appBaseUrl()}${hostLinkPath(event)}`;
+export async function hostLinkUrl(event: Pick<RuntimeEventRecord, "id" | "joinCode" | "accessCodes">) {
+  return `${await appBaseUrl()}${await hostLinkPath(event)}`;
 }
 
 /** Records a grant against the current code version and returns the state; the caller renders the link. */

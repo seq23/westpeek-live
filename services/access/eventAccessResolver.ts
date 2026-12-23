@@ -1,6 +1,7 @@
 import { destinationForRole, findEventIndexRecord, getEventAccessConfig, getEventConfig, getGeneratedEventRoleCode } from "@/services/events/eventConfigRepository";
 import { ensureRuntimeEvent, peekOverlayEvent } from "@/services/events/runtimeEventOverlay";
-import { getCrewAccessPassword } from "@/lib/env";
+import { getCrewAccessPassword, getV5AccessCookieSecret } from "@/lib/env";
+import { crewCodeBehindRoleCode, roleForCrewCode } from "@/lib/access/crewRoleCodes";
 import type { V4AccessResolution, V4CrewRole, V4SpecialGuestRole } from "@/types/v4";
 import { codesMatch, type AccessCodeField } from "@/lib/access/accessCodes";
 import { findSupersededCodeForField } from "@/services/events/supersededCodeService";
@@ -91,11 +92,23 @@ export async function resolveSpecialGuestAccess(eventCode: string | undefined, r
   };
 }
 
+async function supersededHostLinkHit(eventId: string, typed: string) {
+  const oldCrewCode = crewCodeBehindRoleCode(typed);
+  if (!oldCrewCode) return undefined;
+  const hit = await findSupersededCodeForField(oldCrewCode, "crew", eventId);
+  if (!hit) return undefined;
+  const genuine = await roleForCrewCode({ eventId, crewCode: oldCrewCode, typed, secret: getV5AccessCookieSecret() });
+  return genuine ? hit : undefined;
+}
+
 /**
  * Crew entry accepts the global CREW_ACCESS_PASSWORD (any event) or, for a
  * runtime-created event, that event's own crew code minted at creation.
  */
-export async function resolveCrewAccess(eventCode: string | undefined, crewRole: V4CrewRole = "crew", password?: string): Promise<V4AccessResolution> {
+export async function resolveCrewAccess(eventCode: string | undefined, password?: string): Promise<V4AccessResolution> {
+  // The role comes from the code that was typed, never from the caller: the event's plain crew code and
+  // the global password open the lowest role; only a role-bound code (crewRoleCodes) opens a higher one.
+  let crewRole: V4CrewRole = "crew";
   const globalPassword = getCrewAccessPassword()?.trim();
   if (!eventCode?.trim()) {
     if (password !== undefined && (!globalPassword || password !== globalPassword)) {
@@ -110,10 +123,14 @@ export async function resolveCrewAccess(eventCode: string | undefined, crewRole:
     const eventCrewCode = runtimeEvent?.accessCodes.crew;
     const matchesGlobal = Boolean(globalPassword && password === globalPassword);
     const matchesEvent = Boolean(eventCrewCode && codesMatch(eventCrewCode, password));
-    if (!matchesGlobal && !matchesEvent) {
+    const boundRole = !matchesGlobal && !matchesEvent && eventRecord ? await roleForCrewCode({ eventId: eventRecord.eventId, crewCode: eventCrewCode, typed: password, secret: getV5AccessCookieSecret() }) : undefined;
+    if (boundRole) crewRole = boundRole;
+    if (!matchesGlobal && !matchesEvent && !boundRole) {
       // A rotated crew code still fails — that is the point of rotating it — but it says which
       // credential went and when, so the crew member asks the producer instead of retyping.
-      const hit = eventRecord ? await findSupersededCodeForField(password, "crew", eventRecord.eventId) : undefined;
+      // A host link carries `<crew code>-<role>-<MAC>`: when the crew code behind it was rotated, the link is
+      // named as replaced too, but only if its MAC is genuine for that old crew code (a guess gets "invalid").
+      const hit = eventRecord ? (await findSupersededCodeForField(password, "crew", eventRecord.eventId)) || (await supersededHostLinkHit(eventRecord.eventId, password)) : undefined;
       if (hit) return { ok: false, accessKind: "crew", eventId: eventRecord?.eventId, reason: "superseded_code", supersededAt: hit.record.replacedAt, supersededField: "crew", message: supersededPrivilegedMessage("crew", hit.record.replacedAt) };
       return { ok: false, accessKind: "crew", eventId: eventRecord?.eventId, reason: "invalid_password", message: "That crew password or event crew code did not match." };
     }

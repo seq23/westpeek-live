@@ -61,6 +61,8 @@ if (executablePath && !headed) {
 
 const localE2EEnv = {
   PLAYWRIGHT_LOCAL_E2E: "1",
+  // The local server runs in production mode with the published demo secrets; this opt-in is honoured only on localhost.
+  ALLOW_DEMO_SECRETS_FOR_LOCAL_E2E: "true",
   LOCAL_PLAYWRIGHT_GAUNTLET_AUTH: "true",
   PLAYWRIGHT_DEPLOYED: "0",
   PLAYWRIGHT_BASE_URL: baseURL,

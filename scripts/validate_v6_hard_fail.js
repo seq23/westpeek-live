@@ -21,9 +21,9 @@ if (!videoPolicy.includes("zoom") || !videoPolicy.includes("confirmedByCrew")) f
 if (videoPolicy.includes("provider === \"zoom\" && canAutoSwitch")) fail("Zoom must not auto-switch.");
 
 const crewPage = read("app/production-access/crew/page.tsx");
-if (!crewPage.includes('name="crewRole"') || !crewPage.includes('technical_director')) fail("Crew access must allow explicit crew role selection so capability-gated actions are reachable.");
+if (crewPage.includes('name="crewRole"') || !crewPage.includes('crew-role-from-code')) fail("Crew access must take the role from the code on the server, never from a form field the caller picks.");
 const accessResolver = read("services/access/eventAccessResolver.ts");
-if (!accessResolver.includes("crewRole") || !accessResolver.includes("role: crewRole")) fail("Crew resolver must preserve selected crew role in the access payload.");
+if (!accessResolver.includes("roleForCrewCode") || !accessResolver.includes("role: crewRole")) fail("Crew resolver must preserve the code-bound crew role in the access payload.");
 // The mock-provider guard lives where the provider is chosen (it moved out of lib/env.ts when the
 // registry was introduced; this validator went on asserting the old home and had been failing —
 // and therefore unwired — ever since. Assert the guard where it actually is, and keep lib/env.ts

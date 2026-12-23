@@ -39,7 +39,7 @@ async function loginCrew(page: Page, eventCode = "demo", expectedEventPattern: R
   await gotoAndAssert(page, "/production-access/crew");
   await page.getByLabel(/crew password/i).fill(process.env.E2E_CREW_PASSWORD || process.env.CREW_ACCESS_PASSWORD || requiredDay1Default("CREW_ACCESS_PASSWORD"));
   await page.getByLabel(/event code/i).fill(eventCode);
-  await page.getByLabel(/production role/i).selectOption("crew");
+  await expect(page.getByLabel(/production role/i)).toHaveCount(0); // the role comes from the code, never a form box
   await page.getByRole("button", { name: /enter crew workspace/i }).click();
   await expect(page).toHaveURL(expectedEventPattern);
   await assertUsefulPage(page, /Crew show-day command|Crew Briefing/i);
@@ -229,12 +229,12 @@ test("Day 1 showtime master gauntlet proves role journeys, transactions, outcome
     vip: (await operator.getByTestId("generated-vip-code").innerText()).trim(),
     crew_lite: (await operator.getByTestId("generated-crew-lite-code").innerText()).trim(),
   };
-  // Readable codes (16 Sep 2026): WPL-ROLE-STEM, the stem from the event name, a digit when taken.
-  expect(generatedCodes.speaker).toMatch(/^WPL-SPEAKER-PLAYWR\d*$/);
-  const stem = generatedCodes.speaker.replace("WPL-SPEAKER-", "");
-  expect(generatedCodes.sponsor).toBe(`WPL-SPONSOR-${stem}`);
-  expect(generatedCodes.client).toBe(`WPL-CLIENT-${stem}`);
-  expect(generatedCodes.vip).toBe(`WPL-VIP-${stem}`);
+  // Role codes are random (22 Dec 2026 security scan): WPL-ROLE-<8 random characters>, nothing made from the join code.
+  expect(generatedCodes.speaker).toMatch(/^WPL-SPEAKER-[A-Z2-9]{8}$/);
+  expect(generatedCodes.sponsor).toMatch(/^WPL-SPONSOR-[A-Z2-9]{8}$/);
+  expect(generatedCodes.client).toMatch(/^WPL-CLIENT-[A-Z2-9]{8}$/);
+  expect(generatedCodes.vip).toMatch(/^WPL-VIP-[A-Z2-9]{8}$/);
+  expect(generatedCodes.speaker.replace("WPL-SPEAKER-", "")).not.toBe("PLAYWR");
   expect(new Set(Object.values(generatedCodes)).size).toBe(5);
 
   await gotoAndAssert(operator, `/events/${createdEventSlug}`);

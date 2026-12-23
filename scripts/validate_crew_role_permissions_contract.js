@@ -63,11 +63,11 @@ for (const panel of ["components/moderation/EndShowControl.tsx", "components/mod
 check("components/moderation/GatedForm.tsx", ["fieldset disabled", "viewerDenied(viewer, permission)", "data-crew-denied"]);
 check("components/moderation/CrewLiveModerationDeck.tsx", ["const viewer = await getCrewViewer(eventId)", "data-viewer-role", "includeEndShow: false"]);
 check("components/crew/CrewInstructionShell.tsx", ["export function CrewRoleBadge", "You are in as {viewer.label}", 'data-testid="crew-switch-role"', "crew-role-description", "/production-access/crew?event="]);
-check("app/production-access/crew/page.tsx", ["CREW_ROLES.map((role) =>", 'data-testid="crew-role-descriptions"', "crewRoleDescriptions[role]", "defaultValue={prefilledRole}", "defaultValue={prefilledEvent}", "defaultValue={prefilledCode}"]);
-check("app/api/production-access/crew/route.ts", ["CREW_ROLES.includes(role as V4CrewRole)"]);
+check("app/production-access/crew/page.tsx", ['data-testid="crew-role-from-code"', "defaultValue={prefilledEvent}", "defaultValue={prefilledCode}"]);
+check("app/api/production-access/crew/route.ts", ["CREW_ROLES.includes(access.role as V4CrewRole)"]);
 
 // Host = the executive_producer crew role for one event; host links; revocation rotates the crew code.
-check("services/events/hostLinkService.ts", ["export function hostLinkPath", "role=executive_producer&code=", "export async function revokeHostLinks", "crew: newCode || mintAccessCodes().crew", "codeVersion: state.codeVersion + 1", "export function crewCookieCurrent"]);
+check("services/events/hostLinkService.ts", ["export async function hostLinkPath", "crewRoleCode(", "export async function revokeHostLinks", "crew: newCode || mintAccessCodes().crew", "codeVersion: state.codeVersion + 1", "export function crewCookieCurrent"]);
 check("lib/auth/liveControlRequestGuard.ts", ["crewCookieCurrent(crew.codeVersion, currentCodeVersion)", "REVOKED_HOST_LINK_ERROR"]);
 check("lib/auth/crewViewer.ts", ["crewCookieCurrent(crew.codeVersion, currentCodeVersion)"]);
 check("app/api/production-access/crew/route.ts", ["codeVersion, issuedAt"]);
@@ -87,6 +87,6 @@ check("tests/e2e/host-link.spec.ts", ["mint a host link → the link prefills th
 // Proofs.
 check("tests/unit/crewRolePermissions.test.ts", ["moderator cannot end the show; TD can", "executive_producer crew cookie is the host"]);
 check("tests/unit/crewServerActionsByRole.test.ts", ["endTheShow(form({ eventId }))).rejects.toThrow(\"Moderator can't move the stream", "moderateLiveChatMessage(form("]);
-check("tests/e2e/crew-roles-mean-something.spec.ts", ["expectDisabledWithReason(moderator.page, \"end-show-button\"", "technical director: can generate credentials and end the show", "crew-role-descriptions"]);
+check("tests/e2e/crew-roles-mean-something.spec.ts", ["expectDisabledWithReason(moderator.page, \"end-show-button\"", "technical director: can generate credentials and end the show", "crew-role-from-code"]);
 if (examined < 35) throw new Error(`validate_crew_role_permissions_contract examined only ${examined} files`);
 console.log(`validate_crew_role_permissions_contract: PASS — ${examined} files examined; static contract, the role refusal itself is proven by tests/unit/crewServerActionsByRole.test.ts.`);

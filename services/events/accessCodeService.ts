@@ -159,30 +159,43 @@ export async function adoptReadableCodes(eventId: string, actor: string, options
   for (const field of fields) {
     const current = field === "join" ? event.joinCode : event.accessCodes[field];
     const next = field === "join" ? target.joinCode : target.accessCodes[field];
-    if (codesMatch(current, next)) { kept.push(field); continue; }
-    // A hand-set code is kept unless the owner asked for everything.
-    // Ours to replace: the derived code for another stem, or one of the old generated shapes.
-    const custom = !isLegacyGeneratedCode(current, field) && (currentStem ? !isDerivedCode(current, currentStem, field) : !stemFromCode(current));
-    if (custom && !options.includeCustom) { kept.push(field); continue; }
+    let replace: boolean;
+    if (field === "join") {
+      // A hand-set join code is kept unless the owner asked for everything.
+      const custom = !isLegacyGeneratedCode(current, field) && (currentStem ? !isDerivedCode(current, currentStem, field) : !stemFromCode(current));
+      replace = !codesMatch(current, next) && (!custom || Boolean(options.includeCustom));
+    } else {
+      // A role code anyone could work out from the join code is replaced with a random one; any other
+      // role code is already secret and stays, unless the owner asked for everything.
+      replace = isDerivedFromAnyStem(current, field, stem, currentStem) || Boolean(options.includeCustom);
+    }
+    if (!replace) { kept.push(field); continue; }
     const result = await setEventAccessCode(eventId, field, { value: next, reason: "adopt" }, actor);
     if (result.ok) changed.push(field); else kept.push(field);
   }
   return { ok: true, stem, changed, kept };
 }
 
-/** What the vault shows per event: the stem, whether each code is the derived one, and what it would be. */
+/** True when a role code is one of the old ones built from the public stem: anyone with the join code can work it out. */
+function isDerivedFromAnyStem(code: string | undefined, field: AccessCodeField, ...stems: Array<string | undefined>) {
+  return stems.some((stem) => Boolean(stem) && isDerivedCode(code, stem as string, field));
+}
+
+/** What the vault shows per event: the stem, whether the join code is on it and no role code can be worked out from it. */
 export function codeSchemeSummary(event: RuntimeEventRecord) {
   const stem = stemForEvent(event.joinCode, event.name, event.id) || codeStem(event.name, event.id);
-  const target = codesFromStem(stem);
-  const fields: AccessCodeField[] = ["join", "crew", "speaker", "sponsor", "vip", "client"];
+  const joinTarget = codesFromStem(stem).joinCode;
+  const roleFields: AccessCodeField[] = ["crew", "speaker", "sponsor", "vip", "client"];
+  const derivable = (field: AccessCodeField) => isDerivedFromAnyStem(event.accessCodes[field as Exclude<AccessCodeField, "join">], field, stem);
   return {
     stem,
-    onScheme: fields.every((field) => codesMatch(field === "join" ? event.joinCode : event.accessCodes[field], field === "join" ? target.joinCode : target.accessCodes[field])),
-    rows: fields.map((field) => ({
+    onScheme: codesMatch(event.joinCode, joinTarget) && roleFields.every((field) => !derivable(field)),
+    rows: (["join", ...roleFields] as AccessCodeField[]).map((field) => ({
       field,
       current: displayCode(field === "join" ? event.joinCode : event.accessCodes[field]),
-      derived: displayCode(field === "join" ? target.joinCode : target.accessCodes[field]),
-      custom: !codesMatch(field === "join" ? event.joinCode : event.accessCodes[field], field === "join" ? target.joinCode : target.accessCodes[field]),
+      derived: field === "join" ? displayCode(joinTarget) : "random, server-minted",
+      custom: field === "join" ? !codesMatch(event.joinCode, joinTarget) : false,
+      derivable: field === "join" ? false : derivable(field),
     })),
   };
 }

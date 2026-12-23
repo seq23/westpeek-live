@@ -91,8 +91,8 @@ test("codes are uppercase with links; a speaker link prefills the gate and one C
   const crew = await crewContext.newPage();
   await gotoAndAssert(page, `/app/events/${eventId}/access`);
   const crewCode = (await page.getByTestId("generated-crew-lite-code").innerText()).trim();
-  await gotoAndAssert(crew, `/production-access/crew?event=${joinCode}&code=${crewCode}&role=crew`);
-  await expect(crew.getByTestId("crew-role-select")).toHaveValue("crew");
+  await gotoAndAssert(crew, `/production-access/crew?event=${joinCode}&code=${crewCode}`);
+  await expect(crew.getByTestId("crew-role-from-code")).toBeVisible();
   await expect(crew.getByLabel(/crew password/i)).toHaveAttribute("data-prefilled", "true");
   await crew.getByRole("button", { name: /enter crew workspace/i }).click();
   await expect(crew).toHaveURL(new RegExp(`/crew/events/${eventId}$`));

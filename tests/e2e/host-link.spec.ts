@@ -49,7 +49,7 @@ test("mint a host link → the link prefills the gate → the host runs the show
   await expect(card.getByTestId("copy-host-link")).toBeVisible();
   const link = (await card.getByTestId("host-link-url").innerText()).trim();
   // Readable codes (16 Sep 2026): WPL-CREW-STEM, not CREW-XXXXXX.
-  expect(link).toMatch(/\/production-access\/crew\?event=[^&]+&role=executive_producer&code=WPL-CREW-/);
+  expect(link).toMatch(/\/production-access\/crew\?event=[^&]+&code=WPL-CREW-[A-Z0-9-]+-EXE-[A-Z0-9]{10}$/);
   await expect(page.getByTestId("current-hosts")).toContainText("handed out by operator");
   // The Access page shows the same panel.
   await gotoAndAssert(page, `/app/events/${eventId}/access`);
@@ -60,7 +60,7 @@ test("mint a host link → the link prefills the gate → the host runs the show
   const host = await hostContext.newPage();
   await gotoAndAssert(host, new URL(link).pathname + new URL(link).search);
   await expect(host).toHaveURL(/\/production-access\/crew\?event=/);
-  await expect(host.getByTestId("crew-role-select")).toHaveValue("executive_producer");
+  await expect(host.getByTestId("crew-role-from-code")).toBeVisible();
   await expect(host.getByLabel(/event code/i)).not.toHaveValue("");
   await expect(host.getByLabel(/crew password/i)).toHaveAttribute("data-prefilled", "true");
   await expect(host.getByTestId("crew-code-prefilled")).toBeVisible();

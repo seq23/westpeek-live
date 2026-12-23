@@ -10,7 +10,7 @@ import { appBaseUrl } from "@/lib/runtime/appBaseUrl";
 import type { RuntimeEventRecord } from "@/types/runtimeEvent";
 
 const roleRows: Array<{ key: Exclude<AccessCodeField, "join">; testId: string; label: string; who: string; lands: (event: RuntimeEventRecord) => string }> = [
-  { key: "crew", testId: "generated-crew-lite-code", label: "Crew", who: "People hired for the day; they pick their role at the gate.", lands: (event) => `/crew/events/${event.id}` },
+  { key: "crew", testId: "generated-crew-lite-code", label: "Crew", who: "People hired for the day. This code opens the view-only crew deck; a higher role needs its own role code.", lands: (event) => `/crew/events/${event.id}` },
   { key: "speaker", testId: "generated-speaker-code", label: "Speaker", who: "Green room, tech check, cue cards.", lands: (event) => `/speaker/events/${event.id}` },
   { key: "sponsor", testId: "generated-sponsor-code", label: "Sponsor", who: "Booth setup and leads.", lands: (event) => `/sponsor/events/${event.id}` },
   { key: "vip", testId: "generated-vip-code", label: "VIP", who: "The lobby badge and the VIP lounge.", lands: (event) => `/venue/${event.id}/lobby` },
