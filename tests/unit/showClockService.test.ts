@@ -11,7 +11,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const control = vi.fn<(eventId?: string, action?: string) => Promise<{ ok: true; actorRole: string; crewRole?: string } | { ok: false; error: string }>>();
 vi.mock("@/lib/auth/liveControlRequestGuard", () => ({ requireLiveEventControlAccessForRequest: (eventId?: string, action?: string) => control(eventId, action) }));
-vi.mock("@/lib/auth/workspaceActor", () => ({ getWorkspaceActor: async () => null }));
+let workspacePerson: { kind: "user"; id: string; label: string; role: string } | null = null;
+vi.mock("@/lib/auth/workspaceActor", () => ({ getWorkspaceActor: async () => workspacePerson }));
 const revalidated: string[] = [];
 vi.mock("next/cache", () => ({ revalidatePath: (path: string) => { revalidated.push(path); } }));
 const jar = new Map<string, string>();
@@ -173,6 +174,16 @@ describe("GET /api/show/timer", () => {
     jar.clear();
     control.mockResolvedValue({ ok: true, actorRole: "crew" });
     expect((await get(EVENT)).status).toBe(200);
+  });
+
+  it("gives the clock to a signed-in workspace person (producer or admin) and not to a lookup that fails", async () => {
+    workspacePerson = { kind: "user", id: "u1", label: "Producer", role: "producer" };
+    try {
+      expect((await get(EVENT)).status).toBe(200);
+    } finally {
+      workspacePerson = null;
+    }
+    expect((await get(EVENT)).status).toBe(403);
   });
 
   it("a speaker of another event gets nothing", async () => {
