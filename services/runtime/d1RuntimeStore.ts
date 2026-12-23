@@ -1,3 +1,4 @@
+import type { MilesAlert, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import { getDbClient } from "@/lib/d1/binding";
 import type { DbClient } from "@/lib/d1/query";
@@ -208,6 +209,39 @@ function mapIncident(row: Record<string, unknown>): V6IncidentRuntimeEvent {
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
     resolvedAt: row.resolved_at ? String(row.resolved_at) : undefined,
   };
+}
+
+function mapSupportRequest(row: Record<string, unknown>): V6SupportRequestRuntimeEvent {
+  const text = (key: string) => (row[key] ? String(row[key]) : undefined);
+  return {
+    id: String(row.id),
+    eventId: String(row.event_id || ""),
+    attendeeId: text("attendee_id"),
+    subject: String(row.subject || ""),
+    status: (row.status as V6SupportRequestRuntimeEvent["status"]) || "open",
+    createdAt: String(row.created_at || ""),
+    source: row.source === "miles" ? "miles" : "form",
+    askerRole: text("asker_role") as V6SupportRequestRuntimeEvent["askerRole"],
+    askerKey: text("asker_key"),
+    askerName: text("asker_name"),
+    topic: text("topic") as V6SupportRequestRuntimeEvent["topic"],
+    message: text("message"),
+    owner: text("owner") as V6SupportRequestRuntimeEvent["owner"],
+    ownerName: text("owner_name"),
+    replyBy: text("reply_by"),
+    reply: text("reply"),
+    repliedBy: text("replied_by"),
+    repliedAt: text("replied_at"),
+  };
+}
+
+function mapMilesMessage(row: Record<string, unknown>): MilesMessage {
+  return { id: String(row.id), eventId: String(row.event_id || ""), clientSlug: String(row.client_slug || ""), askerRole: row.asker_role as MilesMessage["askerRole"], askerKey: String(row.asker_key || ""), button: row.button as MilesMessage["button"], note: row.note ? String(row.note) : undefined, reply: String(row.reply || ""), ticketId: row.ticket_id ? String(row.ticket_id) : undefined, createdAt: String(row.created_at || "") };
+}
+
+function mapMilesAlert(row: Record<string, unknown>): MilesAlert {
+  const text = (key: string) => (row[key] ? String(row[key]) : undefined);
+  return { id: String(row.id), eventId: String(row.event_id || ""), kind: row.kind as MilesAlert["kind"], title: String(row.title || ""), body: String(row.body || ""), url: String(row.url || ""), ticketId: text("ticket_id"), phones: Number(row.phones || 0), accepted: Number(row.accepted || 0), lastError: text("last_error"), createdAt: String(row.created_at || ""), sentAt: text("sent_at"), shownAt: text("shown_at") };
 }
 
 function mapShowTimerEvent(row: Record<string, unknown>): V6ShowTimerRuntimeEvent {
@@ -629,11 +663,132 @@ export class D1RuntimeStore implements RuntimeStore {
     return insertRecord(this.client, "v6_support_requests", {
       id: event.id,
       event_id: event.eventId,
-      attendee_id: event.attendeeId,
+      attendee_id: event.attendeeId ?? null,
       subject: event.subject,
       status: event.status,
       created_at: event.createdAt,
+      source: event.source || "form",
+      asker_role: event.askerRole ?? null,
+      asker_key: event.askerKey ?? null,
+      asker_name: event.askerName ?? null,
+      topic: event.topic ?? null,
+      message: event.message ?? null,
+      owner: event.owner ?? null,
+      owner_name: event.ownerName ?? null,
+      reply_by: event.replyBy ?? null,
     }, event);
+  }
+
+  async listSupportRequests(eventId: string) {
+    const { data, error } = await this.client.from("v6_support_requests").select("*").eq("event_id", eventId).order("created_at", { ascending: false });
+    if (error) fail(`v6_support_requests read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map(mapSupportRequest);
+  }
+
+  async answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }) {
+    const { error } = await this.client.from("v6_support_requests").update({ status: "resolved", reply: input.reply, replied_by: input.repliedBy, replied_at: input.repliedAt }).eq("id", input.id).eq("event_id", input.eventId);
+    if (error) fail(`v6_support_requests answer: ${error.message}`);
+    const { data, error: readError } = await this.client.from("v6_support_requests").select("*").eq("id", input.id).eq("event_id", input.eventId).maybeSingle();
+    if (readError) fail(`v6_support_requests read: ${readError.message}`);
+    return data ? mapSupportRequest(data as Record<string, unknown>) : undefined;
+  }
+
+  appendMilesMessage(message: MilesMessage) {
+    return insertRecord(this.client, "miles_messages", {
+      id: message.id,
+      event_id: message.eventId,
+      client_slug: message.clientSlug,
+      asker_role: message.askerRole,
+      asker_key: message.askerKey,
+      button: message.button,
+      note: message.note ?? null,
+      reply: message.reply,
+      ticket_id: message.ticketId ?? null,
+      created_at: message.createdAt,
+    }, message);
+  }
+
+  async listMilesMessages(eventId: string, limit: number) {
+    const { data, error } = await this.client.from("miles_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: false }).limit(limit);
+    if (error) fail(`miles_messages read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map(mapMilesMessage);
+  }
+
+  async countMilesMessagesSince(input: { eventId: string; askerKey: string; since: string }) {
+    const { data, error } = await this.client.from("miles_messages").select("id").eq("event_id", input.eventId).eq("asker_key", input.askerKey).gte("created_at", input.since);
+    if (error) fail(`miles_messages count: ${error.message}`);
+    return (data || []).length;
+  }
+
+  async upsertMilesPhone(phone: MilesPushPhone) {
+    const { error } = await this.client.from("miles_push_phones").upsert({
+      id: phone.id,
+      endpoint: phone.endpoint,
+      p256dh: phone.p256dh,
+      auth: phone.auth,
+      label: phone.label,
+      added_by: phone.addedBy,
+      created_at: phone.createdAt,
+      disabled_at: phone.disabledAt ?? null,
+    }, { onConflict: "id" });
+    if (error) fail(`miles_push_phones: ${error.message}`);
+    return phone;
+  }
+
+  async listMilesPhones() {
+    const { data, error } = await this.client.from("miles_push_phones").select("*").order("created_at", { ascending: true });
+    if (error) fail(`miles_push_phones read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map((row): MilesPushPhone => ({ id: String(row.id), endpoint: String(row.endpoint || ""), p256dh: String(row.p256dh || ""), auth: String(row.auth || ""), label: String(row.label || ""), addedBy: String(row.added_by || ""), createdAt: String(row.created_at || ""), disabledAt: row.disabled_at ? String(row.disabled_at) : undefined }));
+  }
+
+  /** shown_at is left out of the write: only markMilesAlertShown sets it, so a late result never wipes it. */
+  async setMilesAlert(alert: MilesAlert) {
+    const { error } = await this.client.from("miles_alerts").upsert({
+      id: alert.id,
+      event_id: alert.eventId,
+      kind: alert.kind,
+      title: alert.title,
+      body: alert.body,
+      url: alert.url,
+      ticket_id: alert.ticketId ?? null,
+      phones: alert.phones,
+      accepted: alert.accepted,
+      last_error: alert.lastError ?? null,
+      created_at: alert.createdAt,
+      sent_at: alert.sentAt ?? null,
+    }, { onConflict: "id" });
+    if (error) fail(`miles_alerts: ${error.message}`);
+    return alert;
+  }
+
+  async markMilesAlertShown(id: string, shownAt: string) {
+    const { error } = await this.client.from("miles_alerts").update({ shown_at: shownAt }).eq("id", id).is("shown_at", null);
+    if (error) fail(`miles_alerts shown: ${error.message}`);
+    const { data, error: readError } = await this.client.from("miles_alerts").select("id").eq("id", id).maybeSingle();
+    if (readError) fail(`miles_alerts read: ${readError.message}`);
+    return Boolean(data);
+  }
+
+  async listMilesAlerts(limit: number) {
+    const { data, error } = await this.client.from("miles_alerts").select("*").order("created_at", { ascending: false }).limit(limit);
+    if (error) fail(`miles_alerts read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map(mapMilesAlert);
+  }
+
+  async getMilesPushKeys() {
+    const { data, error } = await this.client.from("miles_push_keys").select("*").eq("id", "web-push").maybeSingle();
+    if (error) fail(`miles_push_keys read: ${error.message}`);
+    if (!data) return undefined;
+    const row = data as Record<string, unknown>;
+    return { publicKey: String(row.public_key), privateJwk: String(row.private_jwk), createdAt: String(row.created_at || "") } satisfies MilesPushKeys;
+  }
+
+  async createMilesPushKeys(keys: MilesPushKeys) {
+    const { error } = await this.client.from("miles_push_keys").upsert({ id: "web-push", public_key: keys.publicKey, private_jwk: keys.privateJwk, created_at: keys.createdAt }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) fail(`miles_push_keys: ${error.message}`);
+    const stored = await this.getMilesPushKeys();
+    if (!stored) fail("miles_push_keys: the key pair was not saved");
+    return stored;
   }
 
   appendEmailEvent(event: V6EmailRuntimeEvent) {
@@ -1489,14 +1644,7 @@ export class D1RuntimeStore implements RuntimeStore {
     }));
     snapshot.fallbackStates = fallbackStates.map((row) => row.state as V4RoomFallbackState).filter(Boolean);
     snapshot.incidentEvents = incidentEvents.map(mapIncident);
-    snapshot.supportRequests = supportRequests.map((row) => ({
-      id: String(row.id),
-      eventId: String(row.event_id || ""),
-      attendeeId: row.attendee_id ? String(row.attendee_id) : undefined,
-      subject: String(row.subject || ""),
-      status: row.status as V6SupportRequestRuntimeEvent["status"],
-      createdAt: String(row.created_at || ""),
-    }));
+    snapshot.supportRequests = supportRequests.map(mapSupportRequest);
     snapshot.emailEvents = emailEvents.map((row) => ({
       id: String(row.id),
       eventId: String(row.event_id || ""),

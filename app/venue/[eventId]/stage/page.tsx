@@ -18,7 +18,7 @@ export default async function StagePage({ params, searchParams }: { params: Prom
     <VenuePageShell model={model} showLegalFooter={false}>
       <SupersededCodeNotice oldCode={query?.codeChanged} />
       {preview ? <PreviewBanner preview={preview} leaveHref={query?.leaveTo || `/app/events/${resolvedParams.eventId}`} /> : null}
-      <SafeSection label="Main stage" render={() => MainStageExperience({ model, saved: query?.saved === "profile" })} />
+      <SafeSection label="Main stage" render={() => MainStageExperience({ model, saved: query?.saved === "profile", preview: Boolean(preview) })} />
     </VenuePageShell>
   );
 }

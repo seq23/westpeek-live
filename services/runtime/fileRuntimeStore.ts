@@ -1,3 +1,4 @@
+import type { MilesAlert, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import type { AuditLog } from "@/types/core";
 import type { V4AnalyticsEvent, V4RoomFallbackState } from "@/types/v4";
@@ -212,6 +213,82 @@ export class FileRuntimeStore implements RuntimeStore {
     snapshot.supportRequests.push(event);
     this.write(snapshot);
     return event;
+  }
+
+  async listSupportRequests(eventId: string) {
+    return this.read().supportRequests.filter((item) => item.eventId === eventId).map((item) => ({ ...item, source: item.source || "form" })).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }) {
+    const snapshot = this.read();
+    const found = snapshot.supportRequests.find((item) => item.id === input.id && item.eventId === input.eventId);
+    if (!found) return undefined;
+    Object.assign(found, { status: "resolved", reply: input.reply, repliedBy: input.repliedBy, repliedAt: input.repliedAt });
+    this.write(snapshot);
+    return { ...found };
+  }
+
+  async appendMilesMessage(message: MilesMessage) {
+    const snapshot = this.read();
+    snapshot.milesMessages = [...(snapshot.milesMessages || []), message];
+    this.write(snapshot);
+    return message;
+  }
+
+  async listMilesMessages(eventId: string, limit: number) {
+    return (this.read().milesMessages || []).filter((item) => item.eventId === eventId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }
+
+  async countMilesMessagesSince(input: { eventId: string; askerKey: string; since: string }) {
+    return (this.read().milesMessages || []).filter((item) => item.eventId === input.eventId && item.askerKey === input.askerKey && item.createdAt >= input.since).length;
+  }
+
+  async upsertMilesPhone(phone: MilesPushPhone) {
+    const snapshot = this.read();
+    snapshot.milesPhones = [...(snapshot.milesPhones || []).filter((item) => item.id !== phone.id), phone];
+    this.write(snapshot);
+    return phone;
+  }
+
+  async listMilesPhones() {
+    return [...(this.read().milesPhones || [])].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async setMilesAlert(alert: MilesAlert) {
+    const snapshot = this.read();
+    const before = (snapshot.milesAlerts || []).find((item) => item.id === alert.id);
+    // The phone's "shown" stamp can land before the sender writes its own result: never lose it.
+    const stored = { ...alert, shownAt: before?.shownAt || alert.shownAt };
+    snapshot.milesAlerts = [...(snapshot.milesAlerts || []).filter((item) => item.id !== alert.id), stored];
+    this.write(snapshot);
+    return stored;
+  }
+
+  async markMilesAlertShown(id: string, shownAt: string) {
+    const snapshot = this.read();
+    const found = (snapshot.milesAlerts || []).find((item) => item.id === id);
+    if (!found) return false;
+    if (!found.shownAt) {
+      found.shownAt = shownAt;
+      this.write(snapshot);
+    }
+    return true;
+  }
+
+  async listMilesAlerts(limit: number) {
+    return [...(this.read().milesAlerts || [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }
+
+  async getMilesPushKeys() {
+    return this.read().milesPushKeys;
+  }
+
+  async createMilesPushKeys(keys: MilesPushKeys) {
+    const snapshot = this.read();
+    if (snapshot.milesPushKeys) return snapshot.milesPushKeys;
+    snapshot.milesPushKeys = keys;
+    this.write(snapshot);
+    return keys;
   }
 
   async appendEmailEvent(event: V6EmailRuntimeEvent) {

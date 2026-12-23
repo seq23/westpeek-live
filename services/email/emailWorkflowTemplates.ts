@@ -20,6 +20,7 @@ const labels: Record<EmailWorkflowType, string> = {
   instructions_speaker: "Instructions for speakers",
   instructions_sponsor: "Instructions for sponsors",
   instructions_attendee: "Instructions for attendees",
+  miles_handoff: "An ask Miles handed over",
 };
 
 /**

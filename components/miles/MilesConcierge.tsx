@@ -1,0 +1,157 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { pressMilesAction } from "@/lib/actions/milesActions";
+import { MilesLabel } from "@/components/miles/MilesLabel";
+import { MAX_NOTE_LENGTH, MILES_BUTTONS, MILES_FIRST_MESSAGE, MILES_STANDING_LINE, MILES_TOPICS } from "@/services/miles/voice";
+import type { MilesAskTopic, MilesAskView, MilesButton, MilesSurface } from "@/types/miles";
+
+const POLL_MS = 10_000;
+
+interface Props {
+  eventId: string;
+  surface: MilesSurface;
+  initialAsks: MilesAskView[];
+  /** In the chat rail it opens on a tap, so the room's own conversation stays first. */
+  collapsed?: boolean;
+  /** Set when nobody on this page can ask: a preview, or staff looking at a guest's page. */
+  readOnlyReason?: string;
+}
+
+type Answer = { reply: string; link?: { label: string; href: string } };
+
+/**
+ * The button concierge. The first screen says what Miles is, what he can't do, and keeps "Talk to a
+ * person" in view; answers appear under it. No typing reaches Miles: the one text box is a note to a
+ * person.
+ */
+export function MilesConcierge({ eventId, surface, initialAsks, collapsed = false, readOnlyReason }: Props) {
+  const [open, setOpen] = useState(!collapsed);
+  const [asks, setAsks] = useState(initialAsks);
+  const [answer, setAnswer] = useState<Answer>();
+  const [error, setError] = useState("");
+  const [writing, setWriting] = useState(false);
+  const [note, setNote] = useState("");
+  const [topic, setTopic] = useState<MilesAskTopic>("question");
+  const [pending, startTransition] = useTransition();
+  // One key per ask, kept across a retry, so a dropped answer can never open the same ask twice.
+  const askKey = useRef("");
+  const waiting = asks.some((ask) => !ask.answered);
+
+  const refresh = useCallback(async () => {
+    if (document.visibilityState !== "visible" || !navigator.onLine) return;
+    try {
+      const response = await fetch(`/api/miles/asks?eventId=${encodeURIComponent(eventId)}&surface=${surface}`, { cache: "no-store" });
+      const body = (await response.json()) as { ok: boolean; asks?: MilesAskView[] };
+      if (body.ok && body.asks) setAsks(body.asks);
+    } catch {
+      // Keep what is on screen; the next poll tries again.
+    }
+  }, [eventId, surface]);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(refresh, POLL_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [waiting, refresh]);
+
+  function press(button: MilesButton) {
+    setError("");
+    if (button === "person") { setAnswer(undefined); setWriting(true); return; }
+    setWriting(false);
+    startTransition(async () => {
+      try {
+        const result = await pressMilesAction({ eventId, surface, button, key: crypto.randomUUID() });
+        if (result.ok) setAnswer({ reply: result.reply, link: result.link });
+        else { setAnswer(undefined); setError(result.error); }
+      } catch {
+        setAnswer(undefined);
+        setError("You look offline. Check your connection and tap again.");
+      }
+    });
+  }
+
+  function send() {
+    setError("");
+    askKey.current ||= crypto.randomUUID();
+    startTransition(async () => {
+      try {
+        const result = await pressMilesAction({ eventId, surface, button: "person", note, topic, key: askKey.current });
+        if (!result.ok) { setError(result.error); return; }
+        askKey.current = "";
+        const sent = result.ask;
+        if (sent) setAsks((before) => [sent, ...before.filter((ask) => ask.id !== sent.id)]);
+        setAnswer({ reply: result.reply });
+        setWriting(false);
+        setNote("");
+        setTopic("question");
+      } catch {
+        setError("That was not sent. Check your connection and press Send again.");
+      }
+    });
+  }
+
+  const disabled = pending || Boolean(readOnlyReason);
+  return (
+    <section className="rounded-3xl border border-brand-line bg-white p-4 sm:p-5" aria-label="Miles, West Peek's AI producer" data-testid="miles-concierge" data-open={open}>
+      {collapsed ? (
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between gap-3 text-left" data-testid="miles-toggle">
+          <span className="min-w-0"><MilesLabel /><span className="mt-1 block text-sm text-slate-700">I&rsquo;m an AI assistant. Start times, joining, or a person.</span></span>
+          <span className="shrink-0 text-sm font-semibold text-slate-950">{open ? "Close" : "Open"}</span>
+        </button>
+      ) : <MilesLabel as="h2" />}
+
+      {open ? (
+        <div className="mt-3">
+          <p className="text-sm leading-6 text-slate-700" data-testid="miles-first-message">{MILES_FIRST_MESSAGE}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2" data-testid="miles-buttons">
+            {MILES_BUTTONS.map(({ button, label }) => (
+              <button key={button} type="button" disabled={disabled} onClick={() => press(button)} data-testid={`miles-button-${button}`} className={`min-h-12 rounded-2xl px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${button === "person" ? "bg-slate-950 text-white" : "border border-slate-300 bg-white text-slate-950"}`}>{label}</button>
+            ))}
+          </div>
+          <p className="mt-3 text-sm leading-6 text-slate-700" data-testid="miles-standing-line">{MILES_STANDING_LINE}</p>
+          {readOnlyReason ? <p className="mt-3 rounded-2xl bg-slate-100 p-3 text-sm text-slate-700" data-testid="miles-read-only">{readOnlyReason}</p> : null}
+
+          {writing ? (
+            <form className="mt-4 grid gap-3 border-t border-brand-line pt-4" onSubmit={(event) => { event.preventDefault(); send(); }} data-testid="miles-person-form">
+              <label className="grid gap-1 text-sm font-semibold text-slate-800">What is it about?
+                <select value={topic} onChange={(event) => setTopic(event.target.value as MilesAskTopic)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-normal" data-testid="miles-topic">
+                  {MILES_TOPICS.map((item) => <option key={item.topic} value={item.topic}>{item.label}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm font-semibold text-slate-800">Your message to a person
+                <textarea value={note} onChange={(event) => setNote(event.target.value)} required maxLength={MAX_NOTE_LENGTH} rows={3} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-normal" data-testid="miles-note" />
+              </label>
+              <button type="submit" disabled={disabled} className="min-h-12 rounded-2xl bg-slate-950 px-4 text-sm font-semibold text-white disabled:opacity-50" data-testid="miles-send">{pending ? "Sending" : "Send to a person"}</button>
+            </form>
+          ) : null}
+
+          <div aria-live="polite">
+            {pending && !writing ? <p className="mt-4 text-sm text-slate-600">Checking the event.</p> : null}
+            {error ? <p className="mt-4 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="miles-error">{error}</p> : null}
+            {answer && !pending ? (
+              <div className="mt-4 rounded-2xl bg-slate-100 p-3 text-sm leading-6 text-slate-900" data-testid="miles-answer">
+                <p>{answer.reply}</p>
+                {answer.link ? <a href={answer.link.href} className="mt-2 inline-flex min-h-11 items-center font-semibold underline" data-testid="miles-answer-link">{answer.link.label}</a> : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {asks.length && (open || waiting || collapsed) ? (
+        <ul className="mt-4 space-y-2 border-t border-brand-line pt-4" aria-label="Your asks" data-testid="miles-asks">
+          {asks.map((ask) => (
+            <li key={ask.id} className="text-sm leading-6 text-slate-700" data-testid="miles-ask" data-answered={ask.answered}>
+              <p className="whitespace-pre-line break-words"><span className="font-semibold text-slate-950">You asked:</span> {ask.message}</p>
+              {ask.answered
+                ? <p className="mt-1 whitespace-pre-line break-words rounded-2xl bg-emerald-50 p-3 text-emerald-950" data-testid="miles-ask-reply"><span className="font-semibold">{ask.repliedBy || "The team"} replied:</span> {ask.reply}</p>
+                : <p className="mt-1" data-testid="miles-ask-owner">{ask.replyByLabel ? `With ${ask.ownerName}. Reply by ${ask.replyByLabel}.` : `With ${ask.ownerName}.`}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}

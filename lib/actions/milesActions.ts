@@ -1,0 +1,145 @@
+"use server";
+
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
+import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
+import { crewRoleLabels } from "@/lib/auth/crewRolePermissions";
+import { requestIpHash, takeGateAttempt } from "@/services/access/gateAttemptLimiter";
+import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
+import { answerAsk, listEventAsks, pressMiles, type MilesAnswer } from "@/services/miles/concierge";
+import { isMilesSurface, mintVisitor, resolveMilesAsker } from "@/services/miles/asker";
+import { addPhone, getPushKeys, sendAlert, turnOffPhone } from "@/services/miles/alerts";
+import { notifyOwner } from "@/services/miles/notifyOwner";
+import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
+
+const DOWN = "I can't answer right now. Please email info@westpeek.ventures and a person will help.";
+
+export type MilesPressResult = Omit<Extract<MilesAnswer, { ok: true }>, "opened"> | { ok: false; error: string };
+
+/**
+ * One tap on a concierge button. Who is asking comes from the signed cookies, never from the page.
+ * Someone unregistered gets a random key for this browser and the gate limiter's count.
+ */
+export async function pressMilesAction(input: { eventId: string; surface: string; button: string; note?: string; topic?: string; key: string }): Promise<MilesPressResult> {
+  const eventId = String(input?.eventId || "");
+  const surface = String(input?.surface || "");
+  if (!isMilesSurface(surface)) return { ok: false, error: DOWN };
+  try {
+    const event = eventId.length <= 120 ? await ensureRuntimeEvent(eventId) : undefined;
+    if (!event) return { ok: false, error: "I can't find this event." };
+    let asker = await resolveMilesAsker(eventId, surface);
+    if (!asker && surface !== "venue") return { ok: false, error: "I can only answer the sponsor or client this page belongs to. Enter with your own link first." };
+    if (!asker || asker.role === "visitor") {
+      const { ip } = await requestIpHash({ headers: await headers() });
+      if (!(await takeGateAttempt({ gate: "miles_ask", scope: event.id, ip })).allowed) return { ok: false, error: "That's a lot of taps. Give me a minute, then try again." };
+      asker ||= await mintVisitor();
+    }
+    const answer = await pressMiles({ eventId, button: String(input.button || ""), note: input.note === undefined ? undefined : String(input.note), topic: input.topic === undefined ? undefined : String(input.topic), key: String(input.key || "") }, asker);
+    if (!answer.ok) return answer;
+    if (answer.opened) notifyOwner(answer.opened, event);
+    return { ok: true, reply: answer.reply, link: answer.link, ask: answer.ask };
+  } catch (error) {
+    // Nothing is claimed as sent when it may not have been.
+    console.error(`[miles] press failed: ${error instanceof Error ? error.message : String(error)}`);
+    return { ok: false, error: DOWN };
+  }
+}
+
+function field(formData: FormData, key: string) {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+export type FormResult = { ok: boolean; message: string };
+
+/**
+ * A person answers an ask. The workspace answers any of them; crew whose role runs the show answer
+ * the ones that belong to the event's host, never a client's or a sponsor's.
+ */
+export async function answerAskAction(_: FormResult | undefined, formData: FormData): Promise<FormResult> {
+  const eventId = field(formData, "eventId");
+  const ticketId = field(formData, "ticketId");
+  try {
+    const actor = await getWorkspaceActor();
+    let repliedBy: string;
+    if (actor) {
+      const named = field(formData, "repliedBy").replace(/\s+/g, " ").trim().slice(0, 60);
+      repliedBy = named || actor.label;
+    } else {
+      const auth = await requireLiveEventControlAccessForRequest(eventId, "log_incident");
+      if (!auth.ok) return { ok: false, message: auth.error };
+      const ticket = (await listEventAsks(eventId)).find((item) => item.id === ticketId);
+      if (!ticket || (ticket.owner || "host") !== "host") return { ok: false, message: "Only the workspace can answer a sponsor's or a client's ask." };
+      repliedBy = auth.crewRole ? crewRoleLabels[auth.crewRole] : "The event team";
+    }
+    const result = await answerAsk({ eventId, ticketId, reply: field(formData, "reply"), repliedBy });
+    if (!result.ok) return { ok: false, message: result.error };
+  } catch {
+    return { ok: false, message: "The answer was not saved. Try again." };
+  }
+  for (const path of [`/app/events/${eventId}/inbox`, `/crew/events/${eventId}/run-of-show`]) revalidatePath(path);
+  return { ok: true, message: "Sent. They can see your answer now." };
+}
+
+export async function saveSponsorPackageAction(_: FormResult | undefined, formData: FormData): Promise<FormResult> {
+  const eventId = field(formData, "eventId");
+  try {
+    const actor = await getWorkspaceActor();
+    if (!actor) return { ok: false, message: "Sign in to the workspace to save a package." };
+    const result = await saveSponsorPackage({ eventId, guestId: field(formData, "guestId"), text: field(formData, "text"), updatedBy: actor.label });
+    if (!result.ok) return { ok: false, message: result.error };
+  } catch {
+    return { ok: false, message: "The package was not saved. Try again." };
+  }
+  revalidatePath(`/app/events/${eventId}/sponsors`);
+  return { ok: true, message: "Saved. Miles reads this back word for word." };
+}
+
+const SIGN_IN = "Sign in to the workspace to change phone alerts.";
+
+/** The public half of the app's push key: the browser needs it to subscribe. */
+export async function phoneAlertKeyAction(): Promise<{ ok: true; publicKey: string } | { ok: false; error: string }> {
+  if (!(await getWorkspaceActor())) return { ok: false, error: SIGN_IN };
+  try {
+    return { ok: true, publicKey: (await getPushKeys()).publicKey };
+  } catch {
+    return { ok: false, error: "Phone alerts could not be set up. Try again." };
+  }
+}
+
+export async function turnOnPhoneAlertsAction(input: { endpoint: string; p256dh: string; auth: string; label: string }): Promise<FormResult> {
+  const actor = await getWorkspaceActor();
+  if (!actor) return { ok: false, message: SIGN_IN };
+  try {
+    const result = await addPhone({ endpoint: String(input?.endpoint || ""), p256dh: String(input?.p256dh || ""), auth: String(input?.auth || ""), label: String(input?.label || ""), addedBy: actor.label });
+    if (!result.ok) return { ok: false, message: result.error };
+  } catch {
+    return { ok: false, message: "This phone was not saved. Try again." };
+  }
+  revalidatePath("/app/settings");
+  return { ok: true, message: "Alerts are on for this phone. Send a test to be sure." };
+}
+
+export async function turnOffPhoneAlertsAction(endpoint: string): Promise<FormResult> {
+  if (!(await getWorkspaceActor())) return { ok: false, message: SIGN_IN };
+  try {
+    await turnOffPhone(String(endpoint || ""));
+  } catch {
+    return { ok: false, message: "This phone was not switched off. Try again." };
+  }
+  revalidatePath("/app/settings");
+  return { ok: true, message: "Alerts are off for this phone." };
+}
+
+export async function testPhoneAlertAction(): Promise<FormResult> {
+  if (!(await getWorkspaceActor())) return { ok: false, message: SIGN_IN };
+  try {
+    const alert = await sendAlert({ kind: "test", title: "TEST alert from West Peek Live", body: "This is what a client ask or a show problem looks like.", url: "/app/settings#phone-alerts" });
+    revalidatePath("/app/settings");
+    if (!alert.accepted) return { ok: false, message: `The test did not go out: ${alert.lastError || "no phone took it"}.` };
+    return { ok: true, message: `Test sent to ${alert.accepted} of ${alert.phones} phone${alert.phones === 1 ? "" : "s"}.` };
+  } catch {
+    return { ok: false, message: "The test did not go out. Try again." };
+  }
+}

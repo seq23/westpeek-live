@@ -18,6 +18,7 @@ import type { EventRequestBotCheck, EventRequestRecord } from "@/types/eventRequ
 import type { HowItWorksAudience, HowItWorksPageRecord } from "@/types/howItWorks";
 import type { EventGuestStateRecord, SpecialGuestProfile, SpecialGuestRole } from "@/types/specialGuest";
 import type { SpeedNetworkingMatchRecord, SpeedNetworkingQueueEntry } from "@/types/speedNetworking";
+import type { MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
 
 export interface V5AccessAttemptRuntimeEvent {
   id: string;
@@ -70,6 +71,20 @@ export interface V6SupportRequestRuntimeEvent {
   subject: string;
   status: "open" | "triaged" | "resolved";
   createdAt: string;
+  /** Migration 0011. Rows before it read as "form" with nothing below set. */
+  source?: "form" | "miles";
+  askerRole?: MilesAskerRole;
+  /** Who may read the answer back. Never shown on a screen. */
+  askerKey?: string;
+  askerName?: string;
+  topic?: MilesAskTopic;
+  message?: string;
+  owner?: MilesAskOwner;
+  ownerName?: string;
+  replyBy?: string;
+  reply?: string;
+  repliedBy?: string;
+  repliedAt?: string;
 }
 
 export interface V6EmailRuntimeEvent {
@@ -136,6 +151,11 @@ export interface V6RuntimeSnapshot {
   runOfShowEvents: V6RunOfShowRuntimeEvent[];
   /** Optional: snapshots written before the show clock existed, and the D1 diagnostic export, leave it out. */
   showTimerEvents?: V6ShowTimerRuntimeEvent[];
+  /** Miles (migration 0011): file store only; the D1 diagnostic export leaves them out on purpose. */
+  milesMessages?: MilesMessage[];
+  milesPhones?: MilesPushPhone[];
+  milesAlerts?: MilesAlert[];
+  milesPushKeys?: MilesPushKeys;
   stageStreamStates: StageStreamState[];
   eventBackupRooms: EventBackupRoomRecord[];
   eventCodeHistory: SupersededCodeRecord[];
@@ -182,6 +202,25 @@ export interface RuntimeStore {
   /** Open or resolve one incident of one event; undefined when no such incident exists on that event. */
   updateIncidentStatus(input: { id: string; eventId: string; status: V6IncidentRuntimeEvent["status"]; updatedAt: string }): Promise<V6IncidentRuntimeEvent | undefined>;
   appendSupportRequest(event: V6SupportRequestRuntimeEvent): Promise<V6SupportRequestRuntimeEvent>;
+  /** One event's help tickets, newest first. */
+  listSupportRequests(eventId: string): Promise<V6SupportRequestRuntimeEvent[]>;
+  /** Answer a ticket of one event; undefined when that event has no such ticket. */
+  answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }): Promise<V6SupportRequestRuntimeEvent | undefined>;
+  // Miles (migration 0011): the message log, the phones that take show alerts, and each alert's timing.
+  appendMilesMessage(message: MilesMessage): Promise<MilesMessage>;
+  /** Newest first, capped. */
+  listMilesMessages(eventId: string, limit: number): Promise<MilesMessage[]>;
+  /** How many messages one asker, on one event, has caused since `since`. */
+  countMilesMessagesSince(input: { eventId: string; askerKey: string; since: string }): Promise<number>;
+  upsertMilesPhone(phone: MilesPushPhone): Promise<MilesPushPhone>;
+  listMilesPhones(): Promise<MilesPushPhone[]>;
+  setMilesAlert(alert: MilesAlert): Promise<MilesAlert>;
+  /** Stamp the first time a phone showed the alert; later stamps change nothing. False when there is no such alert. */
+  markMilesAlertShown(id: string, shownAt: string): Promise<boolean>;
+  listMilesAlerts(limit: number): Promise<MilesAlert[]>;
+  getMilesPushKeys(): Promise<MilesPushKeys | undefined>;
+  /** The first writer wins; everyone gets the stored pair back. */
+  createMilesPushKeys(keys: MilesPushKeys): Promise<MilesPushKeys>;
   appendEmailEvent(event: V6EmailRuntimeEvent): Promise<V6EmailRuntimeEvent>;
   appendRegistration(event: V6RegistrationRuntimeEvent): Promise<V6RegistrationRuntimeEvent>;
   upsertAttendeeProfile(profile: AttendeeProfile): Promise<AttendeeProfile>;

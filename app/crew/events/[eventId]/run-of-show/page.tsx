@@ -1,4 +1,5 @@
 import { CrewInstructionShell } from "@/components/crew/CrewInstructionShell";
+import { AsksPanel } from "@/components/miles/AsksPanel";
 import { IncidentLog } from "@/components/production/IncidentLog";
 import { SafeSection } from "@/components/system/SafeSection";
 import { crewRunOfShow, normalizeCrewEventId } from "@/lib/crew/crewBriefing";
@@ -27,6 +28,7 @@ export default async function CrewRunOfShowPage({ params }: { params: Promise<{ 
   const timezone = showTimezone(eventId);
   // The buttons show only for a role the server would let press them; the server asks again on every press.
   const canControl = (await requireLiveEventControlAccessForRequest(resolvedParams.eventId, "advance_run_of_show").catch(() => ({ ok: false as const }))).ok;
+  const canAnswer = (await requireLiveEventControlAccessForRequest(resolvedParams.eventId, "log_incident").catch(() => ({ ok: false as const }))).ok;
   return (
     <CrewInstructionShell eventId={resolvedParams.eventId} active="run-of-show" eyebrow="Crew Run of Show" title="Crew run of show">
       <div className="mb-6"><ShowClockSection eventId={resolvedParams.eventId} canControl={canControl} /></div>
@@ -68,6 +70,7 @@ export default async function CrewRunOfShowPage({ params }: { params: Promise<{ 
         )}
       </section>
       {canControl ? <SafeSection label="Show clock log" render={() => ShowTimerLog({ eventId: resolvedParams.eventId })} /> : null}
+      {canAnswer ? <div className="mt-6"><SafeSection label="People waiting for an answer" render={() => AsksPanel({ eventId: resolvedParams.eventId, view: "crew" })} /></div> : null}
       <SafeSection label="Incident log" render={() => IncidentLog({ eventId })} />
     </CrewInstructionShell>
   );

@@ -1,0 +1,16 @@
+import { MilesConcierge } from "@/components/miles/MilesConcierge";
+import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
+import { resolveMilesAsker } from "@/services/miles/asker";
+import { listAsksFor, toAskView } from "@/services/miles/concierge";
+import type { MilesSurface } from "@/types/miles";
+
+/** The concierge with the asker's own earlier asks already on it, so a reload loses nothing. */
+export async function MilesConciergeSection({ eventId, surface, collapsed, preview = false }: { eventId: string; surface: MilesSurface; collapsed?: boolean; preview?: boolean }) {
+  const [event, asker] = await Promise.all([ensureRuntimeEvent(eventId), preview ? undefined : resolveMilesAsker(eventId, surface)]);
+  if (!event) return null;
+  const asks = asker ? (await listAsksFor(eventId, asker).catch(() => [])).slice(0, 10).map((ticket) => toAskView(ticket, event.timezone)) : [];
+  const readOnlyReason = preview
+    ? "This is a preview, so the buttons are off."
+    : !asker && surface !== "venue" ? `You are not signed in as this event's ${surface}, so the buttons are off.` : undefined;
+  return <MilesConcierge eventId={eventId} surface={surface} initialAsks={asks} collapsed={collapsed} readOnlyReason={readOnlyReason} />;
+}

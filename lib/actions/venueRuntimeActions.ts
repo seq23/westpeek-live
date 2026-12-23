@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- boundary adapters normalize legacy/runtime payloads before typed domain use */
 "use server";
 
 import { revalidatePath } from "next/cache";
@@ -11,6 +10,7 @@ export async function submitHelpRequestAction(formData: FormData) {
   const eventId = String(formData.get("eventId") || "");
   const subject = String(formData.get("subject") || "").trim();
   const topic = String(formData.get("topic") || "support").trim();
+  const message = String(formData.get("message") || "").trim().slice(0, 2000);
   if (!eventId || !subject) throw new Error("Help request requires event ID and subject.");
   const identity = await getCurrentAttendeeIdentity(eventId).catch(() => undefined);
   try {
@@ -21,7 +21,13 @@ export async function submitHelpRequestAction(formData: FormData) {
       status: "open",
       createdAt: new Date().toISOString(),
       attendeeId: identity?.attendeeId,
-    } as any);
+      // What they wrote used to be dropped here: the crew got a subject line and nothing else.
+      message: [subject, message].filter(Boolean).join("\n"),
+      askerRole: identity ? "attendee" : "visitor",
+      askerKey: identity?.attendeeId,
+      askerName: identity ? [identity.displayName, identity.company].filter(Boolean).join(", ") : undefined,
+      owner: "host",
+    });
     await recordAnalyticsEvent({ eventId, kind: "support_requested", subjectId: identity?.attendeeId, metadata: { topic, subjectLength: subject.length, attendeeId: identity?.attendeeId || "guest", attendeeDisplayName: identity?.displayName || "Guest" } }).catch(() => undefined);
   } catch {
     // Floating help must degrade safely instead of producing generic server errors.

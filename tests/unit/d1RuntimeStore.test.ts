@@ -67,6 +67,44 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(snapshot.runOfShowEvents[0]).toMatchObject({ id: "ros-1", action: "mark_live" });
   });
 
+  it("keeps Miles's tickets, message log, phones, alerts and push keys (migration 0011)", async () => {
+    const ask = { id: "miles-ask-1", eventId: "evt-miles", subject: "Five more minutes?", status: "open" as const, createdAt: T0, source: "miles" as const, askerRole: "sponsor" as const, askerKey: "sponsor-1", askerName: "Dana, Acme", topic: "question" as const, message: "Can we get five more minutes?", owner: "sequoia" as const, ownerName: "Sequoia", replyBy: T2 };
+    await store.appendSupportRequest(ask);
+    await store.appendSupportRequest({ id: "form-1", eventId: "evt-miles", subject: "Old form row", status: "open", createdAt: T1 });
+    const rows = await store.listSupportRequests("evt-miles");
+    expect(rows.map((row) => [row.id, row.source])).toEqual([["form-1", "form"], ["miles-ask-1", "miles"]]);
+    expect(rows[1]).toMatchObject(ask);
+    expect(await store.answerSupportRequest({ id: ask.id, eventId: "another-event", reply: "x", repliedBy: "x", repliedAt: T1 })).toBeUndefined();
+    expect((await store.listSupportRequests("evt-miles"))[1].status).toBe("open");
+    expect(await store.answerSupportRequest({ id: ask.id, eventId: "evt-miles", reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 })).toMatchObject({ status: "resolved", reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 });
+
+    const message = { id: "mm-1", eventId: "evt-miles", clientSlug: "west-peek", askerRole: "sponsor" as const, askerKey: "sponsor-1", button: "person" as const, note: "hi", reply: "Sent.", ticketId: ask.id, createdAt: T1 };
+    await store.appendMilesMessage(message);
+    expect(await store.listMilesMessages("evt-miles", 10)).toEqual([message]);
+    expect(await store.listMilesMessages("another-event", 10)).toEqual([]);
+    expect(await store.countMilesMessagesSince({ eventId: "evt-miles", askerKey: "sponsor-1", since: T0 })).toBe(1);
+    expect(await store.countMilesMessagesSince({ eventId: "evt-miles", askerKey: "sponsor-1", since: T2 })).toBe(0);
+
+    const phone = { id: "phone-1", endpoint: "https://fcm.googleapis.com/x", p256dh: "k", auth: "a", label: "iPhone", addedBy: "Owner", createdAt: T0 };
+    await store.upsertMilesPhone(phone);
+    await store.upsertMilesPhone({ ...phone, disabledAt: T1 });
+    expect(await store.listMilesPhones()).toEqual([{ ...phone, disabledAt: T1 }]);
+
+    const alert = { id: "alert-1", eventId: "evt-miles", kind: "client_ask" as const, title: "t", body: "b", url: "/app", phones: 1, accepted: 0, createdAt: T0 };
+    await store.setMilesAlert(alert);
+    expect(await store.markMilesAlertShown("alert-1", T1)).toBe(true);
+    expect(await store.markMilesAlertShown("alert-1", T2)).toBe(true);
+    expect(await store.markMilesAlertShown("alert-none", T2)).toBe(false);
+    // The phone can say "shown" before the sender writes its own result: the first stamp survives.
+    await store.setMilesAlert({ ...alert, accepted: 1, sentAt: T1 });
+    expect((await store.listMilesAlerts(5))[0]).toMatchObject({ accepted: 1, sentAt: T1, shownAt: T1 });
+
+    expect(await store.getMilesPushKeys()).toBeUndefined();
+    const first = { publicKey: "pub-1", privateJwk: "{}", createdAt: T0 };
+    expect(await store.createMilesPushKeys(first)).toEqual(first);
+    expect(await store.createMilesPushKeys({ ...first, publicKey: "pub-2" })).toEqual(first);
+  });
+
   it("keeps a per-event incident log with source, reporter and resolution (migration 0007)", async () => {
     await store.appendIncident({ id: "inc-2", eventId: EVENT, title: "Stage moved to Daily", severity: "critical", status: "open", ownerRole: "system", details: "auto", createdAt: T1, source: "automatic", reportedBy: "Logged by the app" });
     await store.appendIncident({ id: "inc-other", eventId: "evt-other", title: "Elsewhere", severity: "low", status: "open", ownerRole: "crew", details: "", createdAt: T2 });

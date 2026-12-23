@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { formatEventDate } from "@/lib/utils/format";
 import { peekOverlayEvent } from "@/services/events/runtimeEventOverlay";
 import { ShowNowNext } from "@/components/run-of-show/ShowNowNext";
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
 import { ClientRuntimeOverview } from "./ClientRuntimeOverview";
 
 export async function ClientPortalDashboard({ clientSlug, eventId, surface }: { clientSlug: string; eventId?: string; surface?: "reports" }) {
@@ -40,6 +41,7 @@ export async function ClientPortalDashboard({ clientSlug, eventId, surface }: { 
         </SectionCard>
 
         {selectedEvent && surface !== "reports" ? <ShowNowNext eventId={selectedEvent.id} /> : null}
+        {eventId && selectedEvent && surface !== "reports" ? <SafeSection label="Miles, the AI producer" render={() => MilesConciergeSection({ eventId: selectedEvent.id, surface: "client" })} /> : null}
 
         {selectedEvent && surface === "reports" ? (
           <SectionCard title="Reports" eyebrow="Client reports">

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { HouseDefaultsPanel } from "@/components/settings/HouseDefaultsPanel";
+import { PhoneAlertsPanel } from "@/components/miles/PhoneAlertsPanel";
+import { SafeSection } from "@/components/system/SafeSection";
 import { RuntimeSchemaStop } from "@/components/system/RuntimeSchemaStop";
 import { saveAgencySettingsAction } from "@/lib/actions/agencySettingsActions";
 import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
@@ -8,6 +10,9 @@ import { getAgencySettings } from "@/services/agencies/agencySettingsService";
 import { getRuntimeSchemaStatus } from "@/services/events/eventRepository";
 
 export const dynamic = "force-dynamic";
+
+/** The manifest is on this page only: it is what lets an iPhone add the app to its Home Screen and take show alerts. */
+export const metadata = { manifest: "/miles-alerts.webmanifest" };
 
 const MEMBER_ROWS = 6;
 
@@ -56,6 +61,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
           {ownerOnly ? <p className="text-xs text-slate-500">Only the owner (or a signed-in staff member) can change settings.</p> : null}
         </form>
       </SectionCard>
+      <SafeSection label="Phone alerts" render={() => PhoneAlertsPanel()} />
       <HouseDefaultsPanel disabled={!schema.ok || ownerOnly} />
     </div>
   );

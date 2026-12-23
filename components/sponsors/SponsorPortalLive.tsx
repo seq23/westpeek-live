@@ -5,6 +5,8 @@ import { findEventRecord } from "@/services/events/eventRepository";
 import { getSponsorBooth } from "@/services/guests/guestStateService";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { SpecialGuestProfile } from "@/types/specialGuest";
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
+import { SafeSection } from "@/components/system/SafeSection";
 import { ViewAsBanner } from "@/components/guests/ViewAsBanner";
 import type { ViewAsContext } from "@/lib/auth/viewAs";
 
@@ -38,6 +40,8 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
         </div>
 
         {!sponsor ? <GuestIdentityForm eventId={eventId} role="sponsor" returnTo={`/sponsor/events/${eventId}${surface === "home" ? "" : `/${surface}`}`} error={error} /> : null}
+
+        {sponsor && surface === "home" ? <SafeSection label="Miles, the AI producer" render={() => MilesConciergeSection({ eventId, surface: "sponsor", preview: readOnly })} /> : null}
 
         {sponsor && (surface === "home" || surface === "setup" || surface === "booth") ? (
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="sponsor-booth-editor">
