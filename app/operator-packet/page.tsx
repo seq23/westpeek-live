@@ -33,7 +33,7 @@ export default async function OperatorPacketRoute() {
         <WestPeekProductionsLogoHomeLink size="md" />
         <p className="mt-6 text-xs font-black uppercase tracking-[0.35em] text-brand-orange">Day 1 Operator Packet</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">West Peek Live operator guide</h1>
-        <p className="mt-4 max-w-3xl text-sm leading-6 text-brand-muted">This in-app version summarizes the full packet. The repo includes the complete Markdown packet at docs/AGENCY_EVENT_OS_DAY1_OPERATOR_PACKET.md and the sendable DOCX packet.</p>
+        <p className="mt-4 max-w-3xl break-words text-sm leading-6 text-brand-muted">This in-app version summarizes the full packet. The repo includes the complete Markdown packet at docs/AGENCY_EVENT_OS_DAY1_OPERATOR_PACKET.md and the sendable DOCX packet.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2">
           <section className="rounded-3xl bg-brand-ash p-5"><h2 className="font-black">Access model</h2><p className="mt-2 text-sm leading-6">Owner master, operator, crew, and event-scoped guest codes stay in the private vault. Public pages must never display Day 1 passwords.</p></section>
           <section className="rounded-3xl bg-brand-ash p-5"><h2 className="font-black">Livestream model</h2><p className="mt-2 text-sm leading-6">StreamYard production feed/source → LiveKit embedded distribution → Daily embedded fallback → Zoom + Google Meet backup continuity links.</p></section>

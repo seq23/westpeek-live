@@ -14,7 +14,8 @@ import { isDeployedBrowserRun, loginAsOperator, openConsoleSection } from "./hel
  * link cannot hide the next. Every problem is reported in one run (expect.soft), not one per run.
  *
  * Runs on GitHub CI (.github/workflows/clickthrough-390.yml) against the production build with an
- * empty file store. It never posts a form and never follows a link that signs out, downloads or
+ * empty file store. Its first run found a real defect: /operator-packet scrolled sideways by 41 px
+ * (a 45-character file name that could not wrap); the page now wraps it. It never posts a form and never follows a link that signs out, downloads or
  * leaves the site. It needs no LiveKit server.
  */
 test.skip(isDeployedBrowserRun(), "local runtime-store journey; deployed proof is the owner's throwaway event");
