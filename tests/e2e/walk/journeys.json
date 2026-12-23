@@ -3,10 +3,6 @@
     {
       "name": "/api/video/livekit-token answered 503",
       "reason": "CI has no LiveKit project, so the token route answers 503 provider-not-ready on purpose; production holds the keys"
-    },
-    {
-      "name": "due to access control checks",
-      "reason": "WebKit reports a same-origin fetch (an RSC prefetch or the 5 s attendee-live poll, which the app already catches) that a navigation cancels in flight as this pageerror; Chromium reports the same event as ERR_ABORTED, which the watcher ignores. Seen only in WebKit, on a different page each run (run 51461897934: stage page and the production-access prefetch), and each time on the step that left the page"
     }
   ]
 }

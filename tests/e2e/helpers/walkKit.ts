@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { devices, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { testAddressFor } from "../fixtures";
+import { guardCancelledPrefetch, type PageLike } from "./cancelledFetch";
 
 /**
  * Shared pieces of the phone click-through (clickthrough-390.spec.ts) and the full site walk
@@ -73,7 +74,10 @@ export async function loadTools(): Promise<Tools> {
   // The manual is a 47,000 px page: 60 steps of 0.7 screens never reach its bottom, which is a limit of the walk, not a bug of the page.
   const limits = (scroll as { LIMITS?: { maxSteps?: number } }).LIMITS;
   if (limits && typeof limits.maxSteps === "number") limits.maxSteps = Math.max(limits.maxSteps, 150);
-  tools = { ...(watch as object), ...(scroll as object) } as unknown as Tools;
+  // Every page the walk watches also gets the cancelled-prefetch guard (see cancelledFetch.ts), attached before the watcher.
+  const rawWatchPage = (watch as { watchPage: Tools["watchPage"] }).watchPage;
+  const watchPage: Tools["watchPage"] = (page, o) => { guardCancelledPrefetch(page as unknown as PageLike, o.sink); return rawWatchPage(page, o); };
+  tools = { ...(watch as object), ...(scroll as object), watchPage } as unknown as Tools;
   return tools;
 }
 
