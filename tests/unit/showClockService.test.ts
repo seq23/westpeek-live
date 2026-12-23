@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -24,6 +25,7 @@ import { GUEST_IDENTITY_COOKIE, registerGuestIdentity } from "@/services/guests/
 import { showSegmentsFor } from "@/services/run-of-show/eventShow";
 import { getShowClockSnapshot, MAX_REASON_LENGTH, pressShowClock, readShowLog } from "@/services/run-of-show/showClockService";
 import { pressTarget } from "@/services/run-of-show/showTimer";
+import { ShowTimerLog } from "@/components/run-of-show/ShowTimerLog";
 import { createV5AccessCookie } from "@/lib/auth/productionAccess";
 import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret } from "@/lib/env";
 import { pressShowClockAction } from "@/lib/actions/showClockActions";
@@ -187,6 +189,23 @@ describe("readShowLog (the after-show view)", () => {
     const broken = new FileRuntimeStore(join(mkdtempSync(join(tmpdir(), "show-clock-")), "runtime.json"));
     broken.listShowTimerEvents = async () => { throw new Error("store down"); };
     await expect(readShowLog(EVENT, T0, broken)).rejects.toThrow(/store down/);
+  });
+
+  it("the crew's page says the log could not be read when the store fails, and never shows it as a show with no presses", async () => {
+    await press("start", FIRST, T0);
+    store.listShowTimerEvents = async () => { throw new Error("store down"); };
+    const html = renderToStaticMarkup(await ShowTimerLog({ eventId: EVENT }));
+    expect(html).toContain('data-state="unreadable"');
+    expect(html).toContain("could not be read just now");
+    expect(html).not.toContain("show-log-empty");
+    expect(html).not.toContain("show-log-overrun-none");
+    expect(html).not.toContain("store down");
+  });
+
+  it("the crew's page shows an untouched show as no presses yet, never as unreadable", async () => {
+    const html = renderToStaticMarkup(await ShowTimerLog({ eventId: EVENT }));
+    expect(html).toContain("show-log-empty");
+    expect(html).not.toContain("unreadable");
   });
 });
 
