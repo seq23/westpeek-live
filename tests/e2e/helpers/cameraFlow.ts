@@ -30,7 +30,7 @@ export async function stageLive(request: APIRequestContext) {
 export type OnPage = (page: Page) => void;
 
 export async function phoneAttendee(browser: Browser, width = 390, height = 844, onPage?: OnPage, mobile = true) {
-  const context = await browser.newContext({ ...(mobile ? devices["Pixel 5"] : {}), viewport: { width, height }, permissions: ["camera", "microphone"] });
+  const context = await browser.newContext({ ...(mobile ? devices["Pixel 5"] : {}), viewport: { width, height }, ...(browser.browserType().name() === "chromium" ? { permissions: ["camera", "microphone"] } : {}) });
   const page = await context.newPage();
   onPage?.(page);
   await asRegisteredAttendee(page, CAMERA_EVENT);

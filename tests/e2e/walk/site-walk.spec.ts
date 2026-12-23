@@ -29,7 +29,7 @@ import { judge, loadTools, walkPersona, walkSettings, writeReport, type PersonaW
  */
 test.skip(isDeployedBrowserRun(), "local runtime-store walk; production is checked by post-land-check");
 test.skip(!process.env.WALK_RUN, "the site walk runs in its own workflow (WALK_RUN=1)");
-test.setTimeout(45 * 60_000);
+test.setTimeout(15 * 60_000);
 
 const EVENT = "event-summit";
 const CAP = Number(process.env.WALK_CAP || 18);
@@ -51,6 +51,18 @@ async function signedIn(browser: Browser, grant: (page: Page) => Promise<void>) 
   const state = await context.storageState();
   await context.close();
   return state;
+}
+
+/** A speaker or sponsor enters with the role code and gives their name once; the teleprompter and the rest of the portal know them from then on. */
+async function giveYourName(page: Page, role: "speaker" | "sponsor") {
+  await page.goto(`/${role}/events/${EVENT}`, { waitUntil: "load" });
+  const form = page.getByTestId("guest-identity-form");
+  if (!(await form.isVisible().catch(() => false))) return;
+  await page.getByTestId("guest-name").fill(`TEST Walk ${role}`);
+  await page.getByTestId("guest-company").fill("TEST Walk Co").catch(() => undefined);
+  await page.getByTestId("guest-identity-submit").click();
+  await page.waitForLoadState("load");
+  await expect(form.and(page.locator('[data-has-identity="false"]')), "the guest is known once they have given their name").toHaveCount(0);
 }
 
 async function ownerSignIn(page: Page) {
@@ -134,7 +146,7 @@ test("the crew walks the run of show and the crew pages", async ({ browser, base
 for (const role of ["speaker", "sponsor", "client"] as const) {
   test(`a ${role} guest walks their portal`, async ({ browser, baseURL, browserName }) => {
     const { tools, settings } = await setup(baseURL, browserName);
-    const state = await signedIn(browser, async (page) => { await grantSpecialGuestAccess(page, role, EVENT); });
+    const state = await signedIn(browser, async (page) => { await grantSpecialGuestAccess(page, role, EVENT); if (role !== "client") await giveYourName(page, role); });
     const starts = role === "client" ? ["/production-access/special-guest/preview", "/production-access/special-guest"] : [`/${role}/events/${EVENT}`, `/${role}`];
     const walk = await walkPersona({ browser, settings, tools, persona: role, storageState: state, starts, cap: CAP });
     finish(tools, settings, walk, 1);
@@ -163,25 +175,30 @@ test("the camera, microphone, sound and leave controls on the stage", async ({ b
         const button = controls.getByTestId(id);
         if (!(await button.count())) { issues.push(`${id} is missing from the stage controls`); continue; }
         const before = await attrs(button);
-        await button.click();
+        await button.click({ timeout: 10_000 });
         await attendee.page.waitForTimeout(400);
         const after = await attrs(button);
         if (JSON.stringify(before) === JSON.stringify(after)) issues.push(`${id} was tapped and nothing about it changed (${JSON.stringify(before)})`);
-        await button.click();
+        await button.click({ timeout: 10_000 });
         await attendee.page.waitForTimeout(300);
         if (JSON.stringify(await attrs(button)) !== JSON.stringify(before)) issues.push(`${id} did not return to its first state on the second tap`);
       }
       ctx.step = "turn the camera off";
-      await controls.getByTestId("stage-camera-toggle").click();
+      await controls.getByTestId("stage-camera-toggle").click({ timeout: 10_000 });
       await expect(controls, "camera off again").toHaveAttribute("data-camera", "off", { timeout: 10_000 });
       await expect(attendee.page.getByTestId("stage-local-preview"), "the tile goes away").toHaveCount(0, { timeout: 10_000 });
-      ctx.step = "leave the stage";
-      await controls.getByTestId("stage-leave").click();
-      await expect(attendee.page.getByTestId("attendee-stage-controls"), "leaving takes the controls away").toHaveCount(0, { timeout: 15_000 });
+      // With nothing on, there is nothing to leave: the button says so by being disabled (the app's rule).
+      await expect(controls.getByTestId("stage-leave"), "Leave the stage is disabled while camera and mic are both off").toBeDisabled({ timeout: 5_000 });
+      ctx.step = "turn the camera on again, then leave the stage";
+      await turnCameraOn(attendee.page, controls);
+      await expect(controls.getByTestId("stage-leave"), "Leave the stage is enabled while on stage").toBeEnabled({ timeout: 10_000 });
+      await controls.getByTestId("stage-leave").click({ timeout: 10_000 });
+      await expect(controls, "leaving turns the camera off").toHaveAttribute("data-camera", "off", { timeout: 10_000 });
+      await expect(attendee.page.getByTestId("attendee-stage-notice"), "leaving says so").toContainText(/you left the stage/i, { timeout: 10_000 });
     } else {
       // WebKit has no fake camera: tapping must end in a friendly message, never a blank or a crash.
       ctx.step = "turn on the camera (no camera on this browser)";
-      await controls.getByTestId("stage-camera-toggle").click();
+      await controls.getByTestId("stage-camera-toggle").click({ timeout: 10_000 });
       const outcome = await Promise.race([
         attendee.page.getByTestId("attendee-stage-device-error").waitFor({ state: "visible", timeout: 15_000 }).then(() => "message"),
         expect(controls).toHaveAttribute("data-camera", "on", { timeout: 15_000 }).then(() => "on"),

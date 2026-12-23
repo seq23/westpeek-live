@@ -5,7 +5,7 @@ import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
 export async function Topbar() {
   const actor = await getWorkspaceActor();
   return (
-    <header className="sticky top-0 z-10 border-b border-brand-line bg-white/90 px-4 py-3 backdrop-blur sm:px-6 lg:px-8">
+    <header className="z-10 border-b border-brand-line bg-white/90 px-4 py-3 backdrop-blur sm:px-6 lg:sticky lg:top-0 lg:px-8">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           {/* Phone only: the sidebar (which carries the linked monogram) is collapsed here, so this

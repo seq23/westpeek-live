@@ -42,7 +42,7 @@ const components: Components = {
   p: ({ children }) => <p className="my-2 text-sm leading-6">{children}</p>,
   a: ({ href = "", children }) => (href.startsWith("/") ? <Link href={href} className="font-bold underline">{children}</Link> : <a href={href} className="font-bold underline" rel="noreferrer">{children}</a>),
   // eslint-disable-next-line @next/next/no-img-element
-  img: ({ src, alt }) => <img src={typeof src === "string" ? src : undefined} alt={alt || ""} className="my-3 w-full rounded-2xl border border-brand-line" loading="lazy" />,
+  img: ({ src, alt }) => <img src={typeof src === "string" ? src : undefined} alt={alt || ""} width={1440} height={810} className="my-3 h-auto w-full rounded-2xl border border-brand-line" loading="lazy" />,
   blockquote: ({ children }) => <blockquote className="my-3 rounded-2xl border-l-4 border-brand-orange bg-brand-ash p-3 text-sm">{children}</blockquote>,
   ul: ({ children }) => <ul className="my-3 list-disc space-y-1 pl-5 text-sm">{children}</ul>,
   ol: ({ children }) => <ol className="my-3 list-decimal space-y-1 pl-5 text-sm">{children}</ol>,

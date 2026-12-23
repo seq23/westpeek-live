@@ -240,6 +240,28 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
     }, w.screen).catch(() => [] as string[]);
     problem(at, `scrolls sideways at ${settings.vpName}: page ${w.page} px, screen ${w.screen} px; past the edge: ${wide.join(" | ") || "unknown"}`);
   }
+  // A person using a screen reader hears nothing for a button, link or field with no name.
+  for (const bare of await unnamedControls(page)) problem(at, `a control has no accessible name: ${bare}`);
+}
+
+/** Visible buttons, links and fields with no text, label, aria-label, title, alt or placeholder (outerHTML, trimmed). */
+export async function unnamedControls(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const shown = (el: Element) => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden" && !el.closest("[hidden],[inert],[aria-hidden=true]"); };
+    const named = (el: Element) => {
+      const h = el as HTMLElement & { value?: string; labels?: NodeListOf<HTMLLabelElement> | null; placeholder?: string };
+      if ((h.getAttribute("aria-label") || "").trim() || (h.getAttribute("title") || "").trim()) return true;
+      const by = h.getAttribute("aria-labelledby");
+      if (by && by.split(/\s+/).some((id) => (document.getElementById(id)?.textContent || "").trim())) return true;
+      if ((h.textContent || "").trim() || (h.innerText || "").trim()) return true;
+      if (Array.from(h.querySelectorAll("img[alt]")).some((i) => (i.getAttribute("alt") || "").trim())) return true;
+      if (h.tagName === "INPUT" && ["submit", "button", "reset"].includes((h as HTMLInputElement).type) && (h.value || "").trim()) return true;
+      if (h.labels && Array.from(h.labels).some((l) => (l.textContent || "").trim())) return true;
+      return Boolean((h.placeholder || "").trim());
+    };
+    const sel = 'button, a[href], [role="button"], select, textarea, input:not([type="hidden"])';
+    return Array.from(document.querySelectorAll(sel)).filter((el) => shown(el) && !named(el)).slice(0, 5).map((el) => el.outerHTML.replace(/\s+/g, " ").slice(0, 140));
+  });
 }
 
 async function tapControls(page: Page, at: string, out: PersonaWalk, problem: (where: string, message: string) => void) {
@@ -254,8 +276,9 @@ async function tapControls(page: Page, at: string, out: PersonaWalk, problem: (w
     const tag = await control.evaluate((n) => n.tagName.toLowerCase());
     const open = tag === "summary" ? await control.evaluate((n) => (n.parentElement as HTMLDetailsElement).open) : null;
     await control.scrollIntoViewIfNeeded({ timeout: 3_000 }).catch(() => undefined);
-    const tapped = await control.click({ timeout: 4_000 }).then(() => true).catch(() => false);
-    if (!tapped) { problem(at, `"${label}" could not be tapped`); continue; }
+    let why = "";
+    const tapped = await control.click({ timeout: 4_000 }).then(() => true).catch((e: Error) => { why = String(e.message).split("\n").filter((l) => /intercepts|outside|not stable|not visible|detached|obscured|subtree/i.test(l)).slice(0, 2).join(" ").slice(0, 200) || String(e.message).split("\n")[0].slice(0, 160); return false; });
+    if (!tapped) { problem(at, `"${label}" could not be tapped: ${why}`); continue; }
     out.taps++;
     await page.waitForTimeout(250);
     if (before !== null && (await control.getAttribute("aria-expanded").catch(() => before)) === before) problem(at, `"${label}" was tapped and did not open or close`);

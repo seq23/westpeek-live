@@ -29,14 +29,14 @@ concurrency:
 
 env:
   # seq23/seq-bin PR "journeys: scroll every page the walk reaches (SCROLL_JUMP) and watch it for errors (WALK_ERROR)".
-  SEQ_BIN_REF: 49cd312e29668d6e0894d6cc0ea509e9f2a7c174
+  SEQ_BIN_REF: d87466bbda83fd05cb4d2822b570b0b211a7691d
 
 jobs:
   walk:
     name: Walk ${{ matrix.browser }} ${{ matrix.viewport }}
     # Pinned like browser-e2e.yml: ubuntu-latest became 26.04, which Playwright's browser install refuses.
     runs-on: ubuntu-24.04
-    timeout-minutes: 70
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -95,7 +95,5 @@ jobs:
           name: filmstrip-${{ matrix.browser }}-${{ matrix.viewport }}-${{ github.run_id }}
           path: |
             walk-out/
-            playwright-report/
-            test-results/
           retention-days: 14
           if-no-files-found: warn
