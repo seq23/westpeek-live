@@ -627,7 +627,7 @@ A schema change is written once, as `migrations-d1/00NN_name.sql`. The deploy wo
 - Seed and demo data never appear as real data on an `/app` page.
 - Access codes are shown in the app, never written into a document or a repo.
 - A rotated code kills every link built from the old one.
-- **Crew codes are permanent by owner decision (22 Dec 2026): they are never rotated on a schedule. Crew role links stay valid until a code is changed.**
+- **Crew codes are permanent by owner decision (22 Dec 2026): they are never rotated on a schedule. Crew role links stay valid until a code is changed. The one exception is the host screen's "Revoke host link" button: pressing it changes that event's crew code and signs out every crew role link and everyone signed in with the crew code, so it is only for a host link sent to the wrong person.**
 - Test rows (`example.com`, `example.invalid`, Playwright fixtures) are hidden from real people lists.
 - Client instructions are **editable pages**, never frozen attachments.
 - Files are **archived, never deleted** — there is no delete path in the product.

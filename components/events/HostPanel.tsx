@@ -52,6 +52,7 @@ export async function HostPanel({ eventId, viewer: givenViewer, compact = false 
               <button className="rounded-full border border-rose-300 px-4 py-2 text-xs font-black text-rose-800 disabled:cursor-not-allowed disabled:opacity-40" data-testid="revoke-host-link">Revoke host link</button>
             </GatedForm>
           </div>
+          <p className="mt-2 text-xs font-bold text-rose-800" data-testid="revoke-host-link-warning">Revoking changes the crew code for this event: every crew role link below, and everyone signed in with the crew code, is signed out.</p>
           <p className="mt-2 text-sm font-bold text-emerald-900">Send this to whoever is running the show. They get the host banner, go-live, end-the-show and every control for this event only.</p>
           <p className="mt-1 text-xs text-emerald-900/80">The link prefills the crew gate; they still press Enter crew workspace. The link stays valid until the crew code for this event is changed.</p>
         </div>

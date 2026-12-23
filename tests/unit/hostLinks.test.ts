@@ -172,6 +172,25 @@ describe("host links against the store", () => {
     } finally { secretGone.on = false; }
   });
 
+  it("the Revoke button carries its warning: it changes the crew code and signs out every role link and everyone signed in with it", async () => {
+    await mintHostLink(eventId, "owner");
+    await signInAsCrew("executive_producer", eventId, 0);
+    const html = renderToStaticMarkup(await HostPanel({ eventId }));
+    const button = html.indexOf('data-testid="revoke-host-link"');
+    const warning = html.indexOf('data-testid="revoke-host-link-warning"');
+    expect(button).toBeGreaterThan(-1);
+    expect(warning).toBeGreaterThan(-1);
+    // Right beside the button: the warning follows it within the same card, before the "Send this" copy.
+    expect(warning).toBeGreaterThan(button);
+    expect(warning - button).toBeLessThan(400);
+    const sentence = html.slice(warning, html.indexOf("</p>", warning));
+    expect(sentence).toMatch(/Revoking changes the crew code/);
+    expect(sentence).toMatch(/every crew role link/);
+    expect(sentence).toMatch(/signed out/);
+    // It describes the button's effect and never advises changing a code.
+    expect(html).not.toMatch(/rotate|you should change/i);
+  });
+
   it("the owner's access screen lists one link per role; a viewer who cannot manage the host sees none", async () => {
     await signInAsCrew("executive_producer", eventId, 0);
     const html = await HostPanel({ eventId }).then((node) => renderToStaticMarkup(node));
