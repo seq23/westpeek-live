@@ -9,6 +9,7 @@ import { gateRefusalQuery, requestIpHash, takeGateAttempt } from "@/services/acc
 import { sendEmail } from "@/services/email/emailService";
 import { PasswordAuth } from "./passwordAuth";
 import { clearAuthCookie, getAuthCookiePayload, setAuthCookie } from "./sessionCookie";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 /**
  * Self-serve login, app-owned (lib/auth/passwordAuth.ts): sign up, sign in, password reset, log out.
@@ -27,8 +28,7 @@ function getRawFormString(formData: FormData, key: string) {
 
 function getRedirectPath(formData: FormData, fallback = "/app") {
   const next = getFormString(formData, "next");
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
-  return next;
+  return safeLocalPath(next, fallback);
 }
 
 async function startSession(auth: PasswordAuth, userId: string) {

@@ -9,6 +9,7 @@ import { provisionStreamYardLiveKitIngress } from "@/services/video/livekitIngre
 import { applyStageStreamSignal, getOperatorStageStreamState } from "@/services/video/stageStreamStateService";
 import { stageSourceChoice } from "@/lib/video/stageLiveState";
 import { switchStageSource, type StageSourceSwitchResult } from "@/services/video/stageSourceSwitch";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 function clean(value: FormDataEntryValue | null) {
   return String(value || "").trim();
@@ -51,7 +52,7 @@ export async function goLiveAction(formData: FormData) {
   if (stageSourceChoice(state) === "CAMERAS") await applyStageStreamSignal({ eventId, stageId, signal: "operator_switch_to_streamyard", reason: "Go live (StreamYard) pressed." });
   if (actor) await setEventStatus(eventId, "live", actor).catch(() => undefined);
   revalidateGoLiveSurfaces(eventId);
-  const back = clean(formData.get("returnTo"));
+  const back = safeLocalPath(clean(formData.get("returnTo")), "");
   if (back) redirect(back);
 }
 
@@ -67,7 +68,7 @@ export async function getStreamCredentialsAction(formData: FormData) {
   if (!auth.ok) throw new Error(auth.error);
   await provisionStreamYardLiveKitIngress({ eventId, stageId, actorRole: auth.actorRole });
   revalidateGoLiveSurfaces(eventId);
-  const back = clean(formData.get("returnTo"));
+  const back = safeLocalPath(clean(formData.get("returnTo")), "");
   if (back) redirect(back);
 }
 

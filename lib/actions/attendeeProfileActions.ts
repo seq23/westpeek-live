@@ -7,6 +7,7 @@ import { getCurrentAttendeeProfile } from "@/services/attendees/attendeeSessionS
 import { mergeAttendeeProfile, type ProfilePatch } from "@/services/attendees/attendeeProfileMerge";
 import { applyAnswers } from "@/services/attendees/registrationQuestions";
 import { upsertContactFromProfile } from "@/services/attendees/contactsService";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 function clean(value: FormDataEntryValue | null) {
   return String(value || "").trim();
@@ -37,5 +38,6 @@ export async function updateAttendeeProfileAction(formData: FormData) {
   await upsertContactFromProfile(merged);
   revalidateProfileSurfaces(eventId);
   const returnTo = clean(formData.get("returnTo"));
-  if (returnTo.startsWith("/") && !returnTo.startsWith("//")) redirect(`${returnTo}${returnTo.includes("?") ? "&" : "?"}saved=profile#tell-us-more`);
+  const safeReturn = safeLocalPath(returnTo, "");
+  if (safeReturn) redirect(`${safeReturn}${safeReturn.includes("?") ? "&" : "?"}saved=profile#tell-us-more`);
 }

@@ -4,6 +4,7 @@ import { canOperatorAccessPath, canOwnerAccessPath } from "@/lib/auth/v5RouteAut
 import { getCrewViewer } from "@/lib/auth/crewViewer";
 import { commandBarVisibleTo } from "@/lib/navigation/eventCommandSurfaces";
 import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret } from "@/lib/env";
+import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
 /**
  * Half of the one rule the owner asked for (plan §2.5, §2.6):
@@ -42,7 +43,7 @@ export async function holdsMasterKey(eventId?: string): Promise<boolean> {
  * opened a gate deliberately (to mint a crew cookie and see what crew see) still can.
  */
 export async function alreadyAuthorisedDestination(next: string | undefined, fallback?: string): Promise<string | undefined> {
-  const candidate = next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+  const candidate = next ? safeLocalPath(next, fallback ?? "") || fallback : fallback;
   if (!candidate) return undefined;
   try {
     const env = getEnv();
