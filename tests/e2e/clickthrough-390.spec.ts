@@ -1,7 +1,8 @@
 import { devices, expect, test, type Browser, type Page } from "./fixtures";
 import { gotoAndAssert, assertNoAppError } from "./helpers/assertNoAppError";
 import { asRegisteredAttendee } from "./helpers/persona";
-import { isDeployedBrowserRun, loginAsOperator, openConsoleSection } from "./helpers/roleJourney";
+import { requiredDay1Default } from "./helpers/day1AccessDefaults";
+import { grantCrewAccess, isDeployedBrowserRun, loginAsOperator, openConsoleSection } from "./helpers/roleJourney";
 
 /**
  * Click-through at exactly 390 px, page by page, for the two people who open the app on a phone
@@ -131,5 +132,43 @@ test("the owner on a 390 px phone taps through the launchpad, page by page", asy
     expect(tapped.length, "the launchpad offered links to tap").toBeGreaterThanOrEqual(3);
   } finally {
     await context.close();
+  }
+});
+
+/**
+ * The screens the Miles work changed, opened by name at 390 px: the owner's inbox (the asks), Settings
+ * (with the owner-reach warning) and the crew's run of show. Same four checks as every page above:
+ * it rendered, nothing scrolls sideways, the console stayed clean, and there is something to tap.
+ */
+async function openScreen(page: Page, path: string, label: string) {
+  const console: string[] = [];
+  watchConsole(page, console);
+  await gotoAndAssert(page, path);
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
+  expect.soft(new URL(page.url()).pathname, `${label}: stayed on its own page (no bounce to a gate)`).toBe(path.split("#")[0]);
+  await inspect(page, label, console);
+  const controls = await page.locator("a[href]:visible, button:visible").count();
+  expect.soft(controls, `${label}: there is at least one control to tap`).toBeGreaterThan(0);
+}
+
+test("the owner's inbox and Settings, and the crew's run of show, open cleanly on a 390 px phone", async ({ browser }) => {
+  const owner = await phone(browser);
+  try {
+    await gotoAndAssert(owner.page, "/production-access/owner");
+    await owner.page.getByLabel(/owner master password/i).fill(process.env.E2E_OWNER_PASSWORD || process.env.OWNER_MASTER_ACCESS_PASSWORD || requiredDay1Default("OWNER_MASTER_ACCESS_PASSWORD"));
+    await owner.page.getByRole("button", { name: /enter owner workspace/i }).click();
+    await owner.page.waitForURL(/\/app/, { timeout: 15_000 });
+    await openScreen(owner.page, `/app/events/${EVENT}/inbox`, "owner inbox");
+    await expect(owner.page.getByTestId("asks-panel"), "the inbox shows the asks panel").toBeVisible();
+    await openScreen(owner.page, "/app/settings", "owner settings");
+  } finally {
+    await owner.context.close();
+  }
+  const crew = await phone(browser);
+  try {
+    await grantCrewAccess(crew.page, "producer", EVENT);
+    await openScreen(crew.page, `/crew/events/${EVENT}/run-of-show`, "crew run of show");
+  } finally {
+    await crew.context.close();
   }
 });
