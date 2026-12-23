@@ -72,9 +72,9 @@ export async function EventTemplateLibrary({ saved, error, deleted }: { saved?: 
             <input name="name" placeholder="Template name" className="mt-2 w-full rounded-xl border border-brand-line px-3 py-2 text-sm" data-testid="template-name" />
             <input name="description" placeholder="When would you reach for this?" className="mt-2 w-full rounded-xl border border-brand-line px-3 py-2 text-sm" data-testid="template-description" />
             <div className="mt-2 grid grid-cols-3 gap-2">
-              <select name="format" className="rounded-xl border border-brand-line px-2 py-2 text-sm" data-testid="template-format"><option value="stage">Stage</option><option value="room">Room</option></select>
-              <input name="eventType" defaultValue="webinar" className="rounded-xl border border-brand-line px-2 py-2 text-sm" data-testid="template-type" />
-              <input name="durationMinutes" defaultValue="60" inputMode="numeric" className="rounded-xl border border-brand-line px-2 py-2 text-sm" data-testid="template-duration" />
+              <select name="format" aria-label="Format" className="rounded-xl border border-brand-line px-2 py-2 text-sm" data-testid="template-format"><option value="stage">Stage</option><option value="room">Room</option></select>
+              <input name="eventType" aria-label="Event type" defaultValue="webinar" className="rounded-xl border border-brand-line px-2 py-2 text-sm" data-testid="template-type" />
+              <input name="durationMinutes" aria-label="Minutes" defaultValue="60" inputMode="numeric" className="rounded-xl border border-brand-line px-2 py-2 text-sm" data-testid="template-duration" />
             </div>
             <textarea name="sessions" placeholder={"Welcome | 10\nMain talk | 35\nQ&A | 15"} className="mt-2 min-h-20 w-full rounded-xl border border-brand-line px-3 py-2 text-sm" data-testid="template-sessions" />
             <button className="mt-3 rounded-full bg-brand-black px-4 py-2 text-xs font-black text-white" data-testid="save-template-submit">Save the template</button>

@@ -41,7 +41,7 @@ export function HouseLogoUploader() {
         type="file"
         accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
         className="mt-3 block w-full text-xs"
-        data-testid="house-logo-file-input"
+        aria-label="Choose a logo image to upload" data-testid="house-logo-file-input"
         onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }}
       />
       {state.kind !== "idle" ? (

@@ -141,3 +141,8 @@ textarea {
     transform: scaleX(0.55);
   }
 }
+
+/* A closed <details> keeps its content laid out for the browser's find-in-page, so fixed menu panels inside it were measured as if visible. Hide it from layout, as a person sees it. */
+details:not([open]) > :not(summary) {
+  display: none;
+}

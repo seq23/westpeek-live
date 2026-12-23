@@ -70,6 +70,9 @@ export async function loadTools(): Promise<Tools> {
   }
   const watch = await nativeImport(pathToFileURL(path.join(dir, "walk-watch.mjs")).href);
   const scroll = await nativeImport(pathToFileURL(path.join(dir, "scroll-check.mjs")).href);
+  // The manual is a 47,000 px page: 60 steps of 0.7 screens never reach its bottom, which is a limit of the walk, not a bug of the page.
+  const limits = (scroll as { LIMITS?: { maxSteps?: number } }).LIMITS;
+  if (limits && typeof limits.maxSteps === "number") limits.maxSteps = Math.max(limits.maxSteps, 150);
   tools = { ...(watch as object), ...(scroll as object) } as unknown as Tools;
   return tools;
 }
@@ -155,6 +158,8 @@ export async function walkPersona(o: PersonaOptions): Promise<PersonaWalk> {
     while (queue.length && out.pages.length < o.cap) {
       const target = queue.shift() as string;
       ctx.step = `open ${target}`;
+      // Let the page's own background prefetches finish: WebKit reports one cut short by a navigation as a page error.
+      await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined);
       const response = await page.goto(target, { waitUntil: "load", timeout: 30_000 }).catch((e) => { problem(target, `could not open: ${String(e.message).split("\n")[0]}`); return null; });
       if (!response) continue;
       await page.waitForLoadState("networkidle", { timeout: 6_000 }).catch(() => undefined);
@@ -277,14 +282,20 @@ async function tapControls(page: Page, at: string, out: PersonaWalk, problem: (w
     const open = tag === "summary" ? await control.evaluate((n) => (n.parentElement as HTMLDetailsElement).open) : null;
     await control.scrollIntoViewIfNeeded({ timeout: 3_000 }).catch(() => undefined);
     let why = "";
-    const tapped = await control.click({ timeout: 4_000 }).then(() => true).catch((e: Error) => { why = String(e.message).split("\n").filter((l) => /intercepts|outside|not stable|not visible|detached|obscured|subtree/i.test(l)).slice(0, 2).join(" ").slice(0, 200) || String(e.message).split("\n")[0].slice(0, 160); return false; });
+    const tapped = await control.click({ timeout: 4_000 }).then(() => true).catch((e: Error) => { why = String(e.message).split("\n").filter((l) => /intercepts|outside|not stable|not visible|detached|obscured|subtree/i.test(l)).slice(0, 3).join(" ").slice(0, 420) || String(e.message).split("\n")[0].slice(0, 160); return false; });
     if (!tapped) { problem(at, `"${label}" could not be tapped: ${why}`); continue; }
     out.taps++;
     await page.waitForTimeout(250);
     if (before !== null && (await control.getAttribute("aria-expanded").catch(() => before)) === before) problem(at, `"${label}" was tapped and did not open or close`);
     if (role === "tab" && (await control.getAttribute("aria-selected").catch(() => "true")) !== "true") problem(at, `tab "${label}" was tapped and is not selected`);
     if (open !== null && (await control.evaluate((n) => (n.parentElement as HTMLDetailsElement).open).catch(() => open)) === open) problem(at, `"${label}" was tapped and did not open or close`);
-    if (new URL(page.url()).pathname !== new URL(at, page.url()).pathname) { await page.goBack().catch(() => undefined); }
+    if (new URL(page.url()).pathname !== new URL(at, page.url()).pathname) { await page.goBack().catch(() => undefined); continue; }
+    // A person closes a menu they opened; one left open (a fixed bottom sheet) would sit over the next control.
+    const nowOpen = tag === "summary"
+      ? await control.evaluate((n) => (n.parentElement as HTMLDetailsElement).open).catch(() => false)
+      : (await control.getAttribute("aria-expanded").catch(() => null)) === "true";
+    const wasOpen = tag === "summary" ? open === true : before === "true";
+    if (nowOpen && !wasOpen && role !== "tab") await control.click({ timeout: 3_000 }).catch(() => undefined);
   }
 }
 
