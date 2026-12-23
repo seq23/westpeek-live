@@ -7,6 +7,8 @@ import { EventReportView } from "@/components/analytics/EventReportView";
 import { formatEventTime } from "@/lib/utils/format";
 import { listGuestProfiles } from "@/services/guests/guestIdentityService";
 import { ShowNowNext } from "@/components/run-of-show/ShowNowNext";
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
+import { SafeSection } from "@/components/system/SafeSection";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { RuntimeEventRecord } from "@/types/runtimeEvent";
 
@@ -50,6 +52,7 @@ export async function ClientRuntimeOverview({ event, clientSlug }: { event: Runt
           </div>
         </section>
         <ShowNowNext eventId={event.id} />
+        <SafeSection label="Miles, the AI producer" render={() => MilesConciergeSection({ eventId: event.id, surface: "client" })} />
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="client-readiness">
           <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">Readiness</p>
           <ul className="mt-3 space-y-2">{readiness.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3 text-sm"><span>{item.label}</span><span className={`rounded-full px-3 py-1 text-xs font-black ${item.status === "pass" ? "bg-emerald-100 text-emerald-800" : item.status === "warning" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}>{item.status}</span></li>)}</ul>

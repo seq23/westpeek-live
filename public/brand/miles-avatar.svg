@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-labelledby="miles-title miles-desc">
+  <title id="miles-title">Miles · AI producer</title>
+  <desc id="miles-desc">West Peek's AI producer avatar: a white geometric M on a black disc, with an orange countdown arc ending in the West Peek dot.</desc>
+  <!-- Disc: West Peek black, same ground as the WP mark -->
+  <circle cx="80" cy="80" r="64" fill="#050505"/>
+  <!-- M: drawn as a path so it needs no font; square, mechanical, not a face -->
+  <polyline points="52,104 52,58 80,88 108,58 108,104" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="square" stroke-linejoin="miter"/>
+  <!-- Countdown arc: 12 o'clock to 1:30, the only orange, ending in the WP dot -->
+  <circle cx="80" cy="80" r="74" fill="none" stroke="#F05A1A" stroke-width="6" stroke-linecap="round" stroke-dasharray="58.1 464.96" transform="rotate(-90 80 80)"/>
+  <circle cx="132.3" cy="27.7" r="8" fill="#F05A1A"/>
+</svg>

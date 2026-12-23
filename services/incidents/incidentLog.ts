@@ -1,5 +1,6 @@
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { V6IncidentRuntimeEvent } from "@/services/runtime/runtimeStore";
+import { afterResponse, sendAlert } from "@/services/miles/alerts";
 
 /**
  * One event's incident log, stored in D1 (v6_incident_events; migration 0007 added who logged it,
@@ -56,6 +57,15 @@ export function validateIncidentInput(input: IncidentInput): { ok: true; value: 
   };
 }
 
+/**
+ * A show problem goes to the producer's phone (Miles phase 3): high or critical and still open.
+ * Low and medium stay in the log, because a phone that buzzes for everything gets switched off.
+ */
+function alertProducer(incident: Incident) {
+  if (incident.status === "resolved" || (incident.severity !== "high" && incident.severity !== "critical")) return;
+  afterResponse("incident alert", () => sendAlert({ kind: "outage", eventId: incident.eventId, title: `Show problem: ${incident.title}`, body: incident.details, url: `/app/events/${incident.eventId}/incidents` }));
+}
+
 function newId() {
   return `incident-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -70,6 +80,7 @@ export async function logIncident(input: IncidentInput, now = new Date()): Promi
   const createdAt = now.toISOString();
   const incident: Incident = { ...checked.value, id: newId(), createdAt, updatedAt: createdAt, resolvedAt: checked.value.status === "resolved" ? createdAt : undefined };
   await getRuntimeStore().appendIncident(incident);
+  alertProducer(incident);
   return incident;
 }
 
@@ -93,6 +104,7 @@ export async function recordAutomaticIncident(input: { eventId: string; title: s
     const createdAt = now.toISOString();
     const incident: Incident = { id: newId(), eventId: input.eventId, title: input.title.slice(0, 160), details: input.details.slice(0, 2000), severity: input.severity, status: "open", ownerRole: "system", source: "automatic", reportedBy: "Logged by the app", createdAt, updatedAt: createdAt };
     await store.appendIncident(incident);
+    alertProducer(incident);
     return incident;
   } catch (error) {
     console.warn(`[incidents] automatic incident not logged for ${input.eventId}: ${error instanceof Error ? error.message : String(error)}`);

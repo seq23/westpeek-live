@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { HouseDefaultsPanel } from "@/components/settings/HouseDefaultsPanel";
+import { PhoneAlertsPanel } from "@/components/miles/PhoneAlertsPanel";
+import { SafeSection } from "@/components/system/SafeSection";
 import { RuntimeSchemaStop } from "@/components/system/RuntimeSchemaStop";
 import { saveAgencySettingsAction } from "@/lib/actions/agencySettingsActions";
 import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
@@ -8,6 +10,9 @@ import { getAgencySettings } from "@/services/agencies/agencySettingsService";
 import { getRuntimeSchemaStatus } from "@/services/events/eventRepository";
 
 export const dynamic = "force-dynamic";
+
+/** The manifest is on this page only: it is what lets an iPhone add the app to its Home Screen and take show alerts. */
+export const metadata = { manifest: "/miles-alerts.webmanifest" };
 
 const MEMBER_ROWS = 6;
 
@@ -39,7 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               <span className="mt-1 flex items-center gap-2"><input name="accentColor" defaultValue={settings.accentColor} pattern="^#[0-9a-fA-F]{6}$" required className="w-full rounded-xl border border-slate-200 p-2" /><span className="h-8 w-8 rounded-full border border-slate-200" style={{ backgroundColor: settings.accentColor }} aria-hidden /></span>
             </label>
           </div>
-          <div>
+          <div id="team-list" className="scroll-mt-24">
             <p className="text-sm font-black text-slate-950">Members</p>
             <p className="mt-1 text-xs text-slate-500">Names, emails, and roles for the people who run West Peek Live. This is a roster, not a login list: the owner enters with the owner master password and staff logins are self-serve accounts on this site (/login).</p>
             <div className="mt-3 space-y-2">
@@ -56,6 +61,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
           {ownerOnly ? <p className="text-xs text-slate-500">Only the owner (or a signed-in staff member) can change settings.</p> : null}
         </form>
       </SectionCard>
+      <SafeSection label="Phone alerts" render={() => PhoneAlertsPanel()} />
       <HouseDefaultsPanel disabled={!schema.ok || ownerOnly} />
     </div>
   );

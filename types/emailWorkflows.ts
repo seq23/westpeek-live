@@ -21,7 +21,9 @@ export type EmailWorkflowType =
   | "instructions_crew"
   | "instructions_speaker"
   | "instructions_sponsor"
-  | "instructions_attendee";
+  | "instructions_attendee"
+  // Miles hands an ask to Scooter or Sequoia (migration 0011). Internal only: it never goes to a guest.
+  | "miles_handoff";
 
 export interface EmailWorkflowPayload {
   agencyId?: string;

@@ -1,6 +1,7 @@
 import type { VirtualVenueModel } from "@/types/virtualVenue";
 import { HelpRequestForm } from "./HelpRequestForm";
 import { SafeSection } from "@/components/system/SafeSection";
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
 import { VenueSection } from "@/components/venue/VenueSection";
 
 const supportHref =
@@ -43,6 +44,7 @@ export function VenueHelpCenter({ model }: { model: VirtualVenueModel }) {
 
   return (
     <div className="space-y-6">
+      <SafeSection label="Miles, the AI producer" render={() => MilesConciergeSection({ eventId, surface: "venue" })} />
       <section className="rounded-3xl bg-white p-6">
         <p className="text-xs font-black uppercase tracking-[0.28em] text-brand-orange">Event Help</p>
         <h2 className="mt-3 text-3xl font-black tracking-tight">Need help with this event?</h2>

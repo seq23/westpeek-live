@@ -321,6 +321,31 @@ Everyone is **permitted to watch by default**. You only approve people to come *
 
 ---
 
+### Miles · AI producer: who is waiting for an answer
+
+Attendees, sponsors and clients have four buttons: *When does it start?*, *How do I join?*, *What's in
+my package?* and *Talk to a person*. **Miles** answers the first three from the event's own details. He
+is an AI assistant, says so first, and cannot agree to prices, packages, schedule changes or any terms.
+
+**Talk to a person** opens an ask with a named owner and a reply-by time:
+
+| Who asks | Who gets it |
+| --- | --- |
+| A client, or a sponsor of a client's event | Scooter, with a phone alert |
+| A sponsor of a West Peek Room | Sequoia |
+| An attendee or VIP | The event's host and the crew |
+| Anyone, about legal, press or recording | Sequoia |
+
+- **Crew:** the host's asks show on the run-of-show page under *People waiting for an answer*. Type a
+  reply; it appears where the person asked. An ask can be answered once.
+- **Workspace:** every ask, and everything Miles said, is in the event's **Inbox**.
+- **Sponsor packages:** on the event's **Sponsors** page, type what the signed terms include, without
+  prices. Miles reads it back word for word. Left empty, he sends the sponsor to a person.
+- **Phone alerts:** **Settings → Show alerts on your phone**. On an iPhone, first add West Peek Live to
+  the Home Screen and open it from there. Press *Send a test alert*; the page shows how many seconds it
+  took. It buzzes for two things only: an ask that belongs to Scooter, and a high or critical incident.
+- **Email:** the owner also gets an email if their address is on the team list in Settings.
+
 ## 7. If you are a SPECIAL GUEST — speaker, sponsor, VIP, client
 
 All four enter at `westpeek.live/production-access/special-guest` with the role code from the invitation, then give their name once.

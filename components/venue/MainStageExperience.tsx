@@ -15,6 +15,7 @@ import { EditAttendeeProfilePanel } from "@/components/venue/EditAttendeeProfile
 import { VenueWelcome } from "@/components/venue/VenueWelcome";
 import { NetworkingOpenNow } from "@/components/venue/NetworkingOpenNow";
 import { RegisterToTakePart } from "@/components/venue/RegisterToTakePart";
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
 import { StageChatSheet } from "@/components/venue/StageChatSheet";
 import { requestAttendeeStageAccess } from "@/lib/actions/attendeeLiveActions";
 import { attendeeStageStatus } from "@/services/venue/attendeeStageStatus";
@@ -22,7 +23,7 @@ import { EMPTY_VENUE_ACTIVITY, getVenueActivity } from "@/services/venue/venueAc
 import { SafeSection } from "@/components/system/SafeSection";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
 
-export async function MainStageExperience({ model, saved = false }: { model: VirtualVenueModel; saved?: boolean }) {
+export async function MainStageExperience({ model, saved = false, preview = false }: { model: VirtualVenueModel; saved?: boolean; preview?: boolean }) {
   const fallbackState = await getRoomFallbackState(model.eventId, "main_stage").catch(() => createInitialRoomFallbackState(model.eventId, "main_stage"));
   const stageStreamState = await getPublicStageStreamState(model.eventId, "main-stage");
   const attendeeLiveControl = await getAttendeeLiveControlState(model.eventId, "main_stage", "main-stage");
@@ -64,7 +65,12 @@ export async function MainStageExperience({ model, saved = false }: { model: Vir
         {/* Level 2: the conversation supports the show. A rail on a wide screen, a bottom sheet on
             a phone, never a column pushed below everything else. */}
         <div className="min-w-0 space-y-4">
-          <StageChatSheet><MainStageLiveChat model={model} /></StageChatSheet>
+          <StageChatSheet>
+            <div className="space-y-4">
+              <SafeSection label="Miles, the AI producer" render={() => MilesConciergeSection({ eventId: model.eventId, surface: "venue", collapsed: true, preview })} />
+              <MainStageLiveChat model={model} />
+            </div>
+          </StageChatSheet>
           <RegisterToTakePart eventId={model.eventId} registered={Boolean(identity?.attendeeId)} returnTo={`/venue/${model.eventId}/stage`} />
         </div>
       </div>

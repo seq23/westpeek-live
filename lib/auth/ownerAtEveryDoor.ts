@@ -34,6 +34,7 @@ export const OWNER_PASSWORD_DOORS: Record<GateName, { file: string } | { file: s
   attendee_return: { file: "services/attendees/attendeeReturnService.ts", noSecret: "an attendee types only their email here; there is no secret field to type a password into" },
   reset_email: { file: "lib/auth/actions.ts", noSecret: "the forgot-password form takes only an email; it opens nothing, it mails a link" },
   request_event: { file: "services/events/requestEventAdmission.ts", noSecret: "the public event-request form has no secret field; it is counted so strangers cannot flood the inbox" },
+  miles_ask: { file: "lib/actions/milesActions.ts", noSecret: "someone unregistered taps a button or writes a note to a person; it is counted so a script cannot bury the crew" },
   video_viewer: { file: "app/api/video/livekit-token/route.ts", noSecret: "a watch-only viewer types nothing; it is counted so a script cannot mint tokens" },
   analytics_beacon: { file: "app/api/analytics/route.ts", noSecret: "the page beacon takes no secret; it is counted per session so a script cannot fill an event's numbers" },
 };

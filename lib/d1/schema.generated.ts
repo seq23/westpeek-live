@@ -1172,7 +1172,33 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "attendee_id": "text",
       "subject": "text",
       "status": "text",
-      "created_at": "text"
+      "created_at": "text",
+      "source": "text",
+      "asker_role": "text",
+      "asker_key": "text",
+      "asker_name": "text",
+      "topic": "text",
+      "message": "text",
+      "owner": "text",
+      "owner_name": "text",
+      "reply_by": "text",
+      "reply": "text",
+      "replied_by": "text",
+      "replied_at": "text"
+    },
+    "addedColumns": {
+      "source": "migrations-d1/0011_miles_concierge.sql",
+      "asker_role": "migrations-d1/0011_miles_concierge.sql",
+      "asker_key": "migrations-d1/0011_miles_concierge.sql",
+      "asker_name": "migrations-d1/0011_miles_concierge.sql",
+      "topic": "migrations-d1/0011_miles_concierge.sql",
+      "message": "migrations-d1/0011_miles_concierge.sql",
+      "owner": "migrations-d1/0011_miles_concierge.sql",
+      "owner_name": "migrations-d1/0011_miles_concierge.sql",
+      "reply_by": "migrations-d1/0011_miles_concierge.sql",
+      "reply": "migrations-d1/0011_miles_concierge.sql",
+      "replied_by": "migrations-d1/0011_miles_concierge.sql",
+      "replied_at": "migrations-d1/0011_miles_concierge.sql"
     }
   },
   "auth_users": {
@@ -1244,6 +1270,73 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "action": "text",
       "reason": "text",
       "actor_role": "text",
+      "created_at": "text"
+    }
+  },
+  "miles_messages": {
+    "file": "migrations-d1/0011_miles_concierge.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "event_id": "text",
+      "client_slug": "text",
+      "asker_role": "text",
+      "asker_key": "text",
+      "button": "text",
+      "note": "text",
+      "reply": "text",
+      "ticket_id": "text",
+      "created_at": "text"
+    }
+  },
+  "miles_push_phones": {
+    "file": "migrations-d1/0011_miles_concierge.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "endpoint": "text",
+      "p256dh": "text",
+      "auth": "text",
+      "label": "text",
+      "added_by": "text",
+      "created_at": "text",
+      "disabled_at": "text"
+    }
+  },
+  "miles_alerts": {
+    "file": "migrations-d1/0011_miles_concierge.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "event_id": "text",
+      "kind": "text",
+      "title": "text",
+      "body": "text",
+      "url": "text",
+      "ticket_id": "text",
+      "phones": "int",
+      "accepted": "int",
+      "last_error": "text",
+      "created_at": "text",
+      "sent_at": "text",
+      "shown_at": "text"
+    }
+  },
+  "miles_push_keys": {
+    "file": "migrations-d1/0011_miles_concierge.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "public_key": "text",
+      "private_jwk": "text",
       "created_at": "text"
     }
   }

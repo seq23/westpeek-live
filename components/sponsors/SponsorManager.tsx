@@ -3,6 +3,8 @@ import { StatusBadge } from "@/components/shared/StatusBadge";
 import { ComposeLink } from "@/components/email/ComposeLink";
 import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState";
 import { SponsorManagerSeedView } from "@/components/sponsors/SponsorManagerSeedView";
+import { SponsorPackageForm } from "@/components/miles/SponsorPackageForm";
+import { getSponsorPackage } from "@/services/miles/sponsorPackage";
 import { realRuntimeEvent } from "@/lib/workspace/realEvent";
 import { listWorkspaceSponsors } from "@/services/events/eventWorkspaceReadModel";
 
@@ -15,6 +17,7 @@ export async function SponsorManager({ eventId }: { eventId: string }) {
   const event = realRuntimeEvent(eventId);
   if (!event) return <SponsorManagerSeedView eventId={eventId} />;
   const sponsors = await listWorkspaceSponsors(event.id);
+  const packages = new Map(await Promise.all(sponsors.map(async (sponsor) => [sponsor.guestId, (await getSponsorPackage(event.id, sponsor.guestId))?.text || ""] as const)));
   const published = sponsors.filter((sponsor) => sponsor.booth?.published).length;
 
   return (
@@ -35,6 +38,7 @@ export async function SponsorManager({ eventId }: { eventId: string }) {
                 </div>
                 <p className="mt-3 text-sm text-slate-600">{sponsor.booth?.blurb || "This sponsor has not written their booth copy yet. They write it themselves from the sponsor portal."}</p>
                 {sponsor.booth?.link ? <p className="mt-2 truncate text-sm text-slate-500">{sponsor.booth.link}</p> : null}
+                <SponsorPackageForm eventId={event.id} guestId={sponsor.guestId} text={packages.get(sponsor.guestId) || ""} />
               </div>
             ))}
           </div>
