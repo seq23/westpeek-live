@@ -1,0 +1,190 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The show clock's server side, against a real (file) runtime store: a crew press lands once, a
+ * stale or doubled press is refused, the other surfaces' marks follow, and a store that fails
+ * ends refused or 503, never "approved" or "idle".
+ */
+
+const control = vi.fn<(eventId?: string, action?: string) => Promise<{ ok: true; actorRole: string; crewRole?: string } | { ok: false; error: string }>>();
+vi.mock("@/lib/auth/liveControlRequestGuard", () => ({ requireLiveEventControlAccessForRequest: (eventId?: string, action?: string) => control(eventId, action) }));
+vi.mock("@/lib/auth/workspaceActor", () => ({ getWorkspaceActor: async () => null }));
+const revalidated: string[] = [];
+vi.mock("next/cache", () => ({ revalidatePath: (path: string) => { revalidated.push(path); } }));
+const jar = new Map<string, string>();
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined), set: (name: string, value: string) => { jar.set(name, value); } }) }));
+
+import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
+import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
+import { GUEST_IDENTITY_COOKIE, registerGuestIdentity } from "@/services/guests/guestIdentityService";
+import { showSegmentsFor } from "@/services/run-of-show/eventShow";
+import { getShowClockSnapshot, MAX_REASON_LENGTH, pressShowClock } from "@/services/run-of-show/showClockService";
+import { pressShowClockAction } from "@/lib/actions/showClockActions";
+import { GET as timerGet } from "@/app/api/show/timer/route";
+
+const EVENT = "demo";
+const SEGMENTS = showSegmentsFor(EVENT, new Map());
+const FIRST = SEGMENTS[0].id;
+const SECOND = SEGMENTS[1].id;
+const T0 = Date.parse("2026-12-22T15:00:00.000Z");
+let store: FileRuntimeStore;
+let counter = 0;
+const key = () => `press-key-${String(++counter).padStart(4, "0")}`;
+const press = (action: string, segmentId: string, at: number, extra: { key?: string; reason?: string } = {}) =>
+  pressShowClock({ eventId: EVENT, segmentId, action, key: extra.key ?? key(), reason: extra.reason, actorRole: "show_caller" }, store, at);
+
+beforeEach(() => {
+  store = new FileRuntimeStore(join(mkdtempSync(join(tmpdir(), "show-clock-")), "runtime.json"));
+  setRuntimeStoreForTests(store);
+  jar.clear();
+  revalidated.length = 0;
+  control.mockReset();
+  control.mockResolvedValue({ ok: false, error: "No crew access." });
+});
+
+describe("pressShowClock", () => {
+  it("the demo show has at least two segments to run (the tests below depend on it)", () => {
+    expect(SEGMENTS.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("start, then a guarded advance, move the clock and write the marks the other screens read", async () => {
+    const started = await press("start", FIRST, T0);
+    expect(started).toMatchObject({ ok: true, duplicate: false, snapshot: { status: "running", segment: { id: FIRST } } });
+    const advanced = await press("advance", FIRST, T0 + 60_000);
+    expect(advanced).toMatchObject({ ok: true, snapshot: { status: "running", segment: { id: SECOND }, elapsedMs: 0 } });
+    const marks = (await store.listRunOfShowEvents("demo")).map((mark) => `${mark.segmentId}:${mark.action}`);
+    expect(marks).toEqual(expect.arrayContaining([`${FIRST}:mark_live`, `${FIRST}:mark_complete`, `${SECOND}:mark_live`]));
+  });
+
+  it("a stale advance (the caller saw the first segment, the clock has moved on) is refused and writes nothing", async () => {
+    await press("start", FIRST, T0);
+    await press("advance", FIRST, T0 + 1000);
+    const before = (await store.listShowTimerEvents("demo")).length;
+    const stale = await press("advance", FIRST, T0 + 2000);
+    expect(stale).toMatchObject({ ok: false, error: expect.stringMatching(/moved on/) });
+    expect((await store.listShowTimerEvents("demo")).length).toBe(before);
+  });
+
+  it("the same retry key is one press, however many times it arrives", async () => {
+    const repeated = key();
+    await press("start", FIRST, T0);
+    const one = await press("advance", FIRST, T0 + 1000, { key: repeated });
+    const two = await press("advance", FIRST, T0 + 1500, { key: repeated });
+    expect(one).toMatchObject({ ok: true, duplicate: false });
+    expect(two).toMatchObject({ ok: true, duplicate: true, snapshot: { segment: { id: SECOND } } });
+    const advances = (await store.listShowTimerEvents("demo")).filter((row) => row.action === "advance");
+    expect(advances).toHaveLength(1);
+  });
+
+  it("refuses an unknown action, a bad key, an unknown segment, an advance before the start and a missing event", async () => {
+    expect(await press("explode", FIRST, T0)).toMatchObject({ ok: false, error: expect.stringMatching(/not a show clock action/) });
+    expect(await press("start", FIRST, T0, { key: "short" })).toMatchObject({ ok: false, error: expect.stringMatching(/valid key/) });
+    expect(await press("start", FIRST, T0, { key: "UPPER-CASE-KEY-1" })).toMatchObject({ ok: false });
+    expect(await press("start", "ghost", T0)).toMatchObject({ ok: false, error: expect.stringMatching(/not in this show/) });
+    expect(await press("advance", FIRST, T0)).toMatchObject({ ok: false, error: expect.stringMatching(/Start the show clock first/) });
+    expect(await pressShowClock({ eventId: "", segmentId: FIRST, action: "start", key: key(), actorRole: "crew" }, store, T0)).toMatchObject({ ok: false });
+    expect(await store.listShowTimerEvents("demo")).toHaveLength(0);
+  });
+
+  it("stores a tidy, capped reason, and a default when none is given", async () => {
+    await press("start", FIRST, T0, { reason: `  ${"x ".repeat(400)}  ` });
+    await press("pause", FIRST, T0 + 1000);
+    const [start, pause] = await store.listShowTimerEvents("demo");
+    expect(start.reason.length).toBeLessThanOrEqual(MAX_REASON_LENGTH);
+    expect(start.reason.startsWith("x x")).toBe(true);
+    expect(pause.reason).toBe("Paused the clock");
+  });
+
+  it("writes under the raw event id and reads the demo's two names as one show", async () => {
+    await press("start", FIRST, T0);
+    expect(await store.listShowTimerEvents("demo")).toHaveLength(1);
+    expect(await getShowClockSnapshot("event-summit", T0 + 5000, store)).toMatchObject({ status: "running", segment: { id: FIRST }, elapsedMs: 5000 });
+  });
+
+  it("a store that fails to read or write ends in an error and never an approved press", async () => {
+    const broken = new FileRuntimeStore(join(mkdtempSync(join(tmpdir(), "show-clock-")), "runtime.json"));
+    broken.listShowTimerEvents = async () => { throw new Error("store down"); };
+    await expect(pressShowClock({ eventId: EVENT, segmentId: FIRST, action: "start", key: key(), actorRole: "crew" }, broken, T0)).rejects.toThrow(/store down/);
+    await expect(getShowClockSnapshot(EVENT, T0, broken)).rejects.toThrow(/store down/);
+    const failingWrite = new FileRuntimeStore(join(mkdtempSync(join(tmpdir(), "show-clock-")), "runtime.json"));
+    failingWrite.appendShowTimerEvent = async () => { throw new Error("write down"); };
+    await expect(pressShowClock({ eventId: EVENT, segmentId: FIRST, action: "start", key: key(), actorRole: "crew" }, failingWrite, T0)).rejects.toThrow(/write down/);
+    expect(await failingWrite.listShowTimerEvents("demo")).toHaveLength(0);
+  });
+});
+
+describe("pressShowClockAction (the crew's button)", () => {
+  const input = () => ({ eventId: EVENT, segmentId: FIRST, action: "start", key: key() });
+
+  it("is refused without crew, operator or owner access, and writes nothing", async () => {
+    expect(await pressShowClockAction(input())).toMatchObject({ ok: false, error: "No crew access." });
+    expect(await store.listShowTimerEvents("demo")).toHaveLength(0);
+    expect(revalidated).toHaveLength(0);
+  });
+
+  it("asks the guard for the run-of-show permission on this event, so a role without it is refused", async () => {
+    control.mockResolvedValue({ ok: false, error: "That crew role cannot advance the run of show." });
+    expect(await pressShowClockAction(input())).toMatchObject({ ok: false, error: expect.stringMatching(/cannot advance/) });
+    expect(control).toHaveBeenCalledWith(EVENT, "advance_run_of_show");
+  });
+
+  it("takes a press from a crew role, stamps that role, and refreshes the pages once", async () => {
+    control.mockResolvedValue({ ok: true, actorRole: "crew", crewRole: "show_caller" });
+    const first = input();
+    const result = await pressShowClockAction(first);
+    expect(result).toMatchObject({ ok: true, duplicate: false });
+    expect((await store.listShowTimerEvents("demo"))[0].actorRole).toBe("show_caller");
+    expect(revalidated.length).toBeGreaterThan(0);
+    revalidated.length = 0;
+    expect(await pressShowClockAction(first)).toMatchObject({ ok: true, duplicate: true });
+    expect(revalidated).toHaveLength(0);
+  });
+
+  it("says the clock could not be saved when the store fails, never ok", async () => {
+    control.mockResolvedValue({ ok: true, actorRole: "crew", crewRole: "show_caller" });
+    store.appendShowTimerEvent = async () => { throw new Error("write down"); };
+    expect(await pressShowClockAction(input())).toMatchObject({ ok: false, error: expect.stringMatching(/could not be saved/) });
+  });
+});
+
+describe("GET /api/show/timer", () => {
+  const get = (eventId?: string) => timerGet(new Request(`https://example.test/api/show/timer${eventId === undefined ? "" : `?eventId=${eventId}`}`));
+
+  it("is a 400 with no event and a 403 for a sponsor, a VIP or anyone anonymous", async () => {
+    expect((await get()).status).toBe(400);
+    const refused = await get(EVENT);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ ok: false });
+    await registerGuestIdentity({ eventId: EVENT, role: "sponsor", name: "Pat Sponsor" });
+    expect((await get(EVENT)).status).toBe(403);
+  });
+
+  it("gives the clock to an event's own speaker and to crew, as no-store", async () => {
+    await press("start", FIRST, Date.now() - 5000);
+    await registerGuestIdentity({ eventId: EVENT, role: "speaker", name: "Ada Lovelace" });
+    expect(jar.has(GUEST_IDENTITY_COOKIE)).toBe(true);
+    const asSpeaker = await get(EVENT);
+    expect(asSpeaker.status).toBe(200);
+    expect(asSpeaker.headers.get("cache-control")).toBe("no-store");
+    expect(await asSpeaker.json()).toMatchObject({ ok: true, clock: { status: "running", segment: { id: FIRST } } });
+    jar.clear();
+    control.mockResolvedValue({ ok: true, actorRole: "crew" });
+    expect((await get(EVENT)).status).toBe(200);
+  });
+
+  it("a speaker of another event gets nothing", async () => {
+    await registerGuestIdentity({ eventId: "another-event", role: "speaker", name: "Grace Hopper" });
+    expect((await get(EVENT)).status).toBe(403);
+  });
+
+  it("is a 503 when the store cannot be read, never an idle clock", async () => {
+    control.mockResolvedValue({ ok: true, actorRole: "crew" });
+    store.listShowTimerEvents = async () => { throw new Error("store down"); };
+    const down = await get(EVENT);
+    expect(down.status).toBe(503);
+    expect(await down.json()).toMatchObject({ ok: false });
+  });
+});

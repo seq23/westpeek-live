@@ -1,0 +1,113 @@
+import { markEventIds, showSegmentsFor, speakerNamesFor } from "@/services/run-of-show/eventShow";
+import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
+import type { RuntimeStore, V6ShowTimerRuntimeEvent } from "@/services/runtime/runtimeStore";
+import { CUE_LABELS, pressRefusal, replayShowClock, type CueLevel, type ShowClock, type ShowClockStatus, type ShowTimerAction, type TimerSegment } from "@/services/run-of-show/showTimer";
+
+/**
+ * The show clock, server side: reads the press log for one event, replays it, and takes a crew
+ * press. No AI and no network call: the store is the only thing it touches.
+ */
+
+/** What every surface polls. `serverNow` lets a browser see how stale its copy is. */
+export interface ShowClockSnapshot {
+  eventId: string;
+  serverNow: string;
+  status: ShowClockStatus;
+  segment: { id: string; title: string; durationMs: number; index: number } | null;
+  next: { id: string; title: string } | null;
+  total: number;
+  elapsedMs: number;
+  remainingMs: number;
+  level: CueLevel;
+  cue: string;
+}
+
+export const MAX_REASON_LENGTH = 200;
+export const PRESS_KEY = /^[a-z0-9-]{8,64}$/;
+
+const DEFAULT_REASON: Record<ShowTimerAction, string> = {
+  start: "Started the show clock",
+  pause: "Paused the clock",
+  resume: "Resumed the clock",
+  advance: "Moved to the next segment",
+};
+
+export interface ShowClockReading {
+  segments: TimerSegment[];
+  presses: V6ShowTimerRuntimeEvent[];
+  clock: ShowClock;
+}
+
+export async function readShowClock(eventId: string, at: number = Date.now(), store: RuntimeStore = getRuntimeStore()): Promise<ShowClockReading> {
+  const names = await speakerNamesFor(eventId);
+  const segments: TimerSegment[] = showSegmentsFor(eventId, names).map((segment) => ({ id: segment.id, title: segment.title, durationMinutes: segment.durationMinutes }));
+  const lists = await Promise.all(markEventIds(eventId).map((id) => store.listShowTimerEvents(id)));
+  const presses = lists.flat().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return { segments, presses, clock: replayShowClock(segments, presses, at) };
+}
+
+export function toSnapshot(eventId: string, clock: ShowClock, at: number): ShowClockSnapshot {
+  return { eventId, serverNow: new Date(at).toISOString(), ...clock, cue: CUE_LABELS[clock.level] };
+}
+
+/** Unknown is unknown: a store that cannot be read gives no snapshot, never a made-up "idle". */
+export async function getShowClockSnapshot(eventId: string, at: number = Date.now(), store?: RuntimeStore): Promise<ShowClockSnapshot> {
+  const { clock } = await readShowClock(eventId, at, store);
+  return toSnapshot(eventId, clock, at);
+}
+
+export type PressResult = { ok: true; duplicate: boolean; snapshot: ShowClockSnapshot } | { ok: false; error: string };
+
+export interface PressInput {
+  eventId: string;
+  /** The segment the caller SAW on the clock (for start: the one to start). A stale press is refused. */
+  segmentId: string;
+  action: string;
+  reason?: string;
+  /** The caller's retry key: the same key twice is one press. */
+  key: string;
+  actorRole: string;
+}
+
+const ACTIONS: readonly ShowTimerAction[] = ["start", "pause", "resume", "advance"];
+
+/**
+ * One crew press. The caller has already been through requireShowControl; this still treats the
+ * input as hostile: the action, key, segment and reason are all checked here, and a press the
+ * clock cannot take (stale, double, wrong segment) is refused with a sentence, not applied.
+ */
+export async function pressShowClock(input: PressInput, store: RuntimeStore = getRuntimeStore(), at: number = Date.now()): Promise<PressResult> {
+  const action = ACTIONS.find((candidate) => candidate === input.action);
+  if (!action) return { ok: false, error: "That is not a show clock action." };
+  if (!PRESS_KEY.test(input.key)) return { ok: false, error: "The press had no valid key. Refresh and try again." };
+  const eventId = input.eventId;
+  if (!eventId || eventId.length > 120) return { ok: false, error: "Missing event." };
+  const reason = (input.reason || "").replace(/\s+/g, " ").trim().slice(0, MAX_REASON_LENGTH) || DEFAULT_REASON[action];
+  const id = `tmr-${eventId}-${input.key}`;
+
+  const reading = await readShowClock(eventId, at, store);
+  // A retry of a press that already landed (a network blip ate the answer) is done, not an error.
+  if (reading.presses.some((press) => press.id === id)) return { ok: true, duplicate: true, snapshot: toSnapshot(eventId, reading.clock, at) };
+
+  const refusal = pressRefusal(reading.clock, action, input.segmentId, reading.segments);
+  if (refusal) return { ok: false, error: refusal };
+
+  const now = new Date(at).toISOString();
+  await store.appendShowTimerEvent({ id, eventId, segmentId: input.segmentId, action, reason, actorRole: input.actorRole, createdAt: now });
+
+  // Keep every other surface (now/next strip, command centre, client portal) in step: they read
+  // the producer's marks, so a start or advance writes the same marks the producer's buttons do.
+  const marks: Array<{ segmentId: string; action: "mark_live" | "mark_complete"; offset: number }> = [];
+  if (action === "start") marks.push({ segmentId: input.segmentId, action: "mark_live", offset: 0 });
+  if (action === "advance") {
+    marks.push({ segmentId: input.segmentId, action: "mark_complete", offset: 0 });
+    const next = reading.segments[reading.segments.findIndex((segment) => segment.id === input.segmentId) + 1];
+    if (next) marks.push({ segmentId: next.id, action: "mark_live", offset: 1 });
+  }
+  for (const mark of marks) {
+    await store.appendRunOfShowEvent({ id: `ros-${eventId}-${mark.segmentId}-${input.key}-${mark.action}`, eventId, segmentId: mark.segmentId, action: mark.action, actorRole: input.actorRole, createdAt: new Date(at + mark.offset).toISOString() });
+  }
+
+  const after = await readShowClock(eventId, at, store);
+  return { ok: true, duplicate: false, snapshot: toSnapshot(eventId, after.clock, at) };
+}

@@ -22,7 +22,7 @@ import type { SupplierEventLink, SupplierKind, SupplierRateKind, SupplierRecord,
 import type { EmailGroupSend, EmailUnsubscribeRecord } from "@/types/emailAudience";
 import type { EmailSendLog } from "@/types/emailProduction";
 import type { EventTemplateRecord } from "@/types/eventTemplates";
-import { emptyRuntimeSnapshot, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
+import { emptyRuntimeSnapshot, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6ShowTimerRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
 
 
 function mapLiveChatMessage(row: Record<string, unknown>): LiveChatMessage {
@@ -207,6 +207,18 @@ function mapIncident(row: Record<string, unknown>): V6IncidentRuntimeEvent {
     reportedBy: row.reported_by ? String(row.reported_by) : undefined,
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
     resolvedAt: row.resolved_at ? String(row.resolved_at) : undefined,
+  };
+}
+
+function mapShowTimerEvent(row: Record<string, unknown>): V6ShowTimerRuntimeEvent {
+  return {
+    id: String(row.id),
+    eventId: String(row.event_id || ""),
+    segmentId: String(row.segment_id || ""),
+    action: row.action as V6ShowTimerRuntimeEvent["action"],
+    reason: String(row.reason || ""),
+    actorRole: String(row.actor_role || ""),
+    createdAt: String(row.created_at || ""),
   };
 }
 
@@ -755,6 +767,24 @@ export class D1RuntimeStore implements RuntimeStore {
       actor_role: event.actorRole,
       created_at: event.createdAt,
     }, event);
+  }
+
+  appendShowTimerEvent(event: V6ShowTimerRuntimeEvent) {
+    return insertRecord(this.client, "v6_show_timer_events", {
+      id: event.id,
+      event_id: event.eventId,
+      segment_id: event.segmentId,
+      action: event.action,
+      reason: event.reason,
+      actor_role: event.actorRole,
+      created_at: event.createdAt,
+    }, event);
+  }
+
+  async listShowTimerEvents(eventId: string) {
+    const { data, error } = await this.client.from("v6_show_timer_events").select("*").eq("event_id", eventId).order("created_at", { ascending: true });
+    if (error) fail(`v6_show_timer_events read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map(mapShowTimerEvent);
   }
 
   async listRunOfShowEvents(eventId: string) {
