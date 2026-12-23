@@ -32,7 +32,7 @@ export default async function OperatorAccessPage({ searchParams }: { searchParam
           <input type="hidden" name="next" value={resolvedSearchParams?.next || "/production-access/launchpad"} />
           <div>
             <label htmlFor="operator-password" className="text-sm font-black">Operator launchpad password <span className="text-brand-orange">*</span></label>
-            <p className="mt-1 text-xs text-brand-muted">This comes from OPERATOR_LAUNCHPAD_PASSWORD and must be different from CREW_ACCESS_PASSWORD.</p>
+            <p className="mt-1 text-xs text-brand-muted">This is the producers&rsquo; password, not the crew password.</p>
             <input id="operator-password" name="password" type="password" required className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" />
           </div>
           <button className="w-full rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Enter Operator Launchpad</button>

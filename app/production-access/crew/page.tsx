@@ -59,7 +59,7 @@ export default async function CrewAccessPage({ searchParams }: { searchParams?: 
           <input type="hidden" name="next" value={resolvedSearchParams?.next || ""} />
           <div>
             <label htmlFor="crew-password" className="text-sm font-black">Crew password <span className="text-brand-orange">*</span></label>
-            <p className="mt-1 text-xs text-brand-muted">Use the internal crew password. In production, this comes from CREW_ACCESS_PASSWORD.</p>
+            <p className="mt-1 text-xs text-brand-muted">Use the crew password you were given, or open your event&rsquo;s crew link and it fills in for you.</p>
             <input id="crew-password" name="password" type="password" required defaultValue={prefilledCode} className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" data-prefilled={prefilledCode ? "true" : "false"} />
             {prefilledCode ? <p className="mt-1 text-xs font-bold text-emerald-800" data-testid="crew-code-prefilled">This event&rsquo;s crew code is filled in from your link. Press Enter crew workspace.</p> : null}
           </div>
