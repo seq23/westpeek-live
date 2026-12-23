@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "./fixtures";
 import { TICK_HEADER, TICK_PATH, tickPass } from "../../services/miles/tickAuth";
 import { gotoAndAssert } from "./helpers/assertNoAppError";
-import { requiredDay1Default } from "./helpers/day1AccessDefaults";
-import { isDeployedBrowserRun, loginAsOperator } from "./helpers/roleJourney";
+import { day1Default, requiredDay1Default } from "./helpers/day1AccessDefaults";
+import { DEFAULT_E2E_SECRET, isDeployedBrowserRun, loginAsOperator } from "./helpers/roleJourney";
 
 /**
  * Miles's emails as the two people who run them live it: a partner reading the exact words and saying
@@ -57,7 +57,7 @@ test("one event's reminders: off until switched on, the check runs, and only the
   const eventId = new URL(page.url()).pathname.split("/")[2];
 
   expect((await request.post(TICK_PATH)).status()).toBe(404);
-  const pass = await tickPass(process.env.V5_ACCESS_COOKIE_SECRET || requiredDay1Default("V5_ACCESS_COOKIE_SECRET"));
+  const pass = await tickPass(process.env.V5_ACCESS_COOKIE_SECRET || day1Default("V5_ACCESS_COOKIE_SECRET", DEFAULT_E2E_SECRET));
   const check = await request.post(TICK_PATH, { headers: { [TICK_HEADER]: pass } });
   expect(await check.json()).toEqual({ ok: true, sent: 0, failed: 0 });
 
