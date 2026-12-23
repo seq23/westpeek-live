@@ -53,13 +53,13 @@ export function EventOverviewSeedView({ eventId }: { eventId: string }) {
         <MetricCard label="Venue enabled" value={event.venueEnabled ? "Yes" : "No"} />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
         <ReadinessScore score={readiness.overallScore} label="Overall readiness" />
         <SectionCard title="Readiness breakdown">
           <div className="grid gap-3 md:grid-cols-2">
             {readiness.categories.map((category) => (
-              <div key={category.key} className="rounded-2xl bg-slate-50 p-4">
-                <div className="flex items-center justify-between">
+              <div key={category.key} className="min-w-0 rounded-2xl bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium text-slate-900">{category.label}</p>
                   <StatusBadge status={category.status} tone={category.status === "ready" ? "good" : category.status === "blocked" ? "bad" : "warn"} />
                 </div>

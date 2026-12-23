@@ -212,6 +212,7 @@
   "dependencies": {
     "@hookform/resolvers": "3.9.0",
     "@livekit/components-react": "^2.9.21",
+    "@livekit/components-styles": "^1.2.0",
     "clsx": "2.1.1",
     "date-fns": "3.6.0",
     "livekit-client": "^2.19.0",
