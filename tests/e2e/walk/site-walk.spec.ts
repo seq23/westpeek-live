@@ -150,7 +150,7 @@ test("the camera, microphone, sound and leave controls on the stage", async ({ b
   const onPage = (page: Page) => { watchers.push(tools.watchPage(page, { allowedHosts: settings.allowedHosts, ctx, sink, allow: settings.allow })); };
   const { crew, attendee, controls } = await approvedOnStage(browser, request, vp.width, vp.height, onPage, vp.touch);
   const issues: string[] = [];
-  const attrs = (el: ReturnType<Page["getByTestId"]>) => el.evaluate((n) => Object.fromEntries([...n.attributes].filter((a) => a.name.startsWith("data-") || a.name.startsWith("aria-")).map((a) => [a.name, a.value])));
+  const attrs = (el: ReturnType<Page["getByTestId"]>) => el.evaluate((n) => Object.fromEntries(Array.from(n.attributes).filter((a) => a.name.startsWith("data-") || a.name.startsWith("aria-")).map((a) => [a.name, a.value])));
   try {
     ctx.step = "turn on the camera";
     if (browserName === "chromium") {

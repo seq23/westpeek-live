@@ -168,7 +168,7 @@ export async function walkPersona(o: PersonaOptions): Promise<PersonaWalk> {
       // Every same-site link on the page must answer (a dead link is a finding), visible or not.
       ctx.step = `links on ${at}`;
       const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((l) => l.getAttribute("href") || ""));
-      for (const href of new Set(hrefs)) {
+      for (const href of Array.from(new Set(hrefs))) {
         if (!href || href.startsWith("#") || /^(mailto|tel|javascript|sms):/i.test(href)) continue;
         let url: URL;
         try { url = new URL(href, page.url()); } catch { problem(at, `a link with a broken address: ${href.slice(0, 80)}`); continue; }
@@ -287,7 +287,7 @@ export function judge(tools: Tools, walk: PersonaWalk) {
   ];
   const warns = walk.scrollFindings.filter((f) => f.level === "warn").map((f) => `warn ${f.kind} on ${f.page}: ${f.message}`);
   const allowed = tools.distinct(walk.findings).filter((f) => f.allowedBy).map((f) => `ALLOWED ${f.kind} on ${f.page}: ${f.message} [${f.allowedBy}]`);
-  return { fails: [...new Set(fails)], warns, allowed };
+  return { fails: Array.from(new Set(fails)), warns, allowed };
 }
 
 export function writeReport(settings: WalkSettings, walk: PersonaWalk, verdict: ReturnType<typeof judge>) {
