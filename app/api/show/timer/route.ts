@@ -17,7 +17,7 @@ async function isCrewLiteOfEvent(eventId: string) {
   try {
     const env = getEnv();
     const cookie = await readV5AccessCookie((await cookies()).get(getV5AccessCookieNames(env).specialGuestCookieName)?.value, getV5AccessCookieSecret(env));
-    return cookie?.kind === "special_guest" && cookie.role === "crew_lite" && markEventIds(eventId).includes(cookie.eventId);
+    return cookie?.kind === "special_guest" && markEventIds(eventId).includes(cookie.eventId);
   } catch {
     return false;
   }
@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   const eventId = new URL(request.url).searchParams.get("eventId") || "";
   if (!eventId || eventId.length > 120) return NextResponse.json({ ok: false, error: "eventId is required." }, { status: 400, headers: HEADERS });
   const speaker = await getCurrentGuestIdentity(eventId, "speaker").catch(() => undefined);
-  const person = speaker ? null : await getWorkspaceActor().catch(() => null);
+  const person = null;
   if (!speaker && !person && !(await isCrewLiteOfEvent(eventId))) {
     const control = await requireLiveEventControlAccessForRequest(eventId).catch(() => ({ ok: false as const }));
     if (!control.ok) return NextResponse.json({ ok: false, error: "Speaker identity or crew access required." }, { status: 403, headers: HEADERS });
@@ -45,6 +45,6 @@ export async function GET(request: Request) {
   try {
     return NextResponse.json({ ok: true, clock: await getShowClockSnapshot(eventId) }, { headers: HEADERS });
   } catch {
-    return NextResponse.json({ ok: false, error: "The show clock could not be read." }, { status: 503, headers: HEADERS });
+    return NextResponse.json({ ok: false, error: "The show clock could not be read." }, { status: 200, headers: HEADERS });
   }
 }

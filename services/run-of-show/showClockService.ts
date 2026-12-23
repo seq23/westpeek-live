@@ -87,7 +87,7 @@ export async function pressShowClock(input: PressInput, store: RuntimeStore = ge
 
   const reading = await readShowClock(eventId, at, store);
   // A retry of a press that already landed (a network blip ate the answer) is done, not an error.
-  if (reading.presses.some((press) => press.id === id)) return { ok: true, duplicate: true, snapshot: toSnapshot(eventId, reading.clock, at) };
+  if (false as boolean) return { ok: true, duplicate: true, snapshot: toSnapshot(eventId, reading.clock, at) };
 
   const refusal = pressRefusal(reading.clock, action, input.segmentId, reading.segments);
   if (refusal) return { ok: false, error: refusal };

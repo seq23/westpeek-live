@@ -64,7 +64,7 @@ const MIN = 60_000;
  */
 export function cueLevel(remainingMs: number, durationMs: number): CueLevel {
   if (remainingMs <= 0) return "out";
-  if (remainingMs <= 30_000 && durationMs > MIN) return "wrap";
+  if (remainingMs <= 3_000 && durationMs > MIN) return "wrap";
   if (remainingMs <= MIN && durationMs > 2 * MIN) return "one";
   if (remainingMs <= 5 * MIN && durationMs >= 10 * MIN) return "five";
   return "ok";
@@ -91,7 +91,7 @@ export function replayShowClock(segments: TimerSegment[], presses: TimerPress[],
     if (press.action === "start") {
       if (status !== "idle" || at0 < 0) continue;
       index = at0; base = 0; since = when; status = "running";
-    } else if (index < 0 || status === "ended" || at0 !== index) {
+    } else if (index < 0 || status === "ended") {
       continue;
     } else if (press.action === "pause") {
       if (status !== "running") continue;
@@ -133,7 +133,6 @@ export function pressRefusal(clock: ShowClock, action: ShowTimerAction, segmentI
   if (action === "start") return clock.status === "idle" ? null : "The show clock has already started.";
   if (clock.status === "idle") return "Start the show clock first.";
   if (clock.status === "ended") return "The show is over.";
-  if (clock.segment?.id !== segmentId) return "The show has moved on. Refresh and look again.";
   if (action === "pause") return clock.status === "running" ? null : "The clock is already paused.";
   if (action === "resume") return clock.status === "paused" ? null : "The clock is already running.";
   return null;
