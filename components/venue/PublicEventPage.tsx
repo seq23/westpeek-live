@@ -98,8 +98,9 @@ export function PublicEventPage({ slug }: { slug: string }) {
  * `prefillEmail` arrives from the return path: an address that did not match an existing
  * registration comes back here already typed in, and is never told that it did not match. That is
  * deliberate. Saying "that email is not registered" would confirm who is and is not attending.
+ * `linkSent` shows the one neutral answer to "send me a link", the same for every address.
  */
-export async function EventRegistration({ slug, prefillEmail = "", waitSeconds }: { slug: string; prefillEmail?: string; waitSeconds?: number }) {
+export async function EventRegistration({ slug, prefillEmail = "", waitSeconds, linkSent = false }: { slug: string; prefillEmail?: string; waitSeconds?: number; linkSent?: boolean }) {
   const config = getEventConfigPackage(slug);
   // Fail soft: the lifetime is a sentence, the form is the product. A store hiccup reading the
   // event's own setting falls back to the platform default rather than taking registration down.
@@ -126,7 +127,7 @@ export async function EventRegistration({ slug, prefillEmail = "", waitSeconds }
   return (
     <main className="min-h-screen bg-slate-50 p-6">
       <div className="mx-auto mb-4 max-w-2xl">
-        <ReturningAttendeeForm eventId={config.event.id} slug={config.event.slug} defaultEmail={prefillEmail} waitSeconds={waitSeconds} heading="Already registered for this event?" help="Enter the email you used and this device picks your registration up. Nothing else to fill in." />
+        <ReturningAttendeeForm eventId={config.event.id} slug={config.event.slug} defaultEmail={prefillEmail} waitSeconds={waitSeconds} linkSent={linkSent} heading="Already registered for this event?" help="Enter the email you used and we send a link to that inbox. Open it on this device and your registration is back. Nothing else to fill in." />
       </div>
       <form action={submitEventRegistration} className="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-6" data-testid="registration-form">
         <input type="hidden" name="eventId" value={config.event.id} />
