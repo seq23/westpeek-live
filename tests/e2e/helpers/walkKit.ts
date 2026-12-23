@@ -213,11 +213,24 @@ export async function walkPersona(o: PersonaOptions): Promise<PersonaWalk> {
   // The scroll check on every page reached, as the same person (scrollRun opens its own context).
   const wrapped = { newContext: (opts: Record<string, unknown>) => browser.newContext({ ...opts, storageState: o.storageState, extraHTTPHeaders: contextOptions(settings, tools, persona, o.storageState).extraHTTPHeaders } as never) };
   for (const at of out.pages) {
+    // When a scroll step lands off its mark, say when each wheel arrived and where the page was: a late wheel and a busy page look different.
+    const trace: string[] = [];
     const r = await tools.scrollRun({
       browser: wrapped, browserName: settings.browserName, vpName: settings.vpName, url: new URL(at, settings.base).href, outDir: settings.outDir,
-      onPage: (p: Page, c: { step: string; aborted: Set<string> }) => { c.step = `scroll check ${at}`; return tools.watchPage(p, { allowedHosts: settings.allowedHosts, ctx: c, sink, allow: settings.allow }); },
+      onPage: (p: Page, c: { step: string; aborted: Set<string> }) => {
+        c.step = `scroll check ${at}`;
+        p.on("console", (m) => { if (m.text().startsWith("WHEELTRACE")) { trace.push(m.text()); if (trace.length > 60) trace.shift(); } });
+        void p.addInitScript(() => {
+          const t0 = performance.now();
+          const say = (what: string) => console.debug(`WHEELTRACE +${Math.round(performance.now() - t0)}ms ${what} y=${Math.round(scrollY)}`);
+          addEventListener("wheel", (e) => say(`wheel dy=${Math.round(e.deltaY)} on ${(e.target as Element | null)?.tagName ?? "?"}`), { capture: true, passive: true });
+          addEventListener("scrollend", () => say("scrollend"), { passive: true });
+        });
+        return tools.watchPage(p, { allowedHosts: settings.allowedHosts, ctx: c, sink, allow: settings.allow });
+      },
     }).catch((e: Error) => ({ findings: [{ level: "fail" as const, kind: "load", message: `scroll check could not run: ${e.message.split("\n")[0]}` }], notes: [], cls: null, steps: 0 }));
     out.scrolled++;
+    if (r.findings.some((f) => f.kind === "jump")) console.log(`WHEELTRACE for ${at} (last ${trace.length} events):\n${trace.join("\n")}`);
     for (const f of r.findings) out.scrollFindings.push({ ...f, page: at });
   }
   return out;
