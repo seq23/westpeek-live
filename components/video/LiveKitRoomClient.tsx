@@ -1,5 +1,7 @@
 "use client";
 
+// LiveKit ships its components unstyled; without this sheet the picture is a tiny box with a grey avatar.
+import "@livekit/components-styles";
 import { useState } from "react";
 import {
   ConnectionStateToast,

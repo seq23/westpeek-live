@@ -1,4 +1,6 @@
 "use client";
+// LiveKit ships its components unstyled; without this sheet the picture is a tiny box with a grey avatar.
+import "@livekit/components-styles";
 import { useEffect, useRef, useState } from "react";
 import { AudioTrack, LiveKitRoom, useTracks, ParticipantTile, GridLayout } from "@livekit/components-react";
 import { Room, Track } from "livekit-client";

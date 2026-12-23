@@ -94,6 +94,36 @@ test("speaker: identity → green room → tech check → cue cards → paste/ap
   await speaker.page.getByTestId("teleprompter-prev").click();
   await expect(speaker.page.getByTestId("teleprompter-card-title")).toHaveText("Story");
 
+  // Reading aids (22 Dec 2026): hotkeys, text size, mirror, scroll that never starts by itself, and the place kept on reload.
+  await expect(prompter).toHaveAttribute("data-scrolling", "false");
+  await speaker.page.keyboard.press("ArrowRight");
+  await expect(speaker.page.getByTestId("teleprompter-card-title")).toHaveText("Close");
+  await speaker.page.keyboard.press("ArrowLeft");
+  await expect(speaker.page.getByTestId("teleprompter-card-title")).toHaveText("Story");
+  const sizeBefore = await speaker.page.getByTestId("teleprompter-card-title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await speaker.page.getByTestId("teleprompter-bigger").click();
+  await expect(prompter).toHaveAttribute("data-font-step", "3");
+  const sizeAfter = await speaker.page.getByTestId("teleprompter-card-title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(sizeAfter).toBeGreaterThan(sizeBefore);
+  await speaker.page.keyboard.press("m");
+  await expect(prompter).toHaveAttribute("data-mirror", "true");
+  expect(await speaker.page.getByTestId("teleprompter-viewport").evaluate((el) => getComputedStyle(el).transform)).toMatch(/^matrix\(-1,/);
+  await speaker.page.getByTestId("teleprompter-faster").click();
+  await expect(prompter).toHaveAttribute("data-speed", "50");
+  await speaker.page.getByTestId("teleprompter-viewport").focus(); // Space on a focused button presses that button; on the text it starts the scroll
+  await speaker.page.keyboard.press("Space");
+  await expect(speaker.page.getByTestId("teleprompter-scroll-status")).toContainText("End of this card"); // a short card has nothing to scroll: it ends at once, it does not run on
+  await expect(prompter).toHaveAttribute("data-scrolling", "false");
+  await speaker.page.reload();
+  await expect(prompter).toHaveAttribute("data-hydrated", "true");
+  await expect(prompter).toHaveAttribute("data-card-index", "1");
+  await expect(prompter).toHaveAttribute("data-font-step", "3");
+  await expect(prompter).toHaveAttribute("data-mirror", "true");
+  await expect(prompter).toHaveAttribute("data-speed", "50");
+  await expect(prompter).toHaveAttribute("data-scrolling", "false");
+  await speaker.page.keyboard.press("m");
+  await expect(prompter).toHaveAttribute("data-mirror", "false");
+
   // Speaker pastes their own notes → pending, approved deck unchanged.
   await speaker.page.getByTestId("speaker-cards-input").fill("My opener | Start with the joke\nMy close | Thank the sponsors");
   await speaker.page.getByRole("button", { name: "Queue for producer review" }).click();
