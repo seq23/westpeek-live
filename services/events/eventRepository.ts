@@ -1,4 +1,4 @@
-import { codeStem, derivedCodes, stemWithSuffix, codeKey } from "@/lib/access/accessCodes";
+import { codeStem, derivedCodes, stemWithSuffix, codeKey, CODE_PREFIX, ROLE_SEGMENT } from "@/lib/access/accessCodes";
 import type { RegistrationQuestion } from "@/types/attendeeRegistration";
 import { releaseIngressForEvent } from "@/services/video/livekitIngressService";
 import { applyStageStreamSignal, getOrCreateStageStreamState } from "@/services/video/stageStreamStateService";
@@ -131,12 +131,18 @@ export async function freeCodeStem(name: string, eventId: string, events?: Runti
   return `${base}${randomCode(2)}`;
 }
 
-/** The six codes an event gets from its stem. Join codes are stored lowercase, role codes uppercase. */
+/**
+ * The codes a new event gets. The join code is the public one, so it stays readable and derived from
+ * the stem. Every role code is a server-minted random secret (WPL-CREW-K3J29XQ7): the 22 Dec 2026
+ * security scan found that role codes built from the public stem could be worked out by anyone who
+ * had the join code. The stem only decides the join code and the word in front of the random part.
+ */
 export function codesFromStem(stem: string): { joinCode: string; accessCodes: RuntimeAccessCodes } {
   const derived = derivedCodes(stem);
+  const secret = (role: "crew" | "speaker" | "sponsor" | "vip" | "client") => `${CODE_PREFIX}-${ROLE_SEGMENT[role]}-${randomCode(8)}`;
   return {
     joinCode: derived.join.toLowerCase(),
-    accessCodes: { crew: derived.crew, speaker: derived.speaker, sponsor: derived.sponsor, vip: derived.vip, client: derived.client },
+    accessCodes: { crew: secret("crew"), speaker: secret("speaker"), sponsor: secret("sponsor"), vip: secret("vip"), client: secret("client") },
   };
 }
 

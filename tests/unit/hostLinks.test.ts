@@ -18,6 +18,7 @@ import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
 import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
 import { createEventRecord, findEventRecord } from "@/services/events/eventRepository";
+import { resolveCrewAccess } from "@/services/access/eventAccessResolver";
 import { ACCESS_UNAVAILABLE_MESSAGE, crewCookieCurrent, getHostLinkState, hostLinkPath, mintHostLink, revokeHostLinks } from "@/services/events/hostLinkService";
 import { getAccessCodeVersions, guestAccessStale } from "@/services/events/accessCodeService";
 import { HostPanel } from "@/components/events/HostPanel";
@@ -80,7 +81,16 @@ describe("host links against the store", () => {
 
   it("mint records the grant; the link is the crew gate prefilled with event code, role, and the crew code; revoke rotates the code and ends old cookies", async () => {
     const before = (await findEventRecord(eventId))!;
-    expect(hostLinkPath(before)).toBe(`/production-access/crew?event=${before.joinCode.toUpperCase()}&role=executive_producer&code=${before.accessCodes.crew}`);
+    // The link carries a code bound to the host role, not a role the form could change.
+    const link = new URL(await hostLinkPath(before), "https://x.test");
+    expect(link.searchParams.get("event")).toBe(before.joinCode.toUpperCase());
+    expect(link.searchParams.get("role")).toBeNull();
+    const linkCode = link.searchParams.get("code") || "";
+    expect(linkCode.startsWith(`${before.accessCodes.crew}-EXE-`)).toBe(true);
+    const viaLink = await resolveCrewAccess(before.joinCode, linkCode);
+    expect(viaLink.ok && viaLink.role).toBe("executive_producer");
+    // The plain crew code still works, at the lowest role.
+    expect((await resolveCrewAccess(before.joinCode, before.accessCodes.crew)).role).toBe("crew");
 
     // Only the executive producer, owner, or operator may mint; a producer is refused with the reason.
     const form = new FormData(); form.set("eventId", eventId);
@@ -109,7 +119,9 @@ describe("host links against the store", () => {
     // A fresh link is against the new code and the new version.
     await signInAsCrew("executive_producer", eventId, 1);
     expect((await getCrewViewer(eventId)).isHost).toBe(true);
-    expect(hostLinkPath(after)).toContain(`code=${after.accessCodes.crew}`);
+    expect(await hostLinkPath(after)).toContain(`code=${encodeURIComponent(after.accessCodes.crew)}-EXE-`);
+    // The old host link died with the old crew code.
+    expect((await resolveCrewAccess(before.joinCode, linkCode)).ok).toBe(false);
     // Direct service calls agree.
     await mintHostLink(eventId, "owner");
     expect((await getHostLinkState(eventId)).links.filter((link) => !link.revokedAt)).toHaveLength(1);

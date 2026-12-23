@@ -6,22 +6,26 @@ import type { V4CrewRole } from "@/types/v4";
 
 const secret = "test-v5-cookie-secret-minimum-32-characters";
 
+async function cookieFor(role: V4CrewRole, eventId?: string) {
+  return readV5AccessCookie(await createV5AccessCookie({ kind: "crew", eventId, role, issuedAt: Date.now(), expiresAt: Date.now() + 10000 }, secret), secret);
+}
+
 describe("crew capability login flow", () => {
-  it("allows the real crew resolver to issue a technical director role that can operate fallback actions", async () => {
-    const access = await resolveCrewAccess(undefined, "technical_director");
+  it("the crew gate issues only the lowest role: a form cannot ask for a higher one", async () => {
+    // The resolver takes no role from its caller: the role comes from the code (crewRoleCodes.test.ts).
+    const access = await resolveCrewAccess(undefined);
     expect(access.ok).toBe(true);
-    expect(access.role).toBe("technical_director");
-    const cookie = await createV5AccessCookie({ kind: "crew", eventId: access.eventId, role: access.role as V4CrewRole, issuedAt: Date.now(), expiresAt: Date.now() + 10000 }, secret);
-    const payload = await readV5AccessCookie(cookie, secret);
-    expect(canPerformCrewAction(payload, "run_video_health_check", access.eventId)).toBe(true);
-    expect(canPerformCrewAction(payload, "switch_video_fallback", access.eventId)).toBe(true);
+    expect(access.role).toBe("crew");
+    const payload = await cookieFor(access.role as V4CrewRole, access.eventId);
+    expect(canPerformCrewAction(payload, "switch_video_fallback", access.eventId)).toBe(false);
   });
 
-  it("keeps support crew from switching video fallback", async () => {
-    const access = await resolveCrewAccess(undefined, "support");
-    const cookie = await createV5AccessCookie({ kind: "crew", role: access.role as V4CrewRole, issuedAt: Date.now(), expiresAt: Date.now() + 10000 }, secret);
-    const payload = await readV5AccessCookie(cookie, secret);
-    expect(canPerformCrewAction(payload, "switch_video_fallback")).toBe(false);
-    expect(canPerformCrewAction(payload, "log_incident")).toBe(true);
+  it("a technical director cookie can operate fallback actions; support cannot switch fallback", async () => {
+    const td = await cookieFor("technical_director", "evt-1");
+    expect(canPerformCrewAction(td, "run_video_health_check", "evt-1")).toBe(true);
+    expect(canPerformCrewAction(td, "switch_video_fallback", "evt-1")).toBe(true);
+    const support = await cookieFor("support");
+    expect(canPerformCrewAction(support, "switch_video_fallback")).toBe(false);
+    expect(canPerformCrewAction(support, "log_incident")).toBe(true);
   });
 });

@@ -9,26 +9,12 @@ import { BrandedSetupError } from "@/components/system/BrandedSetupError";
 import { accessDefaultLines, missingAccessEnv } from "@/lib/env/safeEnv";
 import { SupersededGateNotice } from "@/components/access/SupersededGateNotice";
 import { alreadyAuthorisedDestination } from "@/lib/auth/ownerNeverEntersACode";
-import type { V4CrewRole } from "@/types/v4";
-import { CREW_ROLES, crewRoleDescriptions, crewRoleLabels } from "@/lib/auth/crewRolePermissions";
 
 // Day 1 access defaults are registry-managed; do not display or hardcode human passwords here.
-// Every role in the permission map can be chosen here: crew, executive_producer (the host), producer,
-// technical_director, show_caller, moderator, va, support — each described under the select.
-function normalizeCrewRole(value: FormDataEntryValue | null | undefined): V4CrewRole {
-  const role = String(value || "crew");
-  if (CREW_ROLES.includes(role as V4CrewRole)) return role as V4CrewRole;
-  return "crew";
-}
+// The role is decided on the server from the code (lib/access/crewRoleCodes); the form no longer asks.
 
-/**
- * The gate accepts `?event=<code>&role=<crew role>&code=<crew code>` to PREFILL the form — a host link
- * the owner generated, or the "Switch role" link on a crew page. Nothing is submitted until the person
- * presses Enter crew workspace; the prefilled crew code is the event's own code, never the global password.
- */
 export default async function CrewAccessPage({ searchParams }: { searchParams?: Promise<{ error?: string; retry?: string; next?: string; event?: string; role?: string; code?: string; codeField?: string; on?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
-  const prefilledRole = normalizeCrewRole(resolvedSearchParams?.role);
   const prefilledEvent = String(resolvedSearchParams?.event || "").trim().slice(0, 80);
   const prefilledCode = String(resolvedSearchParams?.code || "").trim().slice(0, 120);
   const missing = missingAccessEnv();
@@ -46,7 +32,7 @@ export default async function CrewAccessPage({ searchParams }: { searchParams?: 
         <WestPeekProductionsLogoHomeLink size="md" />
         <p className="mt-6 text-xs font-black uppercase tracking-[0.35em] text-brand-orange">Crew gate</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">Crew workspace access</h1>
-        <p className="mt-4 text-sm leading-6 text-brand-muted">Use the internal crew password from the Day 1 Operator Packet or your secure production vault, then choose the crew role you are operating as today. This public gate never displays the password.</p>
+        <p className="mt-4 text-sm leading-6 text-brand-muted">Use the internal crew password from the Day 1 Operator Packet or your secure production vault, . The role you operate as comes with that code. This public gate never displays the password.</p>
         {/* Refusals sit above the form: at phone width the form is two screens tall. */}
         <GateRefusalNotice error={resolvedSearchParams?.error} retry={resolvedSearchParams?.retry} hint="or ask the producer for the link, which fills the code in for you." />
         {resolvedSearchParams?.error === "superseded" ? <SupersededGateNotice field={resolvedSearchParams?.codeField} replacedAt={resolvedSearchParams?.on} testId="crew-code-superseded" /> : null}
@@ -68,21 +54,7 @@ export default async function CrewAccessPage({ searchParams }: { searchParams?: 
             <p className="mt-1 text-xs text-brand-muted">Optional. Leave blank for the demo crew workspace, or enter an event code for event-specific crew routing.</p>
             <input id="crew-event-code" name="eventCode" defaultValue={prefilledEvent} className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" />
           </div>
-          <div>
-            <label htmlFor="crew-role" className="text-sm font-black">Production role <span className="text-brand-orange">*</span></label>
-            <p className="mt-1 text-xs text-brand-muted">Choose the role you are operating as today so permissions and UI guidance match your responsibilities.</p>
-            <select id="crew-role" name="crewRole" defaultValue={prefilledRole} required className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" data-testid="crew-role-select">
-              {CREW_ROLES.map((role) => <option key={role} value={role}>{crewRoleLabels[role]}</option>)}
-            </select>
-            <dl className="mt-3 grid gap-2 rounded-2xl bg-brand-ash p-4 text-xs leading-5 sm:grid-cols-2" data-testid="crew-role-descriptions">
-              {CREW_ROLES.map((role) => (
-                <div key={role} data-testid={`crew-role-description-${role}`}>
-                  <dt className="font-black text-brand-black">{crewRoleLabels[role]}</dt>
-                  <dd className="text-brand-muted">{crewRoleDescriptions[role]}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
+          <p className="rounded-2xl bg-brand-ash p-4 text-xs leading-5 text-brand-muted" data-testid="crew-role-from-code">Your role comes from the code or link the producer gave you. A host link opens as host; the plain crew code opens the view-only crew deck.</p>
           <button className="w-full rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Enter crew workspace</button>
         </form>
         <GateExit next={resolvedSearchParams?.next} />

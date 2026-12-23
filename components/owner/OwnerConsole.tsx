@@ -116,16 +116,21 @@ function GoLiveRowControl({ event }: { event: RuntimeEventRecord }) {
   );
 }
 
+async function HostLinkCopy({ event, base }: { event: RuntimeEventRecord; base: string }) {
+  return <CopyButton value={`${base}${await hostLinkPath(event)}`} label="Copy host link" className="!px-3 !py-1 !text-xs" />;
+}
+
 async function CrewRow({ event, crewSessions, base }: { event: RuntimeEventRecord; crewSessions: Array<{ role?: string; createdAt: string }>; base: string }) {
   const host = await getHostLinkState(event.id).catch(() => ({ codeVersion: 0, links: [] }));
   const activeLinks = host.links.filter((link) => !link.revokedAt).length;
+  const hostPath = await hostLinkPath(event);
   return (
     <li className="rounded-2xl border border-brand-line p-4" data-testid={`console-crew-${event.id}`}>
       <p className="font-black text-brand-black">{event.name}</p>
       <p className="mt-1 text-xs text-brand-muted">Crew code <code className="font-mono font-bold text-brand-black">{displayCode(event.accessCodes.crew)}</code> · {activeLinks} active host link{activeLinks === 1 ? "" : "s"} · {crewSessions.length ? `crew sessions in the last 8h: ${crewSessions.map((session) => session.role || "crew").join(", ")}` : "no crew session in the last 8h"}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <CopyButton value={displayCode(event.accessCodes.crew)} label="Copy crew code" />
-        <CopyButton value={`${base}${hostLinkPath(event)}`} label="Copy host link" />
+        <CopyButton value={`${base}${hostPath}`} label="Copy host link" />
         <Link href={`/crew/events/${event.id}`} className="rounded-full border border-brand-black px-3 py-1 text-xs font-black hover:border-brand-orange hover:text-brand-orange">Crew deck</Link>
       </div>
       <div className="mt-3"><SafeSection label="Host" compact render={() => HostPanel({ eventId: event.id, compact: true })} /></div>
@@ -206,7 +211,7 @@ export async function OwnerConsole() {
         {[["Live", live], ["Upcoming", upcoming], ["Drafts", drafts], ["Ended", ended], ["Archived", archived]].map(([label, list]) => (
           <details key={String(label)} className="mb-2 rounded-2xl bg-brand-ash p-3" open={String(label) !== "Archived" && (list as RuntimeEventRecord[]).length > 0} data-testid={`console-events-${String(label).toLowerCase()}`}>
             <summary className="cursor-pointer text-sm font-black">{String(label)} · {(list as RuntimeEventRecord[]).length}</summary>
-            {(list as RuntimeEventRecord[]).length ? <ul className="mt-2 space-y-2">{(list as RuntimeEventRecord[]).map((event) => <EventRow key={event.id} event={event}><GoLiveRowControl event={event} /><CopyButton value={`${base}${hostLinkPath(event)}`} label="Copy host link" className="!px-3 !py-1 !text-xs" /><EventArchiveControl eventId={event.id} eventName={event.name} archived={event.status === "archived"} /></EventRow>)}</ul> : <p className="mt-2 text-xs text-brand-muted">None.</p>}
+            {(list as RuntimeEventRecord[]).length ? <ul className="mt-2 space-y-2">{(list as RuntimeEventRecord[]).map((event) => <EventRow key={event.id} event={event}><GoLiveRowControl event={event} /><HostLinkCopy event={event} base={base} /><EventArchiveControl eventId={event.id} eventName={event.name} archived={event.status === "archived"} /></EventRow>)}</ul> : <p className="mt-2 text-xs text-brand-muted">None.</p>}
           </details>
         ))}
       </ConsoleSection>

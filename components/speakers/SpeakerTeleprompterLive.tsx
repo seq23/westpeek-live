@@ -67,8 +67,8 @@ export function SpeakerTeleprompterLive({ eventId, initial, fullScreenHref, spea
         {cards.length ? (
           <div className="mt-6">
             <p className="text-sm text-slate-400" data-testid="teleprompter-card-position">Card {Math.min(index, cards.length - 1) + 1} of {cards.length}</p>
-            <h2 className={`mt-2 font-black leading-tight ${large ? "text-6xl" : "text-4xl"}`} data-testid="teleprompter-card-title">{card?.title}</h2>
-            {card?.body ? <p className={`mt-4 whitespace-pre-wrap leading-relaxed ${large ? "text-4xl" : "text-2xl"}`} data-testid="teleprompter-card-body">{card.body}</p> : null}
+            <h2 className={`mt-2 break-words font-black leading-tight ${large ? "text-6xl" : "text-4xl"}`} data-testid="teleprompter-card-title">{card?.title}</h2>
+            {card?.body ? <p className={`mt-4 whitespace-pre-wrap break-words leading-relaxed ${large ? "text-4xl" : "text-2xl"}`} data-testid="teleprompter-card-body">{card.body}</p> : null}
             <div className="mt-6 flex gap-3">
               <button type="button" onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index <= 0} className="rounded-full border border-white/30 px-5 py-3 text-sm font-black disabled:opacity-40" data-testid="teleprompter-prev">Previous</button>
               <button type="button" onClick={() => setIndex((value) => Math.min(cards.length - 1, value + 1))} disabled={index >= cards.length - 1} className="rounded-full bg-white px-5 py-3 text-sm font-black text-slate-950 disabled:opacity-40" data-testid="teleprompter-next">Next card</button>

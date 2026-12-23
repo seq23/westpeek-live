@@ -68,7 +68,7 @@ describe("custom and rotated access codes", () => {
     expect(custom).toMatchObject({ ok: true, code: "CREW-DAY-ONE" });
     expect((await getHostLinkState(event.id)).codeVersion).toBe(1);
     resetOverlayForTests();
-    expect((await resolveCrewAccess(event.joinCode, "moderator", "crew day one")).ok).toBe(true);
+    expect((await resolveCrewAccess(event.joinCode, "crew day one")).ok).toBe(true);
     const regenerated = await setEventAccessCode(event.id, "crew", { regenerate: true }, "owner");
     expect(regenerated.ok && regenerated.code).toMatch(/^CREW-[A-Z0-9]{6}$/);
     expect((await getHostLinkState(event.id)).codeVersion).toBe(2);

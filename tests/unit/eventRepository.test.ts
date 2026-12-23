@@ -43,9 +43,11 @@ describe("runtime-first event repository", () => {
     expect(event.slug).toBe("founder-office-hours");
     // Readable codes (16 Sep 2026): WPL-[ROLE-]STEM, the stem from the event's own name.
     expect(event.joinCode).toBe("wpl-founde");
-    expect(event.accessCodes.crew).toBe("WPL-CREW-FOUNDE");
-    expect(event.accessCodes.speaker).toBe("WPL-SPEAKER-FOUNDE");
-    expect(event.accessCodes.client).toBe("WPL-CLIENT-FOUNDE");
+    // Role codes are random secrets, never worked out from the public join code (22 Dec 2026).
+    expect(event.accessCodes.crew).toMatch(/^WPL-CREW-[A-Z2-9]{8}$/);
+    expect(event.accessCodes.crew).not.toContain("FOUNDE");
+    expect(event.accessCodes.speaker).toMatch(/^WPL-SPEAKER-[A-Z2-9]{8}$/);
+    expect(event.accessCodes.client).toMatch(/^WPL-CLIENT-[A-Z2-9]{8}$/);
     expect(event.sessions).toHaveLength(1);
     expect(event.createdByLabel).toBe("Owner");
     expect(event.clientName).toBe("West Peek");
@@ -122,14 +124,14 @@ describe("runtime-first event repository", () => {
     expect(wrong.ok).toBe(false);
     expect(wrong.reason).toBe("invalid_role_code");
 
-    const crewByEventCode = await resolveCrewAccess(event.joinCode, "crew", event.accessCodes.crew);
+    const crewByEventCode = await resolveCrewAccess(event.joinCode, event.accessCodes.crew);
     expect(crewByEventCode.ok).toBe(true);
     expect(crewByEventCode.destination).toBe(`/crew/events/${event.id}`);
 
-    const crewByGlobal = await resolveCrewAccess(event.slug, "crew", "global-crew-password-for-tests");
+    const crewByGlobal = await resolveCrewAccess(event.slug, "global-crew-password-for-tests");
     expect(crewByGlobal.ok).toBe(true);
 
-    const crewWrong = await resolveCrewAccess(event.slug, "crew", "nope");
+    const crewWrong = await resolveCrewAccess(event.slug, "nope");
     expect(crewWrong.ok).toBe(false);
     expect(crewWrong.reason).toBe("invalid_password");
   });

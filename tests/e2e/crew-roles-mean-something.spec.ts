@@ -50,14 +50,11 @@ async function expectDisabledWithReason(page: Page, testId: string, reason: RegE
   await expect(button.locator("xpath=ancestor::form[1]")).toHaveAttribute("title", reason);
 }
 
-test("the crew gate describes every role; a crew page shows the role badge with Switch role prefilled", async ({ page }) => {
-  await gotoAndAssert(page, "/production-access/crew?event=demo&role=moderator");
-  await expect(page.getByTestId("crew-role-select")).toHaveValue("moderator");
+test("the crew gate takes its role from the code; a crew page shows the role badge with Switch role prefilled", async ({ page }) => {
+  await gotoAndAssert(page, "/production-access/crew?event=demo");
+  await expect(page.getByTestId("crew-role-select")).toHaveCount(0);
+  await expect(page.getByTestId("crew-role-from-code")).toBeVisible();
   await expect(page.getByLabel(/event code/i)).toHaveValue("demo");
-  const descriptions = page.getByTestId("crew-role-descriptions");
-  for (const role of ["crew", "executive_producer", "producer", "technical_director", "show_caller", "moderator", "va", "support"]) await expect(descriptions.getByTestId(`crew-role-description-${role}`)).toBeVisible();
-  await expect(descriptions.getByTestId("crew-role-description-moderator")).toContainText("Cannot move the stream");
-  await expect(descriptions.getByTestId("crew-role-description-executive_producer")).toContainText("The host");
 
   await grantCrewAccess(page, "technical_director", EVENT);
   for (const route of [CREW, `${CREW}/call-sheet`, `${CREW}/run-of-show`, `${CREW}/tasks`]) {
@@ -66,7 +63,7 @@ test("the crew gate describes every role; a crew page shows the role badge with 
     await expect(badge.getByTestId("crew-role-label")).toHaveText("You are in as Technical Director");
     await expect(badge.getByTestId("crew-role-description")).toContainText("Owns the feed");
     await expect(badge).toHaveAttribute("data-is-host", "false");
-    await expect(badge.getByTestId("crew-switch-role")).toHaveAttribute("href", /\/production-access\/crew\?event=.+&role=technical_director/);
+    await expect(badge.getByTestId("crew-switch-role")).toHaveAttribute("href", /\/production-access\/crew\?event=/);
   }
 });
 

@@ -17,7 +17,7 @@ const env = { LIVEKIT_API_KEY: KEY, LIVEKIT_API_SECRET: SECRET };
 
 async function sha256Base64(text: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return btoa(String.fromCharCode(...new Uint8Array(digest)));
+  return btoa(Array.from(new Uint8Array(digest), (b) => String.fromCharCode(b)).join(""));
 }
 async function webhookToken(opts: { key?: string; secret?: string; sha256?: string | null; ttl?: number | string } = {}) {
   const token = new AccessToken(opts.key ?? KEY, opts.secret ?? SECRET, { ttl: opts.ttl ?? 300 });

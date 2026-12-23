@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { assertNoDemoSecrets } from "@/lib/env/safeEnv";
 import { verifyLiveKitWebhook } from "@/lib/video/livekitWebhookAuth";
 import { applyStageStreamSignal } from "@/services/video/stageStreamStateService";
 
@@ -19,6 +20,11 @@ function timingSafeEqualText(a: string, b: string) {
 async function verifyHmacWebhook(body: string, signature: string | null) {
   const secret = process.env.LIVEKIT_WEBHOOK_SECRET;
   if (!secret || !signature) return false;
+  try {
+    assertNoDemoSecrets(process.env, ["LIVEKIT_WEBHOOK_SECRET"]);
+  } catch {
+    return false; // the published demo secret signs nothing in production
+  }
   const expected = await hmacSha256Hex(secret, body);
   return timingSafeEqualText(expected, signature.replace(/^sha256=/, ""));
 }
