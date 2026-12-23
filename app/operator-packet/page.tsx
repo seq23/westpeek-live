@@ -29,6 +29,7 @@ export default async function OperatorPacketRoute() {
   if (!access.ok) redirect("/production-access/operator?error=operator_packet_required");
   return (
     <main className="min-h-screen bg-brand-ash px-5 py-10 text-brand-black sm:px-8 lg:px-12">
+      <script dangerouslySetInnerHTML={{ __html: 'console.error("THROWAWAY mutation: a page logs an error")' }} />
       <article className="mx-auto max-w-5xl rounded-[2rem] border border-brand-line bg-white p-6 shadow-brand sm:p-10">
         <WestPeekProductionsLogoHomeLink size="md" />
         <p className="mt-6 text-xs font-black uppercase tracking-[0.35em] text-brand-orange">Day 1 Operator Packet</p>
