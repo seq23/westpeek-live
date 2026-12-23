@@ -2,6 +2,7 @@ import { getAgencySettings } from "@/services/agencies/agencySettingsService";
 import { buildProductionEmailRequest, sendProductionEmail } from "@/services/email/productionEmailService";
 import { afterResponse, sendAlert } from "@/services/miles/alerts";
 import { replyByLabel } from "@/services/miles/handoff";
+import { memberFor } from "@/services/miles/ownerReach";
 import { MILES_STANDING_LINE } from "@/services/miles/voice";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { V6SupportRequestRuntimeEvent } from "@/services/runtime/runtimeStore";
@@ -16,8 +17,7 @@ import type { RuntimeEventRecord } from "@/types/runtimeEvent";
 export async function ownerEmail(owner: MilesAskOwner): Promise<string | undefined> {
   if (owner === "host") return undefined;
   const { members } = await getAgencySettings();
-  const member = members.find((item) => item.name.trim().toLowerCase().split(/\s+/)[0] === owner && item.email.includes("@"));
-  return member?.email.trim();
+  return memberFor(members, owner)?.email.trim();
 }
 
 export function appUrl(path: string) {

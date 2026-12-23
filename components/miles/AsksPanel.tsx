@@ -1,4 +1,5 @@
 import { AskReplyForm } from "@/components/miles/AskReplyForm";
+import { OwnerReachWarning } from "@/components/miles/OwnerReachWarning";
 import { LocalTime } from "@/components/shared/LocalTime";
 import { RefreshEvery } from "@/components/run-of-show/RefreshEvery";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
@@ -34,6 +35,7 @@ export async function AsksPanel({ eventId, view }: { eventId: string; view: "wor
       {!mine ? <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="asks-unreadable">The asks could not be read. Refresh in a moment; nothing is lost.</p> : null}
       {mine && !open.length ? <p className="mt-2 text-sm text-slate-600" data-testid="asks-empty">Nobody is waiting. When someone taps Talk to a person, it shows here with who owns it and by when.</p> : null}
       {view === "workspace" && phones && !phones.length ? <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="asks-no-phone">No phone has alerts on, so a client&rsquo;s ask buzzes nobody. <a href="/app/settings#phone-alerts" className="font-semibold underline">Turn them on</a></p> : null}
+      {view === "workspace" ? <OwnerReachWarning /> : null}
 
       <ul className="mt-4 divide-y divide-slate-200">
         {open.map((ask) => (

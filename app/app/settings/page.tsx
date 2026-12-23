@@ -44,7 +44,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
               <span className="mt-1 flex items-center gap-2"><input name="accentColor" defaultValue={settings.accentColor} pattern="^#[0-9a-fA-F]{6}$" required className="w-full rounded-xl border border-slate-200 p-2" /><span className="h-8 w-8 rounded-full border border-slate-200" style={{ backgroundColor: settings.accentColor }} aria-hidden /></span>
             </label>
           </div>
-          <div>
+          <div id="team-list" className="scroll-mt-24">
             <p className="text-sm font-black text-slate-950">Members</p>
             <p className="mt-1 text-xs text-slate-500">Names, emails, and roles for the people who run West Peek Live. This is a roster, not a login list: the owner enters with the owner master password and staff logins are self-serve accounts on this site (/login).</p>
             <div className="mt-3 space-y-2">

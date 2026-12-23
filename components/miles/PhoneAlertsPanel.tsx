@@ -1,3 +1,4 @@
+import { OwnerReachWarning } from "@/components/miles/OwnerReachWarning";
 import { PhoneAlertsSwitch } from "@/components/miles/PhoneAlertsSwitch";
 import { LocalTime } from "@/components/shared/LocalTime";
 import { SectionCard } from "@/components/shared/SectionCard";
@@ -20,6 +21,7 @@ export async function PhoneAlertsPanel() {
       <SectionCard title="Show alerts on your phone">
         <p className="mb-4 max-w-[65ch] text-sm leading-6 text-slate-700">Buzzes for two things only: a client asks for a person, or the show has a serious problem. Everything else stays in the event&rsquo;s log.</p>
         <PhoneAlertsSwitch />
+        <OwnerReachWarning />
         {!phones || !alerts ? <p className="mt-4 text-sm text-amber-900" data-testid="phone-alerts-unreadable">The list of phones and alerts could not be read. Refresh in a moment.</p> : (
           <>
             <p className="mt-4 text-sm text-slate-700" data-testid="phone-alerts-count" data-count={phones.length}>{phones.length ? `On for: ${phones.map((phone) => `${phone.label} (${phone.addedBy})`).join(", ")}.` : "No phone has alerts on yet."}</p>
