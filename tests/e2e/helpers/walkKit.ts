@@ -267,7 +267,7 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
         if (!best) break;
         node = best.el;
         const r = node.getBoundingClientRect();
-        path.push(`${label(node)} (right ${Math.round(r.right)}, width ${Math.round(r.width)})`);
+        path.push(`${label(node)} (right ${Math.round(r.right)}, width ${Math.round(r.width)}; page is ${best.width} px with it hidden)`);
       }
       // The last part named, in detail: its own scroll size, what it shows, and the column sizes of its grid parents.
       const leaf = node as HTMLElement;
