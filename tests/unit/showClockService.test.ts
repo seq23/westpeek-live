@@ -22,7 +22,8 @@ import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
 import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
 import { GUEST_IDENTITY_COOKIE, registerGuestIdentity } from "@/services/guests/guestIdentityService";
 import { showSegmentsFor } from "@/services/run-of-show/eventShow";
-import { getShowClockSnapshot, MAX_REASON_LENGTH, pressShowClock } from "@/services/run-of-show/showClockService";
+import { getShowClockSnapshot, MAX_REASON_LENGTH, pressShowClock, readShowLog } from "@/services/run-of-show/showClockService";
+import { pressTarget } from "@/services/run-of-show/showTimer";
 import { createV5AccessCookie } from "@/lib/auth/productionAccess";
 import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret } from "@/lib/env";
 import { pressShowClockAction } from "@/lib/actions/showClockActions";
@@ -116,6 +117,76 @@ describe("pressShowClock", () => {
     failingWrite.appendShowTimerEvent = async () => { throw new Error("write down"); };
     await expect(pressShowClock({ eventId: EVENT, segmentId: FIRST, action: "start", key: key(), actorRole: "crew" }, failingWrite, T0)).rejects.toThrow(/write down/);
     expect(await failingWrite.listShowTimerEvents("demo")).toHaveLength(0);
+  });
+});
+
+describe("two operators on one show", () => {
+  it("operator 1 armed Next on the first segment; operator 2 moves the show; operator 1's Confirm is refused and the show stays on the second segment", async () => {
+    expect(SEGMENTS.length).toBeGreaterThanOrEqual(3);
+    await press("start", FIRST, T0);
+    // Operator 1 sees the first segment on the clock and arms Next.
+    const armedOn = (await getShowClockSnapshot(EVENT, T0 + 1000, store)).segment!.id;
+    expect(armedOn).toBe(FIRST);
+    // Operator 2's phone moves the show from the first to the second segment inside operator 1's 5 s window.
+    expect(await press("advance", FIRST, T0 + 2000)).toMatchObject({ ok: true });
+    // The newest poll on operator 1's phone now shows the second segment, but Confirm names what was armed.
+    const newest = await getShowClockSnapshot(EVENT, T0 + 3000, store);
+    expect(newest.segment!.id).toBe(SECOND);
+    const target = pressTarget("advance", { segmentId: newest.segment!.id, nextId: newest.next?.id }, armedOn);
+    expect(target).toBe(FIRST);
+    const confirm = await press("advance", target!, T0 + 4000);
+    expect(confirm).toMatchObject({ ok: false, error: expect.stringMatching(/moved on/) });
+    // The speaker on the second segment was not skipped.
+    expect(await getShowClockSnapshot(EVENT, T0 + 5000, store)).toMatchObject({ status: "running", segment: { id: SECOND } });
+    expect((await store.listShowTimerEvents("demo")).filter((row) => row.action === "advance")).toHaveLength(1);
+  });
+});
+
+describe("the marks the other screens read", () => {
+  it("two phones pressing the same advance at once leave one live and one complete mark per segment", async () => {
+    await press("start", FIRST, T0);
+    // Both phones passed the stale check before either wrote: the server takes both presses (different keys, same segment).
+    const [one, two] = await Promise.all([press("advance", FIRST, T0 + 1000), press("advance", FIRST, T0 + 1000)]);
+    expect([one.ok, two.ok].filter(Boolean)).toHaveLength(1);
+    const marks = (await store.listRunOfShowEvents("demo")).map((mark) => `${mark.segmentId}:${mark.action}`);
+    expect(marks.filter((mark) => mark === `${FIRST}:mark_live`)).toHaveLength(1);
+    expect(marks.filter((mark) => mark === `${FIRST}:mark_complete`)).toHaveLength(1);
+    expect(marks.filter((mark) => mark === `${SECOND}:mark_live`)).toHaveLength(1);
+  });
+
+  it("a mark the producer already wrote is not written twice", async () => {
+    await store.appendRunOfShowEvent({ id: "ros-by-producer", eventId: "demo", segmentId: FIRST, action: "mark_live", actorRole: "producer", createdAt: new Date(T0 - 1000).toISOString() });
+    await press("start", FIRST, T0);
+    const live = (await store.listRunOfShowEvents("demo")).filter((mark) => mark.segmentId === FIRST && mark.action === "mark_live");
+    expect(live).toHaveLength(1);
+  });
+});
+
+describe("readShowLog (the after-show view)", () => {
+  it("lists every press with time, role, action and reason, and the segments that ran over", async () => {
+    await press("start", FIRST, T0, { reason: "Doors open, going live" });
+    await press("pause", FIRST, T0 + 60_000, { reason: "Fire alarm test" });
+    await press("resume", FIRST, T0 + 120_000);
+    const durationMs = SEGMENTS[0].durationMinutes * 60_000;
+    await press("advance", FIRST, T0 + 120_000 + durationMs + 90_000, { reason: "Speaker ran long" });
+    const log = await readShowLog(EVENT, T0 + 120_000 + durationMs + 100_000, store);
+    expect(log.entries.map((entry) => [entry.action, entry.role, entry.reason, entry.applied])).toEqual([
+      ["start", "show_caller", "Doors open, going live", true],
+      ["pause", "show_caller", "Fire alarm test", true],
+      ["resume", "show_caller", "Resumed the clock", true],
+      ["advance", "show_caller", "Speaker ran long", true],
+    ]);
+    expect(log.entries[0]).toMatchObject({ at: new Date(T0).toISOString(), segmentTitle: SEGMENTS[0].title });
+    expect(log.overrun).toHaveLength(1);
+    expect(log.overrun[0]).toMatchObject({ segmentId: FIRST, overMs: 90_000 + 60_000 });
+  });
+
+  it("is empty and says no segment ran over before anything is pressed, and an unreadable store throws (never an empty show)", async () => {
+    const empty = await readShowLog(EVENT, T0, store);
+    expect(empty).toMatchObject({ entries: [], runs: [], overrun: [] });
+    const broken = new FileRuntimeStore(join(mkdtempSync(join(tmpdir(), "show-clock-")), "runtime.json"));
+    broken.listShowTimerEvents = async () => { throw new Error("store down"); };
+    await expect(readShowLog(EVENT, T0, broken)).rejects.toThrow(/store down/);
   });
 });
 

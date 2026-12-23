@@ -75,13 +75,46 @@ function ms(iso: string) {
   return Number.isFinite(value) ? value : NaN;
 }
 
+/** How long one segment actually ran, for the after-show view. `over` is how far past its slot it went. */
+export interface SegmentRun {
+  segmentId: string;
+  title: string;
+  plannedMs: number;
+  ranMs: number;
+  overMs: number;
+  /** True while the segment is still on the clock when the log was read. */
+  inProgress: boolean;
+}
+
 export function replayShowClock(segments: TimerSegment[], presses: TimerPress[], at: number): ShowClock {
+  return walk(segments, presses, at).clock;
+}
+
+/** Every press, oldest first, with whether the clock took it. A second press for a segment that had already moved on is kept in the log but marked not applied. */
+export function replayPressLog<T extends TimerPress>(segments: TimerSegment[], presses: T[], at: number): Array<{ press: T; applied: boolean }> {
+  const ordered = [...presses].sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
+  const { applied } = walk(segments, ordered, at);
+  return ordered.map((press) => ({ press, applied: applied.has(press) }));
+}
+
+/** The segments that have been on the clock, in order, with how long each really ran. */
+export function replaySegmentRuns(segments: TimerSegment[], presses: TimerPress[], at: number): SegmentRun[] {
+  return walk(segments, presses, at).runs;
+}
+
+function walk(segments: TimerSegment[], presses: TimerPress[], at: number): { clock: ShowClock; runs: SegmentRun[]; applied: Set<TimerPress> } {
   const total = segments.length;
   let status: ShowClockStatus = "idle";
   let index = -1;
   let base = 0; // elapsed ms banked before the current run
   let since = 0; // when the current run began
   let last = -Infinity;
+  const runs: SegmentRun[] = [];
+  const applied = new Set<TimerPress>();
+  const record = (i: number, ranMs: number, inProgress: boolean) => {
+    const planned = Math.max(0, segments[i].durationMinutes) * MIN;
+    runs.push({ segmentId: segments[i].id, title: segments[i].title, plannedMs: planned, ranMs, overMs: Math.max(0, ranMs - planned), inProgress });
+  };
   const ordered = [...presses].sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
   for (const press of ordered) {
     const stamp = ms(press.createdAt);
@@ -100,27 +133,35 @@ export function replayShowClock(segments: TimerSegment[], presses: TimerPress[],
       if (status !== "paused") continue;
       since = when; status = "running";
     } else if (press.action === "advance") {
-      if (index + 1 >= total) { base += status === "running" ? when - since : 0; status = "ended"; }
+      base += status === "running" ? when - since : 0;
+      record(index, base, false);
+      if (index + 1 >= total) status = "ended";
       else { index += 1; base = 0; since = when; status = "running"; }
     } else continue;
     last = when;
+    applied.add(press);
   }
   const on = index >= 0 ? segments[index] : null;
   if (!on || status === "idle") {
-    return { status: "idle", segment: null, next: segments[0] ? { id: segments[0].id, title: segments[0].title } : null, total, elapsedMs: 0, remainingMs: 0, level: "ok" };
+    return { runs, applied, clock: { status: "idle", segment: null, next: segments[0] ? { id: segments[0].id, title: segments[0].title } : null, total, elapsedMs: 0, remainingMs: 0, level: "ok" } };
   }
   const durationMs = Math.max(0, on.durationMinutes) * MIN;
   const elapsedMs = Math.max(0, base + (status === "running" ? Math.max(0, at - since) : 0));
   const remainingMs = durationMs - elapsedMs;
   const nextSegment = status === "ended" ? undefined : segments[index + 1];
+  if (status !== "ended") record(index, elapsedMs, true);
   return {
-    status,
-    segment: { id: on.id, title: on.title, durationMs, index },
-    next: nextSegment ? { id: nextSegment.id, title: nextSegment.title } : null,
-    total,
-    elapsedMs,
-    remainingMs,
-    level: status === "ended" ? "ok" : cueLevel(remainingMs, durationMs),
+    runs,
+    applied,
+    clock: {
+      status,
+      segment: { id: on.id, title: on.title, durationMs, index },
+      next: nextSegment ? { id: nextSegment.id, title: nextSegment.title } : null,
+      total,
+      elapsedMs,
+      remainingMs,
+      level: status === "ended" ? "ok" : cueLevel(remainingMs, durationMs),
+    },
   };
 }
 
@@ -137,6 +178,22 @@ export function pressRefusal(clock: ShowClock, action: ShowTimerAction, segmentI
   if (action === "pause") return clock.status === "running" ? null : "The clock is already paused.";
   if (action === "resume") return clock.status === "paused" ? null : "The clock is already running.";
   return null;
+}
+
+/**
+ * The segment a press names. The caller names what it SAW, never what the newest poll says, or a
+ * Confirm that lands after another phone moved the show would skip a speaker: an advance names the
+ * segment that was on the clock when Next was armed (null when nothing was armed: no press).
+ */
+export function pressTarget(action: ShowTimerAction, seen: { segmentId?: string; nextId?: string }, armedSegmentId: string | null): string | null {
+  if (action === "start") return seen.nextId ?? null;
+  if (action === "advance") return armedSegmentId;
+  return seen.segmentId ?? null;
+}
+
+/** An armed Next is only good for the segment it was armed on; once the clock shows another, the arm is void. */
+export function armStillValid(armedSegmentId: string | null, clockSegmentId: string | undefined): boolean {
+  return armedSegmentId !== null && armedSegmentId === clockSegmentId;
 }
 
 /** Plain-text countdown: 4:05, or -0:42 when over. */

@@ -4,13 +4,13 @@ import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { getCurrentGuestIdentity } from "@/services/guests/guestIdentityService";
 import { resolveViewAs } from "@/lib/auth/viewAs";
 import { getSpeakerStageState } from "@/services/guests/guestStateService";
-
-export const dynamic = "force-dynamic";
 import { ShowClockSection } from "@/components/run-of-show/ShowClockSection";
 import { SpeakerCuePastePanel } from "@/components/speakers/SpeakerCuePastePanel";
 import { SpeakerTeleprompterLive } from "@/components/speakers/SpeakerTeleprompterLive";
 import { getSpeakerCueDeck, getSpeakerLiveCue } from "@/services/guests/guestStateService";
 import { BACKSTAGE } from "@/services/guests/guestStateService";
+
+export const dynamic = "force-dynamic";
 
 export default async function SpeakerTeleprompterPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ submitted?: string; error?: string; viewAs?: string }> }) {
   const { eventId } = await params;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cueLevel, formatCountdown, pressRefusal, remainingNow, replayShowClock, type TimerPress, type TimerSegment } from "@/services/run-of-show/showTimer";
+import { armStillValid, cueLevel, formatCountdown, pressRefusal, pressTarget, remainingNow, replayPressLog, replaySegmentRuns, replayShowClock, type TimerPress, type TimerSegment } from "@/services/run-of-show/showTimer";
 
 /**
  * The show clock is a replay of the crew's presses. These pin the boundaries a show caller would
@@ -131,5 +131,61 @@ describe("display helpers", () => {
     expect(remainingNow({ status: "running", remainingMs: 60_000 }, 15_000)).toBe(45_000);
     expect(remainingNow({ status: "paused", remainingMs: 60_000 }, 15_000)).toBe(60_000);
     expect(remainingNow({ status: "running", remainingMs: 1_000 }, 4_000)).toBe(-3_000);
+  });
+});
+
+describe("pressTarget and armStillValid (the double-advance guard in the panel)", () => {
+  it("an advance names the segment that was armed, never the newest one the poll shows", () => {
+    // Operator 1 armed Next while "a" was on. Another phone moved the show to "b". The poll now says "b".
+    expect(pressTarget("advance", { segmentId: "b", nextId: "c" }, "a")).toBe("a");
+  });
+
+  it("an advance with nothing armed names nothing, so no press is sent", () => {
+    expect(pressTarget("advance", { segmentId: "b", nextId: "c" }, null)).toBeNull();
+  });
+
+  it("start names the first segment to run, pause and resume the one on the clock", () => {
+    expect(pressTarget("start", { nextId: "a" }, null)).toBe("a");
+    expect(pressTarget("pause", { segmentId: "b", nextId: "c" }, null)).toBe("b");
+    expect(pressTarget("resume", { segmentId: "b", nextId: "c" }, null)).toBe("b");
+    expect(pressTarget("pause", {}, null)).toBeNull();
+  });
+
+  it("an arm is void the moment the clock shows another segment, or nothing", () => {
+    expect(armStillValid("a", "a")).toBe(true);
+    expect(armStillValid("a", "b")).toBe(false);
+    expect(armStillValid("a", undefined)).toBe(false);
+    expect(armStillValid(null, "a")).toBe(false);
+  });
+});
+
+describe("replaySegmentRuns (the after-show overrun)", () => {
+  it("reports how long each segment ran and by how much it went over its slot", () => {
+    // a: 10 min slot, 13:30 on the wall with a 1 min pause that is not counted: ran 12:30, over 2:30.
+    const presses = [press("a", "start", 0), press("a", "pause", 600), press("a", "resume", 660), press("a", "advance", 810), press("b", "advance", 810 + 1200)];
+    const runs = replaySegmentRuns(SEGMENTS, presses, at(810 + 1200 + 100));
+    expect(runs[0]).toMatchObject({ segmentId: "a", plannedMs: 600_000, ranMs: 750_000, overMs: 150_000, inProgress: false });
+    expect(runs[1]).toMatchObject({ segmentId: "b", plannedMs: 1_200_000, ranMs: 1_200_000, overMs: 0, inProgress: false });
+    expect(runs[2]).toMatchObject({ segmentId: "c", inProgress: true, overMs: 0 });
+  });
+
+  it("a segment still on the clock and past its slot shows as over, so far", () => {
+    const runs = replaySegmentRuns(SEGMENTS, [press("a", "start", 0)], at(700));
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ segmentId: "a", ranMs: 700_000, overMs: 100_000, inProgress: true });
+  });
+
+  it("nothing has run before the start, and the last segment closes when the show ends", () => {
+    expect(replaySegmentRuns(SEGMENTS, [], at(0))).toEqual([]);
+    const ended = replaySegmentRuns(SEGMENTS, [press("a", "start", 0), press("a", "advance", 60), press("b", "advance", 120), press("c", "advance", 500)], at(900));
+    expect(ended.map((run) => [run.segmentId, run.inProgress])).toEqual([["a", false], ["b", false], ["c", false]]);
+    expect(ended[2]).toMatchObject({ ranMs: 380_000, overMs: 80_000 });
+  });
+});
+
+describe("replayPressLog (which presses the clock took)", () => {
+  it("keeps a second press for a segment that had already moved on, marked not applied", () => {
+    const log = replayPressLog(SEGMENTS, [press("a", "start", 0), press("a", "advance", 60), press("a", "advance", 61)], at(100));
+    expect(log.map((row) => row.applied)).toEqual([true, true, false]);
   });
 });

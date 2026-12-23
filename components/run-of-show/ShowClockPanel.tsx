@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pressShowClockAction } from "@/lib/actions/showClockActions";
 import type { ShowClockSnapshot } from "@/services/run-of-show/showClockService";
-import { cueLevel, CUE_LABELS, formatCountdown, remainingNow, type CueLevel } from "@/services/run-of-show/showTimer";
+import { armStillValid, cueLevel, CUE_LABELS, formatCountdown, pressTarget, remainingNow, type CueLevel } from "@/services/run-of-show/showTimer";
 
 /**
  * The show clock on screen: a big countdown, the cue the speaker is owed, now and next, and (for
@@ -33,7 +33,8 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
   const [received, setReceived] = useState<Received | null>(initial ? { snapshot: initial, at: typeof performance === "undefined" ? 0 : performance.now() } : null);
   const [now, setNow] = useState(() => (typeof performance === "undefined" ? 0 : performance.now()));
   const [stale, setStale] = useState(false);
-  const [armed, setArmed] = useState(false);
+  // The segment the crew member SAW when they armed Next. Confirm names this one, never a newer poll.
+  const [armedSegmentId, setArmedSegmentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const pending = useRef<{ sig: string; key: string } | null>(null);
@@ -72,9 +73,18 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
   const durationMs = snap?.segment?.durationMs ?? 0;
   const level: CueLevel = snap && snap.status !== "idle" && snap.status !== "ended" ? cueLevel(remaining, durationMs) : "ok";
 
+  // If another phone moves the show while Next is armed, the arm is void: the crew member must look again.
+  useEffect(() => {
+    if (armedSegmentId && !armStillValid(armedSegmentId, snap?.segment?.id)) {
+      setArmedSegmentId(null);
+      window.clearTimeout(armTimer.current);
+      setMessage("The show moved on while you were about to press. Look at the clock, then press Next again.");
+    }
+  }, [armedSegmentId, snap?.segment?.id]);
+
   async function press(action: "start" | "pause" | "resume" | "advance") {
     if (!snap || busy) return;
-    const segmentId = action === "start" ? snap.next?.id : snap.segment?.id;
+    const segmentId = pressTarget(action, { segmentId: snap.segment?.id, nextId: snap.next?.id }, armedSegmentId);
     if (!segmentId) return;
     const sig = `${action}:${segmentId}`;
     // The same press retried (the answer was lost) keeps its key, so it can only land once.
@@ -96,15 +106,17 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
       setMessage("No connection. That press was not confirmed: check the clock, then press again.");
     } finally {
       setBusy(false);
-      setArmed(false);
+      setArmedSegmentId(null);
       window.clearTimeout(armTimer.current);
     }
   }
 
   function arm() {
-    setArmed(true);
+    if (!snap?.segment) return;
+    setArmedSegmentId(snap.segment.id);
+    setMessage("");
     window.clearTimeout(armTimer.current);
-    armTimer.current = window.setTimeout(() => setArmed(false), 5_000);
+    armTimer.current = window.setTimeout(() => setArmedSegmentId(null), 5_000);
   }
 
   if (!snap) {
@@ -159,7 +171,7 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
             <button type="button" disabled={busy} onClick={() => void press("resume")} className="min-h-12 rounded-xl bg-slate-950 px-4 text-base font-bold text-white disabled:opacity-50" data-testid="show-clock-resume">Resume</button>
           ) : null}
           {snap.status === "running" || snap.status === "paused" ? (
-            armed ? (
+            armedSegmentId ? (
               <button type="button" disabled={busy} onClick={() => void press("advance")} className="min-h-12 rounded-xl bg-red-700 px-4 text-base font-bold text-white disabled:opacity-50" data-testid="show-clock-advance-confirm">
                 {last ? "Confirm: end the show" : `Confirm: go to ${snap.next?.title}`}
               </button>
@@ -171,7 +183,7 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
           ) : null}
         </div>
       ) : null}
-      {armed ? <p className="mt-2 text-xs font-bold" data-testid="show-clock-armed">Press again within 5 seconds to confirm. Nothing happens until you do.</p> : null}
+      {armedSegmentId ? <p className="mt-2 text-xs font-bold" data-testid="show-clock-armed">Press again within 5 seconds to confirm. Nothing happens until you do.</p> : null}
       {message ? <p className="mt-2 rounded-xl bg-white p-3 text-sm font-semibold text-red-800" role="alert" data-testid="show-clock-message">{message}</p> : null}
     </section>
   );

@@ -4,6 +4,7 @@ import { SafeSection } from "@/components/system/SafeSection";
 import { crewRunOfShow, normalizeCrewEventId } from "@/lib/crew/crewBriefing";
 import { formatEventTime } from "@/lib/utils/format";
 import { ShowClockSection } from "@/components/run-of-show/ShowClockSection";
+import { ShowTimerLog } from "@/components/run-of-show/ShowTimerLog";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { getEventShow, showTimezone, whoIsOn } from "@/services/run-of-show/eventShow";
@@ -66,6 +67,7 @@ export default async function CrewRunOfShowPage({ params }: { params: Promise<{ 
           <p className="mt-4 rounded-2xl border border-dashed border-brand-line p-4 text-sm text-brand-muted" data-testid="crew-ros-empty">No segments on this event yet. The producer adds them in the workspace.</p>
         )}
       </section>
+      {canControl ? <SafeSection label="Show clock log" render={() => ShowTimerLog({ eventId: resolvedParams.eventId })} /> : null}
       <SafeSection label="Incident log" render={() => IncidentLog({ eventId })} />
     </CrewInstructionShell>
   );

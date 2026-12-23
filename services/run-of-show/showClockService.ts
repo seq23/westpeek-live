@@ -1,7 +1,7 @@
 import { markEventIds, showSegmentsFor, speakerNamesFor } from "@/services/run-of-show/eventShow";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { RuntimeStore, V6ShowTimerRuntimeEvent } from "@/services/runtime/runtimeStore";
-import { CUE_LABELS, pressRefusal, replayShowClock, type CueLevel, type ShowClock, type ShowClockStatus, type ShowTimerAction, type TimerSegment } from "@/services/run-of-show/showTimer";
+import { CUE_LABELS, pressRefusal, replayPressLog, replaySegmentRuns, replayShowClock, type CueLevel, type SegmentRun, type ShowClock, type ShowClockStatus, type ShowTimerAction, type TimerSegment } from "@/services/run-of-show/showTimer";
 
 /**
  * The show clock, server side: reads the press log for one event, replays it, and takes a crew
@@ -95,6 +95,12 @@ export async function pressShowClock(input: PressInput, store: RuntimeStore = ge
   const now = new Date(at).toISOString();
   await store.appendShowTimerEvent({ id, eventId, segmentId: input.segmentId, action, reason, actorRole: input.actorRole, createdAt: now });
 
+  // Two phones can pass the check above before either has written. The replay then keeps the
+  // earlier press and ignores the later one: that caller is told so, and writes no marks.
+  const after = await readShowClock(eventId, at, store);
+  const mine = replayPressLog(after.segments, after.presses, at).find((row) => row.press.id === id);
+  if (mine && !mine.applied) return { ok: false, error: "The show has moved on. Refresh and look again." };
+
   // Keep every other surface (now/next strip, command centre, client portal) in step: they read
   // the producer's marks, so a start or advance writes the same marks the producer's buttons do.
   const marks: Array<{ segmentId: string; action: "mark_live" | "mark_complete"; offset: number }> = [];
@@ -104,10 +110,49 @@ export async function pressShowClock(input: PressInput, store: RuntimeStore = ge
     const next = reading.segments[reading.segments.findIndex((segment) => segment.id === input.segmentId) + 1];
     if (next) marks.push({ segmentId: next.id, action: "mark_live", offset: 1 });
   }
+  // One live mark and one complete mark per segment, however many people pressed: the id names the
+  // segment and the action, not the press, so two phones pressing at once write each mark once.
+  const written = await Promise.all(markEventIds(eventId).map((markEvent) => store.listRunOfShowEvents(markEvent)));
   for (const mark of marks) {
-    await store.appendRunOfShowEvent({ id: `ros-${eventId}-${mark.segmentId}-${input.key}-${mark.action}`, eventId, segmentId: mark.segmentId, action: mark.action, actorRole: input.actorRole, createdAt: new Date(at + mark.offset).toISOString() });
+    const markId = `ros-${eventId}-${mark.segmentId}-${mark.action}`;
+    if (written.flat().some((row) => row.id === markId || (row.segmentId === mark.segmentId && row.action === mark.action))) continue;
+    await store.appendRunOfShowEvent({ id: markId, eventId, segmentId: mark.segmentId, action: mark.action, actorRole: input.actorRole, createdAt: new Date(at + mark.offset).toISOString() });
   }
 
-  const after = await readShowClock(eventId, at, store);
   return { ok: true, duplicate: false, snapshot: toSnapshot(eventId, after.clock, at) };
+}
+
+/** One line of the after-show log. */
+export interface ShowLogEntry {
+  id: string;
+  at: string;
+  role: string;
+  action: ShowTimerAction;
+  segmentTitle: string;
+  reason: string;
+  /** False when the clock ignored it (a second press for a segment that had already moved on). */
+  applied: boolean;
+}
+
+export interface ShowLog {
+  entries: ShowLogEntry[];
+  runs: SegmentRun[];
+  overrun: SegmentRun[];
+}
+
+/** The after-show view: every press, and which segments ran over and by how much. Crew pages only. */
+export async function readShowLog(eventId: string, at: number = Date.now(), store: RuntimeStore = getRuntimeStore()): Promise<ShowLog> {
+  const { segments, presses } = await readShowClock(eventId, at, store);
+  const titles = new Map(segments.map((segment) => [segment.id, segment.title]));
+  const entries = replayPressLog(segments, presses, at).map(({ press, applied }) => ({
+    id: press.id,
+    at: press.createdAt,
+    role: press.actorRole,
+    action: press.action,
+    segmentTitle: titles.get(press.segmentId) || "A segment no longer in the show",
+    reason: press.reason,
+    applied,
+  }));
+  const runs = replaySegmentRuns(segments, presses, at);
+  return { entries, runs, overrun: runs.filter((run) => run.overMs > 0) };
 }
