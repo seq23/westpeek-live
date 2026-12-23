@@ -74,3 +74,44 @@ export interface SponsorPackageState {
   updatedBy: string;
   updatedAt: string;
 }
+
+/** Migration 0012. Money is whole microdollars: 1,000,000 is one dollar. */
+export interface MilesAiSettings {
+  /** False: the cap in force is $0 and no call can happen. Only a migration can make it true. */
+  capLive: boolean;
+  eventCap: number;
+  monthCap: number;
+  /** The kill switch. */
+  stopped: boolean;
+  changedBy?: string;
+  changedAt?: string;
+}
+
+export interface MilesAiCall {
+  id: string;
+  eventId: string;
+  /** Calendar month in UTC, "2026-12". */
+  month: string;
+  /** The most it could cost while reserved; what it did cost once done. */
+  cost: number;
+  inputTokens: number;
+  outputTokens: number;
+  status: "reserved" | "done" | "failed";
+  createdAt: string;
+  settledAt?: string;
+}
+
+export interface MilesSpend {
+  cost: number;
+  calls: number;
+}
+
+/** Something a client asked a person for, kept under that client's id. */
+export interface MilesClientMemory {
+  id: string;
+  clientId: string;
+  eventId: string;
+  eventName: string;
+  asked: string;
+  createdAt: string;
+}

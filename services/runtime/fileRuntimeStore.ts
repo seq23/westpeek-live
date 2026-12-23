@@ -1,4 +1,4 @@
-import type { MilesAlert, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import type { AuditLog } from "@/types/core";
 import type { V4AnalyticsEvent, V4RoomFallbackState } from "@/types/v4";
@@ -289,6 +289,62 @@ export class FileRuntimeStore implements RuntimeStore {
     snapshot.milesPushKeys = keys;
     this.write(snapshot);
     return keys;
+  }
+
+  /** The same first row migration 0012 writes. */
+  async getMilesAiSettings(): Promise<MilesAiSettings> {
+    return this.read().milesAiSettings || { capLive: false, eventCap: 25_000_000, monthCap: 75_000_000, stopped: false };
+  }
+
+  async setMilesAiStopped(input: { stopped: boolean; changedBy: string; changedAt: string }) {
+    const settings = await this.getMilesAiSettings();
+    const snapshot = this.read();
+    snapshot.milesAiSettings = { ...settings, ...input };
+    this.write(snapshot);
+  }
+
+  async reserveMilesAiCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "cost" | "createdAt">) {
+    const settings = await this.getMilesAiSettings();
+    const snapshot = this.read();
+    const calls = snapshot.milesAiCalls || [];
+    const spent = (match: (item: MilesAiCall) => boolean) => calls.filter(match).reduce((sum, item) => sum + item.cost, 0);
+    if (!settings.capLive || settings.stopped) return false;
+    if (spent((item) => item.eventId === call.eventId) + call.cost > settings.eventCap || spent((item) => item.month === call.month) + call.cost > settings.monthCap) return false;
+    snapshot.milesAiCalls = [...calls, { ...call, inputTokens: 0, outputTokens: 0, status: "reserved" }];
+    this.write(snapshot);
+    return true;
+  }
+
+  async settleMilesAiCall(call: Pick<MilesAiCall, "id" | "cost" | "inputTokens" | "outputTokens" | "settledAt"> & { status: "done" | "failed" }) {
+    const snapshot = this.read();
+    const found = (snapshot.milesAiCalls || []).find((item) => item.id === call.id);
+    if (!found) return;
+    Object.assign(found, call);
+    this.write(snapshot);
+  }
+
+  async milesAiSpend(scope: { eventId: string } | { month: string }) {
+    const calls = (this.read().milesAiCalls || []).filter((item) => ("eventId" in scope ? item.eventId === scope.eventId : item.month === scope.month));
+    return { cost: calls.reduce((sum, item) => sum + item.cost, 0), calls: calls.length };
+  }
+
+  async claimMilesCapAlert(id: string) {
+    const snapshot = this.read();
+    if ((snapshot.milesCapAlerts || []).includes(id)) return false;
+    snapshot.milesCapAlerts = [...(snapshot.milesCapAlerts || []), id];
+    this.write(snapshot);
+    return true;
+  }
+
+  async appendMilesClientMemory(memory: MilesClientMemory) {
+    const snapshot = this.read();
+    if ((snapshot.milesClientMemory || []).some((item) => item.id === memory.id)) return;
+    snapshot.milesClientMemory = [...(snapshot.milesClientMemory || []), memory];
+    this.write(snapshot);
+  }
+
+  async listMilesClientMemory(clientId: string, limit: number) {
+    return (this.read().milesClientMemory || []).filter((item) => item.clientId === clientId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
   async appendEmailEvent(event: V6EmailRuntimeEvent) {

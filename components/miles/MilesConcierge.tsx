@@ -16,6 +16,8 @@ interface Props {
   collapsed?: boolean;
   /** Set when nobody on this page can ask: a preview, or staff looking at a guest's page. */
   readOnlyReason?: string;
+  /** What this client asked for on an earlier event. */
+  lastAsk?: { eventName: string; asked: string };
 }
 
 type Answer = { reply: string; link?: { label: string; href: string } };
@@ -25,7 +27,7 @@ type Answer = { reply: string; link?: { label: string; href: string } };
  * person" in view; answers appear under it. No typing reaches Miles: the one text box is a note to a
  * person.
  */
-export function MilesConcierge({ eventId, surface, initialAsks, collapsed = false, readOnlyReason }: Props) {
+export function MilesConcierge({ eventId, surface, initialAsks, collapsed = false, readOnlyReason, lastAsk }: Props) {
   const [open, setOpen] = useState(!collapsed);
   const [asks, setAsks] = useState(initialAsks);
   const [answer, setAnswer] = useState<Answer>();
@@ -115,6 +117,7 @@ export function MilesConcierge({ eventId, surface, initialAsks, collapsed = fals
 
           {writing ? (
             <form className="mt-4 grid gap-3 border-t border-brand-line pt-4" onSubmit={(event) => { event.preventDefault(); send(); }} data-testid="miles-person-form">
+              {lastAsk ? <p className="whitespace-pre-line break-words text-sm leading-6 text-slate-700" data-testid="miles-last-ask">Last time, for {lastAsk.eventName}, you asked: &ldquo;{lastAsk.asked}&rdquo;</p> : null}
               <label className="grid gap-1 text-sm font-semibold text-slate-800">What is it about?
                 <select value={topic} onChange={(event) => setTopic(event.target.value as MilesAskTopic)} className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base font-normal" data-testid="miles-topic">
                   {MILES_TOPICS.map((item) => <option key={item.topic} value={item.topic}>{item.label}</option>)}

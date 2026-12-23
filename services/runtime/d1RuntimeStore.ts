@@ -1,4 +1,4 @@
-import type { MilesAlert, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import { getDbClient } from "@/lib/d1/binding";
 import type { DbClient } from "@/lib/d1/query";
@@ -789,6 +789,62 @@ export class D1RuntimeStore implements RuntimeStore {
     const stored = await this.getMilesPushKeys();
     if (!stored) fail("miles_push_keys: the key pair was not saved");
     return stored;
+  }
+
+  async getMilesAiSettings() {
+    const { data, error } = await this.client.from("miles_ai_settings").select("*").eq("id", "miles").maybeSingle();
+    if (error) fail(`miles_ai_settings read: ${error.message}`);
+    if (!data) return undefined;
+    const row = data as Record<string, unknown>;
+    return { capLive: Number(row.cap_live) === 1, eventCap: Number(row.event_cap), monthCap: Number(row.month_cap), stopped: Number(row.stopped) !== 0, changedBy: row.changed_by ? String(row.changed_by) : undefined, changedAt: row.changed_at ? String(row.changed_at) : undefined } satisfies MilesAiSettings;
+  }
+
+  /** An upsert, so a missing row still takes a stop. A row made here has cap_live 0 by default. */
+  async setMilesAiStopped(input: { stopped: boolean; changedBy: string; changedAt: string }) {
+    await this.client.db
+      .prepare("INSERT INTO miles_ai_settings (id, stopped, changed_by, changed_at) VALUES ('miles', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET stopped = excluded.stopped, changed_by = excluded.changed_by, changed_at = excluded.changed_at")
+      .bind(input.stopped ? 1 : 0, input.changedBy, input.changedAt)
+      .run();
+  }
+
+  async reserveMilesAiCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "cost" | "createdAt">) {
+    const { results } = await this.client.db
+      .prepare(`INSERT INTO miles_ai_calls (id, event_id, month, cost, created_at)
+        SELECT ?1, ?2, ?3, ?4, ?5 FROM miles_ai_settings s
+        WHERE s.id = 'miles' AND s.cap_live = 1 AND s.stopped = 0
+          AND (SELECT COALESCE(SUM(cost), 0) FROM miles_ai_calls WHERE event_id = ?2) + ?4 <= s.event_cap
+          AND (SELECT COALESCE(SUM(cost), 0) FROM miles_ai_calls WHERE month = ?3) + ?4 <= s.month_cap
+        RETURNING id`)
+      .bind(call.id, call.eventId, call.month, call.cost, call.createdAt)
+      .all<{ id: string }>();
+    return results.length === 1;
+  }
+
+  async settleMilesAiCall(call: Pick<MilesAiCall, "id" | "cost" | "inputTokens" | "outputTokens" | "settledAt"> & { status: "done" | "failed" }) {
+    const { error } = await this.client.from("miles_ai_calls").update({ cost: call.cost, input_tokens: call.inputTokens, output_tokens: call.outputTokens, status: call.status, settled_at: call.settledAt ?? null }).eq("id", call.id);
+    if (error) fail(`miles_ai_calls settle: ${error.message}`);
+  }
+
+  async milesAiSpend(scope: { eventId: string } | { month: string }) {
+    const [column, value] = "eventId" in scope ? ["event_id", scope.eventId] : ["month", scope.month];
+    const { results } = await this.client.db.prepare(`SELECT COALESCE(SUM(cost), 0) AS cost, COUNT(*) AS calls FROM miles_ai_calls WHERE ${column} = ?`).bind(value).all<{ cost: number; calls: number }>();
+    return { cost: Number(results[0]?.cost || 0), calls: Number(results[0]?.calls || 0) };
+  }
+
+  async claimMilesCapAlert(id: string, createdAt: string) {
+    const { results } = await this.client.db.prepare("INSERT INTO miles_cap_alerts (id, created_at) VALUES (?, ?) ON CONFLICT (id) DO NOTHING RETURNING id").bind(id, createdAt).all<{ id: string }>();
+    return results.length === 1;
+  }
+
+  async appendMilesClientMemory(memory: MilesClientMemory) {
+    const { error } = await this.client.from("miles_client_memory").upsert({ id: memory.id, client_id: memory.clientId, event_id: memory.eventId, event_name: memory.eventName, asked: memory.asked, created_at: memory.createdAt }, { onConflict: "id", ignoreDuplicates: true });
+    if (error) fail(`miles_client_memory: ${error.message}`);
+  }
+
+  async listMilesClientMemory(clientId: string, limit: number) {
+    const { data, error } = await this.client.from("miles_client_memory").select("*").eq("client_id", clientId).order("created_at", { ascending: false }).limit(limit);
+    if (error) fail(`miles_client_memory read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map((row): MilesClientMemory => ({ id: String(row.id), clientId: String(row.client_id), eventId: String(row.event_id), eventName: String(row.event_name || ""), asked: String(row.asked || ""), createdAt: String(row.created_at || "") }));
   }
 
   appendEmailEvent(event: V6EmailRuntimeEvent) {

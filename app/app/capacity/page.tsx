@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CapacityReadout } from "@/components/capacity/CapacityReadout";
+import { MilesAiPanel } from "@/components/miles/MilesAiPanel";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { WestPeekProductionsLogoHomeLink } from "@/components/brand/WestPeekProductionsLogo";
 import { SafeSection } from "@/components/system/SafeSection";
@@ -47,6 +48,7 @@ export default async function CapacityPage() {
             <p className="mt-4 text-sm"><Link className="font-black underline" href="/production-access/launchpad">Back to the launchpad</Link></p>
           </section>
           <SafeSection label="Plans & capacity" render={() => CapacityReadout()} />
+          <SafeSection label="Miles spending" render={() => MilesAiPanel()} />
         </div>
       </main>
       <LegalFooter variant="standard" />

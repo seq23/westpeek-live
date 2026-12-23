@@ -248,7 +248,7 @@ async function producerPhone() {
 test("a client taps Talk to a person mid-show: the producer's phone shows it in under 60 seconds, and the client sees who has it", async ({ page, browser }) => {
   test.setTimeout(180_000);
   const name = `Miles Client ${Date.now()}`;
-  const eventId = await createEvent(page, name, { client: `Acme ${Date.now()}` });
+  const eventId = await createEvent(page, name, { client: name.replace("Miles Client", "Acme") });
 
   const phone = await producerPhone();
   await gotoAndAssert(phone.page, "/production-access/owner?next=/app/settings");
@@ -302,6 +302,39 @@ test("a client taps Talk to a person mid-show: the producer's phone shows it in 
     await noSidewaysScroll(client);
     await expect(client.getByTestId("miles-button-person")).toBeVisible();
   }
+
+  // Their next event: what they asked for last time is there. Another client's event shows nothing.
+  for (const next of [{ client: name.replace("Miles Client", "Acme"), remembers: true }, { client: `Other ${Date.now()}`, remembers: false }]) {
+    const nextId = await createEvent(page, `Next ${next.client}`, { client: next.client });
+    await gotoAndAssert(page, `/app/events/${nextId}`);
+    const nextContext = await browser.newContext();
+    const again = await nextContext.newPage();
+    await grantSpecialGuestAccess(again, "client", nextId);
+    await gotoAndAssert(again, `/client/${await clientSlugOf(page, nextId)}/events/${nextId}`);
+    await openPersonForm(again);
+    if (next.remembers) await expect(again.getByTestId("miles-last-ask")).toHaveText(`Last time, for ${name}, you asked: “Can we add five minutes to the panel?”`);
+    else await expect(again.getByTestId("miles-last-ask")).toHaveCount(0);
+    await again.setViewportSize({ width: 320, height: 844 });
+    await noSidewaysScroll(again);
+    await nextContext.close();
+  }
+
+  // The kill switch: the operator on shift stops it from Plans & capacity, and only the owner can undo it.
+  await gotoAndAssert(page, "/app/capacity");
+  const panel = page.getByTestId("miles-ai-panel");
+  await expect(panel.getByTestId("miles-ai-state")).toContainText("the cap in force is $0");
+  await expect(panel.getByTestId("miles-ai-stored")).toContainText("$25.00 an event and $75.00 a month");
+  await expect(panel.getByTestId("miles-ai-month")).toHaveText("$0.00");
+  await panel.getByTestId("miles-stop-button").click();
+  await expect(panel).toHaveAttribute("data-stopped", "true");
+  await expect(panel.getByTestId("miles-stop-button")).toHaveCount(0);
+  await gotoAndAssert(phone.page, "/app/settings");
+  const ownerPanel = phone.page.getByTestId("miles-ai-panel");
+  await expect(ownerPanel.getByTestId("miles-ai-changed")).toContainText("Stopped by Operator");
+  await phone.page.setViewportSize({ width: 390, height: 844 });
+  await noSidewaysScroll(phone.page);
+  await ownerPanel.getByTestId("miles-stop-button").click();
+  await expect(ownerPanel).toHaveAttribute("data-stopped", "false");
 
   await context.close();
   await phone.close();

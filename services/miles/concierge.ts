@@ -2,6 +2,7 @@ import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { V6SupportRequestRuntimeEvent } from "@/services/runtime/runtimeStore";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { getEventShow, markEventIds, type EventShow } from "@/services/run-of-show/eventShow";
+import { rememberAsk } from "@/services/miles/clientMemory";
 import { getSponsorPackage } from "@/services/miles/sponsorPackage";
 import { saysMoney } from "@/services/miles/moneyGuard";
 import { OWNER_NAMES, ownerFor, replyByFor, replyByLabel } from "@/services/miles/handoff";
@@ -195,6 +196,7 @@ export async function pressMiles(press: MilesPress, asker: MilesAsker, now: numb
   const reply = replyFor(ticket);
   // The ticket is what matters now: a person has it. A log line that fails is reported, not a refusal.
   await store.appendMilesMessage(log(reply, { note, ticketId })).catch((error) => console.error(`[miles] message log failed for ${ticketId}: ${error instanceof Error ? error.message : String(error)}`));
+  await rememberAsk(ticket, event).catch((error) => console.error(`[miles] client memory failed for ${ticketId}: ${error instanceof Error ? error.message : String(error)}`));
   return { ok: true, reply, ask: toAskView(ticket, event.timezone, now), opened: ticket };
 }
 

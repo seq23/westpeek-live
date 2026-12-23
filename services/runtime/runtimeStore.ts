@@ -18,7 +18,7 @@ import type { EventRequestBotCheck, EventRequestRecord } from "@/types/eventRequ
 import type { HowItWorksAudience, HowItWorksPageRecord } from "@/types/howItWorks";
 import type { EventGuestStateRecord, SpecialGuestProfile, SpecialGuestRole } from "@/types/specialGuest";
 import type { SpeedNetworkingMatchRecord, SpeedNetworkingQueueEntry } from "@/types/speedNetworking";
-import type { MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSpend } from "@/types/miles";
 
 export interface V5AccessAttemptRuntimeEvent {
   id: string;
@@ -156,6 +156,10 @@ export interface V6RuntimeSnapshot {
   milesPhones?: MilesPushPhone[];
   milesAlerts?: MilesAlert[];
   milesPushKeys?: MilesPushKeys;
+  milesAiSettings?: MilesAiSettings;
+  milesAiCalls?: MilesAiCall[];
+  milesCapAlerts?: string[];
+  milesClientMemory?: MilesClientMemory[];
   stageStreamStates: StageStreamState[];
   eventBackupRooms: EventBackupRoomRecord[];
   eventCodeHistory: SupersededCodeRecord[];
@@ -221,6 +225,21 @@ export interface RuntimeStore {
   getMilesPushKeys(): Promise<MilesPushKeys | undefined>;
   /** The first writer wins; everyone gets the stored pair back. */
   createMilesPushKeys(keys: MilesPushKeys): Promise<MilesPushKeys>;
+  // Miles's cost ledger, cap, kill switch and client memory (migration 0012).
+  /** Undefined when the row is missing: the caller treats that as off. */
+  getMilesAiSettings(): Promise<MilesAiSettings | undefined>;
+  /** The kill switch, and the only thing about the settings any code can change. */
+  setMilesAiStopped(input: { stopped: boolean; changedBy: string; changedAt: string }): Promise<void>;
+  /** Write the reservation only if the cap is live, nobody pressed stop, and BOTH caps still hold it. One step, so two calls at once cannot both take the last dollar. */
+  reserveMilesAiCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "cost" | "createdAt">): Promise<boolean>;
+  settleMilesAiCall(call: Pick<MilesAiCall, "id" | "cost" | "inputTokens" | "outputTokens" | "settledAt"> & { status: "done" | "failed" }): Promise<void>;
+  milesAiSpend(scope: { eventId: string } | { month: string }): Promise<MilesSpend>;
+  /** True the first time only. */
+  claimMilesCapAlert(id: string, createdAt: string): Promise<boolean>;
+  /** The same id twice is one memory. */
+  appendMilesClientMemory(memory: MilesClientMemory): Promise<void>;
+  /** One client's rows, newest first. */
+  listMilesClientMemory(clientId: string, limit: number): Promise<MilesClientMemory[]>;
   appendEmailEvent(event: V6EmailRuntimeEvent): Promise<V6EmailRuntimeEvent>;
   appendRegistration(event: V6RegistrationRuntimeEvent): Promise<V6RegistrationRuntimeEvent>;
   upsertAttendeeProfile(profile: AttendeeProfile): Promise<AttendeeProfile>;

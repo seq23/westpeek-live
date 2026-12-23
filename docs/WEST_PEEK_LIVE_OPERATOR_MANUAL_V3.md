@@ -345,6 +345,12 @@ is an AI assistant, says so first, and cannot agree to prices, packages, schedul
   the Home Screen and open it from there. Press *Send a test alert*; the page shows how many seconds it
   took. It buzzes for two things only: an ask that belongs to Scooter, and a high or critical incident.
 - **Email:** the owner also gets an email if their address is on the team list in Settings.
+- **A returning client** sees what they last asked for, on an earlier event of theirs, when they tap
+  *Talk to a person*. Only that client sees it. Legal asks and anything about money are left out.
+- **AI spending:** Miles uses no AI model today and the cap in force is $0. **Plans & capacity** and
+  **Settings** show the caps, what was spent this month, and **Stop Miles's AI**. Anyone on shift can
+  press stop; only the owner or signed-in staff can allow it again. The buttons and the show timers
+  keep working either way.
 
 ## 7. If you are a SPECIAL GUEST — speaker, sponsor, VIP, client
 
