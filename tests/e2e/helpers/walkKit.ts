@@ -219,8 +219,8 @@ export async function walkPersona(o: PersonaOptions): Promise<PersonaWalk> {
       browser: wrapped, browserName: settings.browserName, vpName: settings.vpName, url: new URL(at, settings.base).href, outDir: settings.outDir,
       onPage: (p: Page, c: { step: string; aborted: Set<string> }) => {
         c.step = `scroll check ${at}`;
-        // Desktop WebKit animates a wheel step on its own clock: the traces of run 51447648472 show a 630 px wheel landing at 882, 839 or 1469 px and
-        // arriving after the check had already stepped again. Scroll it with scrollBy, the way the tool already does in mobile WebKit; Chromium keeps the real wheel.
+        // Desktop WebKit animates a wheel step on its own clock: the traces of run 51447648472 show a 630 px wheel landing at 882, 839 or 1469 px.
+        // Scroll it with scrollBy, the way the tool already does in mobile WebKit; Chromium keeps the real wheel.
         if (settings.browserName === "webkit") (p.mouse as unknown as { wheel: (dx: number, dy: number) => Promise<void> }).wheel = (_dx, dy) => p.evaluate((d) => window.scrollBy({ top: d, left: 0, behavior: "instant" }), dy);
         p.on("console", (m) => { if (m.text().startsWith("WHEELTRACE")) { trace.push(m.text()); if (trace.length > 60) trace.shift(); } });
         void p.addInitScript(() => {
