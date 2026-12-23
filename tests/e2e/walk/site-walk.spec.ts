@@ -172,7 +172,7 @@ test("the camera, microphone, sound and leave controls on the stage", async ({ b
       expect(tile.pageScrollWidth, "the page does not scroll sideways with the tile on").toBeLessThanOrEqual(vp.width);
       for (const id of ["stage-mic-toggle", "stage-sound-toggle"]) {
         ctx.step = `tap ${id}`;
-        const button = controls.getByTestId(id);
+        const button = id === "stage-sound-toggle" ? attendee.page.getByTestId(id) : controls.getByTestId(id); // sound sits on the picture, the others in the controls under it
         if (!(await button.count())) { issues.push(`${id} is missing from the stage controls`); continue; }
         const before = await attrs(button);
         await button.click({ timeout: 10_000 });

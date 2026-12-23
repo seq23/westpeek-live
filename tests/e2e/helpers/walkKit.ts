@@ -237,6 +237,14 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
       for (const el of Array.from(document.body.querySelectorAll("*"))) {
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.right > screen + 1) {
+          // Only what really widens the page: skip an element a scroller or clip already holds, and one whose parent is past the edge too (the parent is the cause).
+          let held = false;
+          for (let up = el.parentElement; up && up !== document.body && !held; up = up.parentElement) {
+            const ox = getComputedStyle(up).overflowX;
+            if (ox !== "visible" && up.getBoundingClientRect().right <= screen + 1) held = true;
+          }
+          const parent = el.parentElement;
+          if (held || (parent && parent !== document.body && parent.getBoundingClientRect().right > screen + 1)) continue;
           const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
           out.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""} right=${Math.round(r.right)}`);
         }
@@ -290,6 +298,14 @@ async function tapControls(page: Page, at: string, out: PersonaWalk, problem: (w
     if (role === "tab" && (await control.getAttribute("aria-selected").catch(() => "true")) !== "true") problem(at, `tab "${label}" was tapped and is not selected`);
     if (open !== null && (await control.evaluate((n) => (n.parentElement as HTMLDetailsElement).open).catch(() => open)) === open) problem(at, `"${label}" was tapped and did not open or close`);
     if (new URL(page.url()).pathname !== new URL(at, page.url()).pathname) { await page.goBack().catch(() => undefined); continue; }
+    // A dialog that took the screen is closed with its own Close button, as a person would.
+    const dialog = page.locator('[role="dialog"]:visible').first();
+    if (await dialog.count()) {
+      const close = dialog.getByRole("button", { name: /close/i }).first();
+      if (await close.count()) await close.click({ timeout: 3_000 }).catch(() => undefined);
+      else await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+    }
     // A person closes a menu they opened; one left open (a fixed bottom sheet) would sit over the next control.
     const nowOpen = tag === "summary"
       ? await control.evaluate((n) => (n.parentElement as HTMLDetailsElement).open).catch(() => false)

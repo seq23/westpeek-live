@@ -77,20 +77,20 @@ export async function EmailComposer({ query }: { query?: ComposerQuery }) {
               deck's "Email everyone the new link" would empty itself on the first click. */}
           <input type="hidden" name="subject" value={String(query?.subject || "")} />
           <input type="hidden" name="body" value={String(query?.body || "")} />
-          <label className="grid gap-1 text-sm font-semibold text-slate-700">
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
             Event
-            <select name="event" defaultValue={eventId} className="rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-event">
+            <select name="event" defaultValue={eventId} className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-event">
               <option value="">No event — people across events</option>
               {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
             </select>
           </label>
-          <label className="grid gap-1 text-sm font-semibold text-slate-700">
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
             To
-            <select name="audience" defaultValue={audienceKind} className="rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-audience">
+            <select name="audience" defaultValue={audienceKind} className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-audience">
               {AUDIENCE_OPTIONS.map((entry) => <option key={entry.kind} value={entry.kind}>{entry.label}</option>)}
             </select>
           </label>
-          <label className="grid gap-1 text-sm font-semibold text-slate-700">
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
             {option.needsAddress ? "Their address" : "Address (only for “One person”)"}
             <input name="oneOff" type="email" defaultValue={oneOff} placeholder="ada@example.com" className="rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-one-off" />
           </label>
@@ -135,18 +135,18 @@ export async function EmailComposer({ query }: { query?: ComposerQuery }) {
             <input type="hidden" name="oneOff" value={oneOff} />
             {/* What she confirmed. If it is not still true at send time, nothing goes. */}
             <input type="hidden" name="expectedCount" value={String(audience.members.length)} />
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
+            <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
               Message
-              <select name="workflow" defaultValue={String(query?.workflow || "")} className="rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-workflow">
+              <select name="workflow" defaultValue={String(query?.workflow || "")} className="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-workflow">
                 <option value="">Write my own</option>
                 {MANUAL_WORKFLOWS.map((entry) => <option key={entry.workflow} value={entry.workflow}>{entry.label} — {entry.gist}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
+            <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
               Subject
               <input name="subject" defaultValue={String(query?.subject || "")} placeholder="Leave blank to use the template's own subject" className="rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-subject" />
             </label>
-            <label className="grid gap-1 text-sm font-semibold text-slate-700">
+            <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
               What it says
               <textarea name="body" rows={6} defaultValue={String(query?.body || "")} placeholder="Doors at 9, the stream link is in the invite, bring the deck." className="rounded-xl border border-slate-300 px-3 py-2" data-testid="composer-body" />
               <span className="text-xs font-normal text-slate-500">With a template chosen this is the line of your own inside it. Writing your own needs both a subject and a body.</span>
