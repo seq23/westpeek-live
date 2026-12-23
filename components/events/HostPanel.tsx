@@ -16,7 +16,7 @@ function when(value: string) {
  * event. One click mints a host link — the crew gate prefilled with the event code, the role, and
  * the event's crew code (the person still presses Enter) — with Copy. The current hosts list is
  * the links handed out (who minted, when) plus anyone here as owner / operator / executive
- * producer. "Revoke host link" rotates the event's crew code: every link and every crew cookie
+ * producer. "Revoke host link" changes the event's crew code: every link and every crew cookie
  * minted with the old code stops working. Seed events have no crew code on the row, so nothing to mint.
  */
 export async function HostPanel({ eventId, viewer: givenViewer, compact = false }: { eventId: string; viewer?: CrewViewer; compact?: boolean }) {
@@ -32,7 +32,7 @@ export async function HostPanel({ eventId, viewer: givenViewer, compact = false 
         <div>
           <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">Host</p>
           <h2 className="mt-2 text-xl font-black text-slate-950">{youAreHost ? `You are hosting${viewer.kind === "crew" ? " as the Executive Producer" : ` as the ${viewer.label.toLowerCase()}`}.` : "Who is running this show"}</h2>
-          {!compact ? <p className="mt-2 max-w-2xl text-sm text-slate-600">The host is the Executive Producer of this one event: go-live, end-the-show, and every control, nothing else. Hand it to someone with one link; take it back by revoking, which rotates the crew code.</p> : null}
+          {!compact ? <p className="mt-2 max-w-2xl text-sm text-slate-600">The host is the Executive Producer of this one event: go-live, end-the-show, and every control, nothing else. Hand it to someone with one link.</p> : null}
         </div>
         <GatedForm viewer={viewer} action="manage_host" formAction={mintHostLinkAction} testId="mint-host-link-form">
           <input type="hidden" name="eventId" value={eventId} />
@@ -53,9 +53,9 @@ export async function HostPanel({ eventId, viewer: givenViewer, compact = false 
             </GatedForm>
           </div>
           <p className="mt-2 text-sm font-bold text-emerald-900">Send this to whoever is running the show. They get the host banner, go-live, end-the-show and every control for this event only.</p>
-          <p className="mt-1 text-xs text-emerald-900/80">The link prefills the crew gate; they still press Enter crew workspace. Revoking rotates the crew code, so the link and anyone who entered with it stop working.</p>
+          <p className="mt-1 text-xs text-emerald-900/80">The link prefills the crew gate; they still press Enter crew workspace. The link stays valid until this event's crew code is changed.</p>
         </div>
-      ) : <p className="mt-4 text-sm text-slate-600" data-testid="host-link-none">{state.codeVersion ? `No active host link. The crew code was rotated ${state.rotatedAt ? when(state.rotatedAt) : ""} by ${state.rotatedBy || "the owner"}; mint a new one to hand the show to someone.` : "No host link handed out yet. Until then the owner and the operator are the hosts."}</p>}
+      ) : <p className="mt-4 text-sm text-slate-600" data-testid="host-link-none">{state.codeVersion ? `No active host link. The crew code was changed ${state.rotatedAt ? when(state.rotatedAt) : ""} by ${state.rotatedBy || "the owner"}; mint a new one to hand the show to someone.` : "No host link handed out yet. Until then the owner and the operator are the hosts."}</p>}
 
       {roleLinks.length ? (
         <details className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-testid="crew-role-links" open={!compact}>

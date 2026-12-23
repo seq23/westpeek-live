@@ -135,7 +135,7 @@ describe("host links against the store", () => {
     expect((await getHostLinkState(eventId)).codeVersion).toBe(2);
   });
 
-  it("the owner screen issues a link for every crew role but the view-only one; each opens exactly its own role, and all die on rotation", async () => {
+  it("the owner screen issues a link for every crew role but the view-only one; each opens exactly its own role, and all stay valid until the crew code is changed", async () => {
     const before = (await findEventRecord(eventId))!;
     const links = await crewRoleLinks(before);
     expect(links.map((item) => item.role)).toEqual(CREW_ROLES.filter((role) => role !== "crew"));
@@ -153,7 +153,7 @@ describe("host links against the store", () => {
     // One role's code cannot be edited into another's, and it is bound to this event.
     const tdCode = new URL(td.url!).searchParams.get("code") || "";
     expect((await resolveCrewAccess(before.joinCode, tdCode.replace(/-TEC-/, "-MOD-"))).ok).toBe(false);
-    // Rotation (Revoke) kills every one of them.
+    // Changing the crew code (Revoke) ends every one of them.
     await revokeHostLinks(eventId, "owner");
     for (const { url } of links) expect((await resolveCrewAccess(before.joinCode, new URL(url!).searchParams.get("code") || "")).ok).toBe(false);
     const after = (await findEventRecord(eventId))!;

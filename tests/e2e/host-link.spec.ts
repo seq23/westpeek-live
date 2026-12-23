@@ -91,7 +91,7 @@ test("mint a host link → the link prefills the gate → the host runs the show
   await page.getByTestId("revoke-host-link").click();
   await expect(page.getByTestId("host-panel")).toHaveAttribute("data-active-links", "0");
   await expect(page.getByTestId("host-panel")).toHaveAttribute("data-code-version", "1");
-  await expect(page.getByTestId("host-link-none")).toContainText("crew code was rotated");
+  await expect(page.getByTestId("host-link-none")).toContainText("crew code was changed");
   await gotoAndAssert(host, `/crew/events/${eventId}`);
   await expect(host.getByTestId("crew-role-badge").getByTestId("crew-role-label")).toHaveText("You are in as Crew link revoked");
   await expect(host.getByTestId("end-show-button").first()).toBeDisabled();
