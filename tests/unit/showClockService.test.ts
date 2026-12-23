@@ -23,6 +23,8 @@ import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory"
 import { GUEST_IDENTITY_COOKIE, registerGuestIdentity } from "@/services/guests/guestIdentityService";
 import { showSegmentsFor } from "@/services/run-of-show/eventShow";
 import { getShowClockSnapshot, MAX_REASON_LENGTH, pressShowClock } from "@/services/run-of-show/showClockService";
+import { createV5AccessCookie } from "@/lib/auth/productionAccess";
+import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret } from "@/lib/env";
 import { pressShowClockAction } from "@/lib/actions/showClockActions";
 import { GET as timerGet } from "@/app/api/show/timer/route";
 
@@ -183,6 +185,23 @@ describe("GET /api/show/timer", () => {
     } finally {
       workspacePerson = null;
     }
+    expect((await get(EVENT)).status).toBe(403);
+  });
+
+  it("gives the clock to a crew-lite special guest of this event only", async () => {
+    const env = getEnv();
+    const { specialGuestCookieName } = getV5AccessCookieNames(env);
+    const guest = async (role: string, eventId: string) => {
+      jar.clear();
+      jar.set(specialGuestCookieName, await createV5AccessCookie({ kind: "special_guest", role, eventId, issuedAt: Date.now(), expiresAt: Date.now() + 60_000 } as never, getV5AccessCookieSecret(env)));
+    };
+    await guest("crew_lite", "event-summit");
+    expect((await get(EVENT)).status).toBe(200);
+    await guest("crew_lite", "another-event");
+    expect((await get(EVENT)).status).toBe(403);
+    await guest("client", "demo");
+    expect((await get(EVENT)).status).toBe(403);
+    await guest("vip", "demo");
     expect((await get(EVENT)).status).toBe(403);
   });
 
