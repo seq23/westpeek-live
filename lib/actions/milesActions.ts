@@ -11,6 +11,7 @@ import { answerAsk, listEventAsks, pressMiles, type MilesAnswer } from "@/servic
 import { isMilesSurface, mintVisitor, resolveMilesAsker } from "@/services/miles/asker";
 import { addPhone, getPushKeys, sendAlert, turnOffPhone } from "@/services/miles/alerts";
 import { notifyOwner } from "@/services/miles/notifyOwner";
+import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
 
 const DOWN = "I can't answer right now. Please email info@westpeek.ventures and a person will help.";
@@ -148,4 +149,18 @@ export async function testPhoneAlertAction(): Promise<FormResult> {
   } catch {
     return { ok: false, message: "The test did not go out. Try again." };
   }
+}
+
+/** The kill switch. Anyone in the workspace, the operator on shift included, can stop; allowing again follows Settings. */
+export async function setMilesStoppedAction(_: FormResult | undefined, formData: FormData): Promise<FormResult> {
+  const stopped = field(formData, "stopped") !== "no";
+  const actor = stopped ? await getWorkspaceActor() : await getSettingsActor();
+  if (!actor) return { ok: false, message: stopped ? "Sign in to the workspace to stop Miles's AI." : "Only the owner or signed-in staff can allow it again." };
+  try {
+    await getRuntimeStore().setMilesAiStopped({ stopped, changedBy: actor.label, changedAt: new Date().toISOString() });
+  } catch {
+    return { ok: false, message: stopped ? "The stop was NOT saved. Press it again." : "That was not saved. Miles's AI is still stopped." };
+  }
+  for (const path of ["/app/settings", "/app/capacity"]) revalidatePath(path);
+  return { ok: true, message: stopped ? "Stopped. Miles makes no AI calls." : "Allowed again, inside the cap in force." };
 }

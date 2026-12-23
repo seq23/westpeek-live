@@ -105,6 +105,43 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(await store.createMilesPushKeys({ ...first, publicKey: "pub-2" })).toEqual(first);
   });
 
+  it("holds Miles to his caps in one step, stops on the switch, and keeps client memory apart (migration 0012)", async () => {
+    // As deployed: the agreed caps are stored, the cap in force is $0, and nothing can be reserved.
+    expect(await store.getMilesAiSettings()).toEqual({ capLive: false, eventCap: 25_000_000, monthCap: 75_000_000, stopped: false });
+    const call = (id: string, eventId: string, cost: number, month = "2026-12") => store.reserveMilesAiCall({ id, eventId, month, cost, createdAt: T0 });
+    expect(await call("c0", "evt-a", 1)).toBe(false);
+    await env.db.prepare("UPDATE miles_ai_settings SET cap_live = 1").bind().run();
+
+    // Thirty calls at once at $1 each: the event's $25 holds exactly.
+    const taken = await Promise.all(Array.from({ length: 30 }, (_, index) => call(`a${index}`, "evt-a", 1_000_000)));
+    expect(taken.filter(Boolean)).toHaveLength(25);
+    expect(await store.milesAiSpend({ eventId: "evt-a" })).toEqual({ cost: 25_000_000, calls: 25 });
+    // Three full events reach the month's $75; a fourth event gets nothing, and a new month starts clean.
+    expect(await call("b", "evt-b", 25_000_000)).toBe(true);
+    expect(await call("c", "evt-c", 25_000_000)).toBe(true);
+    expect(await call("d", "evt-d", 1)).toBe(false);
+    expect(await call("d2", "evt-d", 1, "2027-01")).toBe(true);
+    // What it really cost frees the rest of the reservation.
+    await store.settleMilesAiCall({ id: "c", cost: 10_000, inputTokens: 900, outputTokens: 100, status: "done", settledAt: T1 });
+    expect(await store.milesAiSpend({ month: "2026-12" })).toEqual({ cost: 50_010_000, calls: 27 });
+    expect(await call("d3", "evt-d", 1)).toBe(true);
+
+    await store.setMilesAiStopped({ stopped: true, changedBy: "Operator", changedAt: T1 });
+    expect(await call("e", "evt-e", 1)).toBe(false);
+    expect(await store.getMilesAiSettings()).toMatchObject({ capLive: true, stopped: true, changedBy: "Operator", changedAt: T1, eventCap: 25_000_000 });
+    await store.setMilesAiStopped({ stopped: false, changedBy: "Owner", changedAt: T2 });
+    expect(await call("e", "evt-e", 1)).toBe(true);
+
+    expect(await store.claimMilesCapAlert("event:evt-a:80", T0)).toBe(true);
+    expect(await store.claimMilesCapAlert("event:evt-a:80", T1)).toBe(false);
+
+    const memory = { id: "memory-1", clientId: "client-acme", eventId: "evt-a", eventName: "Acme Day", asked: "A longer panel", createdAt: T0 };
+    await store.appendMilesClientMemory(memory);
+    await store.appendMilesClientMemory({ ...memory, asked: "changed" });
+    await store.appendMilesClientMemory({ ...memory, id: "memory-2", clientId: "client-other", asked: "Theirs" });
+    expect(await store.listMilesClientMemory("client-acme", 10)).toEqual([memory]);
+  });
+
   it("keeps a per-event incident log with source, reporter and resolution (migration 0007)", async () => {
     await store.appendIncident({ id: "inc-2", eventId: EVENT, title: "Stage moved to Daily", severity: "critical", status: "open", ownerRole: "system", details: "auto", createdAt: T1, source: "automatic", reportedBy: "Logged by the app" });
     await store.appendIncident({ id: "inc-other", eventId: "evt-other", title: "Elsewhere", severity: "low", status: "open", ownerRole: "crew", details: "", createdAt: T2 });

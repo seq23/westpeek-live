@@ -1339,5 +1339,61 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "private_jwk": "text",
       "created_at": "text"
     }
+  },
+  "miles_ai_settings": {
+    "file": "migrations-d1/0012_miles_cap_and_memory.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "cap_live": "int",
+      "event_cap": "int",
+      "month_cap": "int",
+      "stopped": "int",
+      "changed_by": "text",
+      "changed_at": "text"
+    }
+  },
+  "miles_ai_calls": {
+    "file": "migrations-d1/0012_miles_cap_and_memory.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "event_id": "text",
+      "month": "text",
+      "cost": "int",
+      "input_tokens": "int",
+      "output_tokens": "int",
+      "status": "text",
+      "created_at": "text",
+      "settled_at": "text"
+    }
+  },
+  "miles_cap_alerts": {
+    "file": "migrations-d1/0012_miles_cap_and_memory.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "created_at": "text"
+    }
+  },
+  "miles_client_memory": {
+    "file": "migrations-d1/0012_miles_cap_and_memory.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "client_id": "text",
+      "event_id": "text",
+      "event_name": "text",
+      "asked": "text",
+      "created_at": "text"
+    }
   }
 };

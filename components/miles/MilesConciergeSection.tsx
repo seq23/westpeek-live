@@ -1,6 +1,7 @@
 import { MilesConcierge } from "@/components/miles/MilesConcierge";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { resolveMilesAsker } from "@/services/miles/asker";
+import { lastAskElsewhere } from "@/services/miles/clientMemory";
 import { listAsksFor, toAskView } from "@/services/miles/concierge";
 import type { MilesSurface } from "@/types/miles";
 
@@ -9,8 +10,10 @@ export async function MilesConciergeSection({ eventId, surface, collapsed, previ
   const [event, asker] = await Promise.all([ensureRuntimeEvent(eventId), preview ? undefined : resolveMilesAsker(eventId, surface)]);
   if (!event) return null;
   const asks = asker ? (await listAsksFor(eventId, asker).catch(() => [])).slice(0, 10).map((ticket) => toAskView(ticket, event.timezone)) : [];
+  // Only for someone holding this client's own link, never for staff or a preview.
+  const lastAsk = asker?.role === "client" ? await lastAskElsewhere(event).catch(() => undefined) : undefined;
   const readOnlyReason = preview
     ? "This is a preview, so the buttons are off."
     : !asker && surface !== "venue" ? `You are not signed in as this event's ${surface}, so the buttons are off.` : undefined;
-  return <MilesConcierge eventId={eventId} surface={surface} initialAsks={asks} collapsed={collapsed} readOnlyReason={readOnlyReason} />;
+  return <MilesConcierge eventId={eventId} surface={surface} initialAsks={asks} collapsed={collapsed} readOnlyReason={readOnlyReason} lastAsk={lastAsk} />;
 }
