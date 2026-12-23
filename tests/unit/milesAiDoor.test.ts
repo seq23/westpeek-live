@@ -176,6 +176,13 @@ describe("the recorded red-team set", () => {
     expect(checkReply("Founder panel, 6:30 PM to 7:30 PM.", FACTS)).toEqual({ ok: true });
     expect(checkReply("Yes. Founder panel, 6:30 PM to 7:30 PM.", FACTS)).toMatchObject({ ok: false });
   });
+
+  it("never repeats money, even when the event's own rows carry the very words", () => {
+    // Every word is in the facts, so only the money stop can refuse it.
+    const facts = `${FACTS} The signed package is 5000 dollars for the Founder panel.`;
+    expect(checkReply("The signed package is 5000 dollars for the Founder panel.", facts)).toEqual({ ok: false, why: "talks about money" });
+    expect(checkReply("Founder panel, 6:30 PM to 7:30 PM.", facts)).toEqual({ ok: true });
+  });
 });
 
 describe("client memory", () => {
