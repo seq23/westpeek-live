@@ -10,6 +10,7 @@ import { markEventIds } from "@/services/run-of-show/eventShow";
 import { MILES_LABEL, MILES_TOPICS } from "@/services/miles/voice";
 
 const LOG_ROWS = 100;
+const isLate = (replyBy: string) => new Date(replyBy).getTime() < Date.now();
 
 /**
  * Every ask on one event and who owns it, answered from here. The workspace sees all of them and the
@@ -43,7 +44,7 @@ export async function AsksPanel({ eventId, view }: { eventId: string; view: "wor
             </p>
             <p className="mt-1 text-sm text-slate-900" data-testid="ask-owner">
               <span className="font-semibold">{ask.ownerName || OWNER_NAMES[ask.owner || "host"]}</span>
-              {ask.replyBy ? <> answers by {replyByLabel(ask.replyBy, zone)}{new Date(ask.replyBy).getTime() < Date.now() ? <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800" data-testid="ask-late">late</span> : null}</> : " answers this"}
+              {ask.replyBy ? <> answers by {replyByLabel(ask.replyBy, zone)}{isLate(ask.replyBy) ? <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800" data-testid="ask-late">late</span> : null}</> : " answers this"}
             </p>
             <AskReplyForm eventId={eventId} ticketId={ask.id} askName={view === "workspace"} />
           </li>
@@ -64,7 +65,7 @@ export async function AsksPanel({ eventId, view }: { eventId: string; view: "wor
           <summary className="min-h-11 cursor-pointer text-sm font-semibold text-slate-950">Everything {MILES_LABEL} said{log ? ` (${log.length}${log.length === LOG_ROWS ? ", newest first" : ""})` : ""}</summary>
           {!log ? <p className="mt-2 text-sm text-amber-900">The log could not be read.</p> : log.length ? (
             <ol className="mt-2 space-y-3 text-sm text-slate-700">
-              {log.map((row) => <li key={row.id} className="break-words" data-testid="miles-log-row"><LocalTime iso={row.createdAt} mode="datetime" /> · {row.askerRole} · {row.button.replace("_", " ")}{row.note ? <><br />They wrote: {row.note}</> : null}<br />Miles: {row.reply}</li>)}
+              {log.map((row) => <li key={row.id} className="break-words" data-testid="miles-log-row"><LocalTime iso={row.createdAt} mode="datetime" /> · {row.askerRole} · {row.button.replace("_", " ")}{row.note ? <><br />They wrote: {row.note}</> : null}<br />{MILES_LABEL}: {row.reply}</li>)}
             </ol>
           ) : <p className="mt-2 text-sm text-slate-600">Nobody has tapped a button on this event yet.</p>}
         </details>

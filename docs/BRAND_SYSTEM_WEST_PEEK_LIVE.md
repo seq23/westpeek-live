@@ -67,6 +67,25 @@ West Peek Live! should feel:
 - Bright blue/cyan primary styling
 - Casual event-party visuals
 
+## Miles, the AI producer
+
+Miles is a persona label and an avatar inside this system: no colours, fonts or logo of his own. The
+West Peek mark stays on every page he is on.
+
+- **Label:** `Miles · AI producer`, everywhere he appears. "Miles" is semibold; "· AI producer" is
+  regular weight in the muted text colour at the same size. Never "Miles" alone as a label, never
+  "showrunner", never the "Live!" script.
+- **Avatar:** `public/brand/miles-avatar.svg`, a white M on a West Peek black disc. Never a face: a
+  face suggests a person.
+- **First message says he is an AI.** It cannot be turned off, and he never says he is a person.
+- **Standing line, word for word, in every concierge view and every Miles email:** "Miles is an AI
+  assistant and can't agree to prices, packages, schedule changes or any terms. Only Scooter or
+  Sequoia can, in writing."
+- **Voice:** short, plain, a named person and a time. Never "probably", "should be fine" or "let me
+  see what I can do": a soft yes is still a yes to the person who asked.
+
+The fixed words live in `services/miles/voice.ts`.
+
 ## Email branding
 
 Email templates must use:
