@@ -12,7 +12,7 @@ type RouteExpectation = {
 };
 
 
-const DEFAULT_E2E_SECRET = "local-playwright-e2e-cookie-secret-1234567890";
+export const DEFAULT_E2E_SECRET = "local-playwright-e2e-cookie-secret-1234567890";
 
 function baseUrl() {
   return process.env.PLAYWRIGHT_BASE_URL || "http://127.0.0.1:3000";

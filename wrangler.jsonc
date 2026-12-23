@@ -9,6 +9,9 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS"
   },
+  // Miles's reminders and morning report: one check every five minutes (worker.ts, scheduled). It sends
+  // only wording a partner approved, for events somebody switched on.
+  "triggers": { "crons": ["*/5 * * * *"] },
   // Workers AI: reads an attendee's networking goal into a stored intent when it is saved
   // (services/speed-networking/networkingGoalIntent.ts), capped per month in code.
   "ai": { "binding": "AI" },

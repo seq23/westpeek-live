@@ -23,6 +23,7 @@ OpenNext into one Cloudflare **Worker** (not Pages):
 | Database | Cloudflare D1 `west-peek-live` (binding `DB`); the one schema is `migrations-d1/`, applied by the deploy workflow before every deploy; history of the move: `docs/SUPABASE_TO_CLOUDFLARE.md` |
 | Files | Cloudflare R2 `west-peek-live-assets` (binding `ASSETS_BUCKET`), private; bytes move only through `app/api/assets/upload/route.ts` and `app/api/assets/file/route.ts` with links the Worker signed |
 | Self-serve login | app-owned, `lib/auth/passwordAuth.ts` (PBKDF2, hashed sessions, single-use reset links) |
+| Scheduled check | one Cron Trigger, every 5 minutes (`wrangler.jsonc` `triggers`): `worker.ts` `scheduled` calls `POST /api/miles/tick` with a signed pass, which runs `services/miles/reminders.ts` (Miles's reminders and morning report). It logs `OUTPUT <n> miles_emails`. Zero is normal: nothing is due, or no wording is approved |
 | Worker secrets | `deployment/cloudflare-required-secrets.json`, `_env_contract.json` |
 | Tests | `tests/unit/` (Vitest), `tests/e2e/` (Playwright) |
 

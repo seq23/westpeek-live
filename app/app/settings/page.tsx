@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { HouseDefaultsPanel } from "@/components/settings/HouseDefaultsPanel";
 import { MilesAiPanel } from "@/components/miles/MilesAiPanel";
+import { MilesTemplatesPanel } from "@/components/miles/MilesTemplatesPanel";
 import { PhoneAlertsPanel } from "@/components/miles/PhoneAlertsPanel";
 import { SafeSection } from "@/components/system/SafeSection";
 import { RuntimeSchemaStop } from "@/components/system/RuntimeSchemaStop";
@@ -63,6 +64,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Pr
         </form>
       </SectionCard>
       <SafeSection label="Miles spending" render={() => MilesAiPanel()} />
+      <SafeSection label="Miles emails" render={() => MilesTemplatesPanel()} />
       <SafeSection label="Phone alerts" render={() => PhoneAlertsPanel()} />
       <HouseDefaultsPanel disabled={!schema.ok || ownerOnly} />
     </div>

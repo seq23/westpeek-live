@@ -12,8 +12,8 @@ import type { EmailWorkflowType } from "@/types/emailWorkflows";
  *
  * The Email page used to print "Live-send capable through Resend." under eleven workflow names and
  * know nothing. Now every send writes a row, the page shows the real last-send per workflow, and a
- * send only ever happens because a crew member pressed the button — nothing reaches an attendee on
- * a timer.
+ * send from here only ever happens because a crew member pressed the button. The one thing that mails
+ * people on a timer is Miles's reminder ladder (services/miles/reminders.ts), behind its own two yeses.
  */
 export interface ManualWorkflow {
   workflow: EmailWorkflowType;

@@ -43,6 +43,7 @@ export async function sendProductionEmail(
       html: request.html,
       text: request.text,
       headers: request.headers,
+      from: request.from,
     }));
 
     return {

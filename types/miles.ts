@@ -115,3 +115,40 @@ export interface MilesClientMemory {
   asked: string;
   createdAt: string;
 }
+
+/** Migration 0013. The four reminder wordings, and the morning report's. */
+export type MilesTemplateId = "speaker_tech_check" | "speaker_call" | "sponsor_package" | "attendee_start" | "morning_report";
+
+/** A partner's yes on one wording. It holds only while the words still hash to textHash. */
+export interface MilesTemplateApproval {
+  id: MilesTemplateId;
+  textHash: string;
+  approved: boolean;
+  changedBy: string;
+  changedAt: string;
+}
+
+export interface MilesSend {
+  id: string;
+  eventId: string;
+  rung: string;
+  status: "claimed" | "sent" | "failed";
+  attempts: number;
+  reason?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MilesCheck {
+  ranAt: string;
+  sent: number;
+  failed: number;
+  note: string;
+}
+
+/** The event's own switch (event_guest_states, kind miles_reminders). No row is off. */
+export interface MilesRemindersState {
+  on: boolean;
+  changedBy: string;
+  changedAt: string;
+}

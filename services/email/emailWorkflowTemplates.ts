@@ -22,6 +22,8 @@ const labels: Record<EmailWorkflowType, string> = {
   instructions_attendee: "Instructions for attendees",
   miles_handoff: "An ask Miles handed over",
   miles_cap: "Miles's AI spend",
+  miles_reminder: "Reminder from Miles",
+  miles_report: "Morning report",
 };
 
 /**
@@ -53,7 +55,7 @@ export function renderEmailWorkflowHtml(payload: EmailWorkflowPayload) {
   const summary = payload.summary ?? `${labels[payload.workflowType]} for ${payload.eventName ?? "your event"}`;
   const due = payload.dueAt ? `<p><strong>Due:</strong> ${payload.dueAt}</p>` : "";
   const action = payload.actionUrl
-    ? `<p><a href="${payload.actionUrl}" style="display:inline-block;background:#050505;color:#ffffff;padding:12px 16px;border-radius:999px;text-decoration:none;font-weight:700;">Open task</a></p>`
+    ? `<p><a href="${payload.actionUrl}" style="display:inline-block;background:#050505;color:#ffffff;padding:12px 16px;border-radius:999px;text-decoration:none;font-weight:700;">${escapeHtml(payload.actionLabel || "Open task")}</a></p>`
     : "";
 
   return `

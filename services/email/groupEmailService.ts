@@ -57,9 +57,9 @@ export interface GroupSendResult {
 
 /**
  * The one line that makes a group message legal and survivable, in both the HTML and the text part.
- * A transactional send never gets this — `sendGroupEmail` is the only function that calls it.
+ * A transactional send never gets this: only `sendGroupEmail` and Miles's attendee reminders call it.
  */
-function unsubscribeFooterHtml(url: string) {
+export function unsubscribeFooterHtml(url: string) {
   return `
     <div style="font-family:Arial,sans-serif;max-width:640px;margin-top:16px;color:#73706a;font-size:12px;line-height:1.5;">
       <p style="margin:0;">You are getting this because you are on the list for this West Peek Live! event.</p>
@@ -68,7 +68,7 @@ function unsubscribeFooterHtml(url: string) {
   `;
 }
 
-function unsubscribeFooterText(url: string) {
+export function unsubscribeFooterText(url: string) {
   return `\n\n—\nYou are getting this because you are on the list for this West Peek Live! event.\nUnsubscribe from announcements (every event): ${url}\nAnything addressed to you personally still reaches you.`;
 }
 

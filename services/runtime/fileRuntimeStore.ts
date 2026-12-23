@@ -1,4 +1,4 @@
-import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesTemplateApproval } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import type { AuditLog } from "@/types/core";
 import type { V4AnalyticsEvent, V4RoomFallbackState } from "@/types/v4";
@@ -21,7 +21,7 @@ import type { EmailGroupSend, EmailUnsubscribeRecord } from "@/types/emailAudien
 import type { EmailSendLog } from "@/types/emailProduction";
 import type { EventTemplateRecord } from "@/types/eventTemplates";
 import type { ContactRecord } from "@/types/attendeeRegistration";
-import { emptyRuntimeSnapshot, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6ShowTimerRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
+import { emptyRuntimeSnapshot, MILES_SEND_TRIES, type RuntimeStore, type V5AccessAttemptRuntimeEvent, type V5FallbackRuntimeEvent, type V6EmailRuntimeEvent, type V6IncidentRuntimeEvent, type V6RegistrationRuntimeEvent, type V6RunOfShowRuntimeEvent, type V6ShowTimerRuntimeEvent, type V6RuntimeSnapshot, type V6SupportRequestRuntimeEvent } from "./runtimeStore";
 
 declare const require: undefined | ((moduleName: string) => unknown);
 
@@ -345,6 +345,47 @@ export class FileRuntimeStore implements RuntimeStore {
 
   async listMilesClientMemory(clientId: string, limit: number) {
     return (this.read().milesClientMemory || []).filter((item) => item.clientId === clientId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
+  }
+
+  async listMilesApprovals() {
+    return this.read().milesApprovals || [];
+  }
+
+  async setMilesApproval(approval: MilesTemplateApproval) {
+    const snapshot = this.read();
+    snapshot.milesApprovals = [...(snapshot.milesApprovals || []).filter((item) => item.id !== approval.id), approval];
+    this.write(snapshot);
+  }
+
+  async claimMilesSend(send: Pick<MilesSend, "id" | "eventId" | "rung" | "createdAt">) {
+    const snapshot = this.read();
+    const sends = snapshot.milesSends || [];
+    const before = sends.find((item) => item.id === send.id);
+    if (before && (before.status !== "failed" || before.attempts >= MILES_SEND_TRIES)) return false;
+    const claimed: MilesSend = { ...send, createdAt: before?.createdAt || send.createdAt, status: "claimed", attempts: (before?.attempts || 0) + 1, updatedAt: send.createdAt };
+    snapshot.milesSends = [...sends.filter((item) => item.id !== send.id), claimed];
+    this.write(snapshot);
+    return true;
+  }
+
+  async settleMilesSend(send: Pick<MilesSend, "id" | "reason" | "updatedAt"> & { status: "sent" | "failed" }) {
+    const snapshot = this.read();
+    snapshot.milesSends = (snapshot.milesSends || []).map((item) => (item.id === send.id ? { ...item, status: send.status, reason: send.reason, updatedAt: send.updatedAt } : item));
+    this.write(snapshot);
+  }
+
+  async listMilesSends(eventId: string) {
+    return (this.read().milesSends || []).filter((item) => item.eventId === eventId);
+  }
+
+  async getMilesCheck() {
+    return this.read().milesCheck;
+  }
+
+  async setMilesCheck(check: MilesCheck) {
+    const snapshot = this.read();
+    snapshot.milesCheck = check;
+    this.write(snapshot);
   }
 
   async appendEmailEvent(event: V6EmailRuntimeEvent) {

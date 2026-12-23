@@ -1395,5 +1395,47 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "asked": "text",
       "created_at": "text"
     }
+  },
+  "miles_template_approvals": {
+    "file": "migrations-d1/0013_miles_reminders.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "text_hash": "text",
+      "approved": "int",
+      "changed_by": "text",
+      "changed_at": "text"
+    }
+  },
+  "miles_sends": {
+    "file": "migrations-d1/0013_miles_reminders.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "event_id": "text",
+      "rung": "text",
+      "status": "text",
+      "attempts": "int",
+      "reason": "text",
+      "created_at": "text",
+      "updated_at": "text"
+    }
+  },
+  "miles_checks": {
+    "file": "migrations-d1/0013_miles_reminders.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "ran_at": "text",
+      "sent": "int",
+      "failed": "int",
+      "note": "text"
+    }
   }
 };
