@@ -221,7 +221,9 @@ export async function walkPersona(o: PersonaOptions): Promise<PersonaWalk> {
         c.step = `scroll check ${at}`;
         // Desktop WebKit animates a wheel step on its own clock: the traces of run 51447648472 show a 630 px wheel landing at 882, 839 or 1469 px.
         // Scroll it with scrollBy, the way the tool already does in mobile WebKit; Chromium keeps the real wheel.
-        if (settings.browserName === "webkit") (p.mouse as unknown as { wheel: (dx: number, dy: number) => Promise<void> }).wheel = (_dx, dy) => p.evaluate((d) => window.scrollBy({ top: d, left: 0, behavior: "instant" }), dy);
+        if (settings.browserName === "webkit") (p.mouse as unknown as { wheel: (dx: number, dy: number) => Promise<void> }).wheel = (_dx, dy) => p.evaluate((d) => { window.scrollBy({ top: d, left: 0, behavior: "instant" }); return new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))); }, dy);
+        // A real wheel returns after its scroll events have fired. The tool judges "the gesture moved the page" from those events and, when one is late, scrolls the step a second time
+        // (run 51454549327: the page was at 630, one step should reach 1260, it reached the bottom at 1589). The two frames let the scroll event fire before the call returns.
         p.on("console", (m) => { if (m.text().startsWith("WHEELTRACE")) { trace.push(m.text()); if (trace.length > 60) trace.shift(); } });
         void p.addInitScript(() => {
           const t0 = performance.now();

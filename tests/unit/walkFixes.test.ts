@@ -39,3 +39,15 @@ describe("the breakout room fits a 320 px screen", () => {
     expect(read("components/venue/LiveRoomChat.tsx")).toMatch(/<aside className="flex min-w-0 /);
   });
 });
+
+describe("a form control cannot widen the page in WebKit at 320 px", () => {
+  // WebKit kept ink overflow from one select or input and made the page 325-336 px wide (run 51454549327: incidents, run of show, crew run of show, breakouts).
+  // With the control's parent clipping paint, the page measured 320 px on all four.
+  it("the segment, severity and status selects and the chat input sit in a paint-contained wrapper", () => {
+    expect(read("components/run-of-show/LiveRunOfShowControls.tsx")).toMatch(/\[contain:paint\]">\s*<select name="segmentId"/);
+    const incidents = read("components/production/IncidentLog.tsx");
+    expect(incidents).toMatch(/\[contain:paint\]">\s*<select name="severity"/);
+    expect(incidents).toMatch(/\[contain:paint\]">\s*<select name="status"/);
+    expect(read("components/venue/LiveChatComposer.tsx")).toMatch(/min-w-0 gap-2 p-1 \[contain:paint\]"><input id=\{fieldId\} [^>]*min-w-0 flex-1/);
+  });
+});

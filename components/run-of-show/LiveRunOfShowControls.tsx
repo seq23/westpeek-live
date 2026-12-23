@@ -20,11 +20,11 @@ export function LiveRunOfShowControls({ eventId, show, timezone }: { eventId: st
         Segment
         {/* w-full + min-w-0: a select sizes itself to its longest option, and on a phone the long
             segment titles pushed the whole page wider than the screen (browser suite, 30 Oct 2026). */}
-        <select name="segmentId" defaultValue={preselected} className="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 px-3 text-sm" data-testid="ros-control-segment">
+        <span className="-m-1 block min-w-0 p-1 [contain:paint]"><select name="segmentId" defaultValue={preselected} className="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 px-3 text-sm" data-testid="ros-control-segment">
           {show.segments.map((run) => (
             <option key={run.segment.id} value={run.segment.id}>{formatEventTime(run.segment.startAt, timezone)} · {run.segment.title}{run.state === "current" ? " (on now)" : run.state === "done" ? " (done)" : run.state === "skipped" ? " (skipped)" : ""}</option>
           ))}
-        </select>
+        </select></span>
       </label>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <button className="rounded-xl bg-slate-950 px-3 py-2 text-sm font-semibold text-white" type="submit" name="label" value="Mark live" data-testid="ros-mark-live">Mark live</button>
