@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       return refuse(503, "Try again in a moment.");
     }
     if (!event || event.id !== eventId) return refuse(404, "No such event.");
-    if (venueGateFor({ status: event.status }) !== "open") return refuse(403, "Not allowed.");
+    if (venueGateFor({ status: event.status, surface: kind === "replay_watched" ? "replay" : "other" }) !== "open") return refuse(403, "Not allowed.");
     const { ip } = await requestIpHash(request);
     gateKey = { ip, scope: event.id };
   }

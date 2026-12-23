@@ -87,6 +87,19 @@ describe("POST /api/analytics", () => {
     expect(recorded).toHaveLength(0);
   });
 
+  it("an anonymous replay view on an ended event is recorded, and any other kind on it is still refused", async () => {
+    state.session = undefined;
+    state.event = { id: "evt-1", status: "replay_available" };
+    expect((await post({ eventId: "evt-1", kind: "replay_watched" })).status).toBe(200);
+    expect(recorded).toHaveLength(1);
+    recorded.length = 0;
+    expect((await post({ eventId: "evt-1", kind: "attendee_joined_lobby" })).status).toBe(403);
+    expect((await post({ eventId: "evt-1", kind: "networking_joined" })).status).toBe(403);
+    expect(recorded).toHaveLength(0);
+    state.event = { id: "evt-1", status: "archived" };
+    expect((await post({ eventId: "evt-1", kind: "replay_watched" })).status).toBe(403);
+  });
+
   it("when the event store is down for an anonymous caller, writes nothing and says try again", async () => {
     state.session = undefined;
     state.event = "down";
