@@ -5,7 +5,7 @@ import { grantCrewAccess, isDeployedBrowserRun, loginAsOperator, openStageChat }
 
 /**
  * Crew roles mean something and say so:
- *   every crew page shows "You are in as <role> · <event>", what the role may do, and Switch role;
+ *   every crew page shows "You are in as <role> · <event>", what the role may do, and Enter a different code;
  *   a moderator sees the whole deck but End the show / Generate RTMP / the ladder are disabled
  *   with the reason (the server refuses with the same sentence: crewServerActionsByRole.test.ts);
  *   the moderator CAN hide a chat message; the technical director CAN generate credentials and
@@ -50,7 +50,7 @@ async function expectDisabledWithReason(page: Page, testId: string, reason: RegE
   await expect(button.locator("xpath=ancestor::form[1]")).toHaveAttribute("title", reason);
 }
 
-test("the crew gate takes its role from the code; a crew page shows the role badge with Switch role prefilled", async ({ page }) => {
+test("the crew gate takes its role from the code; a crew page shows the role badge with Enter a different code", async ({ page }) => {
   await gotoAndAssert(page, "/production-access/crew?event=demo");
   await expect(page.getByTestId("crew-role-select")).toHaveCount(0);
   await expect(page.getByTestId("crew-role-from-code")).toBeVisible();
@@ -63,7 +63,9 @@ test("the crew gate takes its role from the code; a crew page shows the role bad
     await expect(badge.getByTestId("crew-role-label")).toHaveText("You are in as Technical Director");
     await expect(badge.getByTestId("crew-role-description")).toContainText("Owns the feed");
     await expect(badge).toHaveAttribute("data-is-host", "false");
-    await expect(badge.getByTestId("crew-switch-role")).toHaveAttribute("href", /\/production-access\/crew\?event=/);
+    const different = badge.getByTestId("crew-switch-role");
+    await expect(different).toHaveText("Enter a different code");
+    await expect(different).toHaveAttribute("href", /\/production-access\/crew\?event=[^&]*$/);
   }
 });
 

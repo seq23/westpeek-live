@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
  *   event's crew code; revoking rotates the crew code and bumps the version, so a cookie minted with
  *   the old code is refused by the guard and the viewer, while a global-password cookie is not.
  */
+const secretGone = { on: false };
+vi.mock("@/lib/env", async (original) => {
+  const real = await original<typeof import("@/lib/env")>();
+  return { ...real, getV5AccessCookieSecret: (...args: Parameters<typeof real.getV5AccessCookieSecret>) => (secretGone.on ? "" : real.getV5AccessCookieSecret(...args)) };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined), set: (name: string, value: string) => { jar.set(name, value); } }) }));
@@ -19,7 +24,7 @@ import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory"
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
 import { createEventRecord, findEventRecord } from "@/services/events/eventRepository";
 import { resolveCrewAccess } from "@/services/access/eventAccessResolver";
-import { ACCESS_UNAVAILABLE_MESSAGE, crewCookieCurrent, getHostLinkState, hostLinkPath, mintHostLink, revokeHostLinks } from "@/services/events/hostLinkService";
+import { ACCESS_UNAVAILABLE_MESSAGE, crewCookieCurrent, getHostLinkState, crewRoleLinkPath, crewRoleLinks, hostLinkPath, mintHostLink, revokeHostLinks } from "@/services/events/hostLinkService";
 import { getAccessCodeVersions, guestAccessStale } from "@/services/events/accessCodeService";
 import { HostPanel } from "@/components/events/HostPanel";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -30,6 +35,7 @@ import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret } from "@/lib/e
 import { mintHostLinkAction, revokeHostLinksAction } from "@/lib/actions/hostActions";
 import type { WorkspaceActor } from "@/lib/auth/workspaceActor";
 import type { V4CrewRole } from "@/types/v4";
+import { CREW_ROLES } from "@/lib/auth/crewRolePermissions";
 
 const owner: WorkspaceActor = { kind: "owner", id: "owner", label: "Owner", role: "owner" };
 const issuedAt = Date.now();
@@ -127,6 +133,54 @@ describe("host links against the store", () => {
     expect((await getHostLinkState(eventId)).links.filter((link) => !link.revokedAt)).toHaveLength(1);
     await revokeHostLinks(eventId, "owner");
     expect((await getHostLinkState(eventId)).codeVersion).toBe(2);
+  });
+
+  it("the owner screen issues a link for every crew role but the view-only one; each opens exactly its own role, and all die on rotation", async () => {
+    const before = (await findEventRecord(eventId))!;
+    const links = await crewRoleLinks(before);
+    expect(links.map((item) => item.role)).toEqual(CREW_ROLES.filter((role) => role !== "crew"));
+    for (const { role, url } of links) {
+      expect(url, role).toBeTruthy();
+      const gate = new URL(url!);
+      expect(gate.pathname).toBe("/production-access/crew");
+      expect(gate.searchParams.get("role")).toBeNull();
+      const opened = await resolveCrewAccess(before.joinCode, gate.searchParams.get("code") || "");
+      expect(opened.ok && opened.role, role).toBe(role);
+    }
+    // The Technical Director's link lands in the TD role, never the view-only crew role.
+    const td = links.find((item) => item.role === "technical_director")!;
+    expect((await resolveCrewAccess(before.joinCode, new URL(td.url!).searchParams.get("code") || "")).role).toBe("technical_director");
+    // One role's code cannot be edited into another's, and it is bound to this event.
+    const tdCode = new URL(td.url!).searchParams.get("code") || "";
+    expect((await resolveCrewAccess(before.joinCode, tdCode.replace(/-TEC-/, "-MOD-"))).ok).toBe(false);
+    // Rotation (Revoke) kills every one of them.
+    await revokeHostLinks(eventId, "owner");
+    for (const { url } of links) expect((await resolveCrewAccess(before.joinCode, new URL(url!).searchParams.get("code") || "")).ok).toBe(false);
+    const after = (await findEventRecord(eventId))!;
+    expect((await crewRoleLinks(after)).every((item) => item.url)).toBe(true);
+  });
+
+  it("with no access secret a role link is refused, never the view-only crew code under a role's name", async () => {
+    const event = (await findEventRecord(eventId))!;
+    secretGone.on = true;
+    try {
+      expect(await crewRoleLinkPath(event, "technical_director")).toBeUndefined();
+      expect((await crewRoleLinks(event)).every((item) => item.url === undefined)).toBe(true);
+      const html = renderToStaticMarkup(await HostPanel({ eventId, viewer: crewViewerFromPayloads({ crew: crew("executive_producer", eventId) }, eventId) }));
+      expect(html).toContain("crew-role-link-unavailable-technical_director");
+      expect(html).not.toContain(`code=${encodeURIComponent(event.accessCodes.crew)}&`);
+    } finally { secretGone.on = false; }
+  });
+
+  it("the owner's access screen lists one link per role; a viewer who cannot manage the host sees none", async () => {
+    await signInAsCrew("executive_producer", eventId, 0);
+    const html = await HostPanel({ eventId }).then((node) => renderToStaticMarkup(node));
+    for (const role of CREW_ROLES.filter((item) => item !== "crew")) expect(html, role).toContain(`data-testid="crew-role-link-${role}"`);
+    expect(html).not.toContain('data-testid="crew-role-link-crew"');
+    await signInAsCrew("moderator", eventId, 0);
+    const denied = await HostPanel({ eventId }).then((node) => renderToStaticMarkup(node));
+    expect(denied).not.toContain("crew-role-link-");
+    expect(denied).not.toContain("-TEC-");
   });
 
   function storeDown() {

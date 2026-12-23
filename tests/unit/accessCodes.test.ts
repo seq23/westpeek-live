@@ -30,6 +30,6 @@ describe("access codes", () => {
   it("builds guest links with both fields prefilled, uppercase, to the right gate", () => {
     const event = { joinCode: "wpl-vxckx6", accessCodes: { crew: "CREW-93H7SD", speaker: "SPK-WYGJMY", sponsor: "SPN-1", vip: "VIP-1", client: "CLT-1" } };
     expect(guestGatePath(event, "speaker")).toBe("/production-access/special-guest?event=WPL-VXCKX6&code=SPK-WYGJMY");
-    expect(guestGatePath(event, "crew")).toBe("/production-access/crew?event=WPL-VXCKX6&code=CREW-93H7SD&role=crew");
+    expect(guestGatePath(event, "crew")).toBe("/production-access/crew?event=WPL-VXCKX6&code=CREW-93H7SD");
   });
 });
