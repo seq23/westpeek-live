@@ -107,6 +107,17 @@ export interface V6RunOfShowRuntimeEvent {
   createdAt: string;
 }
 
+/** One crew press on the show clock (migration 0010). The clock is a replay of these, oldest first. */
+export interface V6ShowTimerRuntimeEvent {
+  id: string;
+  eventId: string;
+  segmentId: string;
+  action: "start" | "pause" | "resume" | "advance";
+  reason: string;
+  actorRole: string;
+  createdAt: string;
+}
+
 export interface V6RuntimeSnapshot {
   auditLogs: AuditLog[];
   accessAttempts: V5AccessAttemptRuntimeEvent[];
@@ -123,6 +134,8 @@ export interface V6RuntimeSnapshot {
   sponsorLeadOptIns: SponsorLeadOptIn[];
   attendeePermissions: AttendeePermission[];
   runOfShowEvents: V6RunOfShowRuntimeEvent[];
+  /** Optional: snapshots written before the show clock existed, and the D1 diagnostic export, leave it out. */
+  showTimerEvents?: V6ShowTimerRuntimeEvent[];
   stageStreamStates: StageStreamState[];
   eventBackupRooms: EventBackupRoomRecord[];
   eventCodeHistory: SupersededCodeRecord[];
@@ -226,6 +239,9 @@ export interface RuntimeStore {
   appendRunOfShowEvent(event: V6RunOfShowRuntimeEvent): Promise<V6RunOfShowRuntimeEvent>;
   /** Every producer mark on one event's run of show, oldest first: the input to services/run-of-show/showProgress.ts. */
   listRunOfShowEvents(eventId: string): Promise<V6RunOfShowRuntimeEvent[]>;
+  appendShowTimerEvent(event: V6ShowTimerRuntimeEvent): Promise<V6ShowTimerRuntimeEvent>;
+  /** Every press on one event's show clock, oldest first: the input to services/run-of-show/showTimer.ts. */
+  listShowTimerEvents(eventId: string): Promise<V6ShowTimerRuntimeEvent[]>;
   /**
    * The Zoom meeting and Meet room a person typed in for this event (migration 0045). Kept apart
    * from the stage state on purpose: "Reset primary" rebuilds that row from defaults, and a meeting

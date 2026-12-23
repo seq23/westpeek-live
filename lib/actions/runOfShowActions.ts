@@ -1,9 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getWorkspaceActor, type WorkspaceActor } from "@/lib/auth/workspaceActor";
-import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
-import type { CrewAction } from "@/lib/auth/crewRolePermissions";
+import { requireShowControl } from "@/lib/actions/showControlAuth";
 import { updateEventRecord } from "@/services/events/eventRepository";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { V6RunOfShowRuntimeEvent } from "@/services/runtime/runtimeStore";
@@ -22,16 +20,6 @@ const MARKS: Record<string, V6RunOfShowRuntimeEvent["action"]> = {
 
 function clean(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
-}
-
-/** A signed-in workspace person, or owner/operator/crew whose role may take the action. */
-async function requireShowControl(eventId: string, action: CrewAction): Promise<WorkspaceActor> {
-  const actor = await getWorkspaceActor();
-  if (actor) return actor;
-  const auth = await requireLiveEventControlAccessForRequest(eventId, action);
-  if (!auth.ok) throw new Error(auth.error);
-  const role = auth.crewRole || auth.actorRole;
-  return { kind: "user", id: `crew:${role}`, label: role.replaceAll("_", " "), role };
 }
 
 async function revalidateShowSurfaces(eventId: string) {

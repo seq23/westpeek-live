@@ -1231,5 +1231,20 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "calls": "int",
       "updated_at": "text"
     }
+  },
+  "v6_show_timer_events": {
+    "file": "migrations-d1/0010_show_timer_events.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "event_id": "text",
+      "segment_id": "text",
+      "action": "text",
+      "reason": "text",
+      "actor_role": "text",
+      "created_at": "text"
+    }
   }
 };

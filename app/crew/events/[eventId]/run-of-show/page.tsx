@@ -3,6 +3,9 @@ import { IncidentLog } from "@/components/production/IncidentLog";
 import { SafeSection } from "@/components/system/SafeSection";
 import { crewRunOfShow, normalizeCrewEventId } from "@/lib/crew/crewBriefing";
 import { formatEventTime } from "@/lib/utils/format";
+import { ShowClockSection } from "@/components/run-of-show/ShowClockSection";
+import { ShowTimerLog } from "@/components/run-of-show/ShowTimerLog";
+import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { getEventShow, showTimezone, whoIsOn } from "@/services/run-of-show/eventShow";
 
@@ -22,8 +25,11 @@ export default async function CrewRunOfShowPage({ params }: { params: Promise<{ 
   const eventId = normalizeCrewEventId(resolvedParams.eventId);
   const show = await getEventShow(eventId);
   const timezone = showTimezone(eventId);
+  // The buttons show only for a role the server would let press them; the server asks again on every press.
+  const canControl = (await requireLiveEventControlAccessForRequest(resolvedParams.eventId, "advance_run_of_show").catch(() => ({ ok: false as const }))).ok;
   return (
     <CrewInstructionShell eventId={resolvedParams.eventId} active="run-of-show" eyebrow="Crew Run of Show" title="Crew run of show">
+      <div className="mb-6"><ShowClockSection eventId={resolvedParams.eventId} canControl={canControl} /></div>
       <section className="rounded-3xl bg-white p-6 shadow-sm" data-testid="crew-run-of-show" data-segments={show.total} data-current-segment={show.current?.segment.id || ""}>
         <h2 className="text-2xl font-black tracking-tight">Before the show</h2>
         <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-testid="crew-preshow-cues">
@@ -61,6 +67,7 @@ export default async function CrewRunOfShowPage({ params }: { params: Promise<{ 
           <p className="mt-4 rounded-2xl border border-dashed border-brand-line p-4 text-sm text-brand-muted" data-testid="crew-ros-empty">No segments on this event yet. The producer adds them in the workspace.</p>
         )}
       </section>
+      {canControl ? <SafeSection label="Show clock log" render={() => ShowTimerLog({ eventId: resolvedParams.eventId })} /> : null}
       <SafeSection label="Incident log" render={() => IncidentLog({ eventId })} />
     </CrewInstructionShell>
   );
