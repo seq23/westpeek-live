@@ -53,7 +53,7 @@ export async function HostPanel({ eventId, viewer: givenViewer, compact = false 
             </GatedForm>
           </div>
           <p className="mt-2 text-sm font-bold text-emerald-900">Send this to whoever is running the show. They get the host banner, go-live, end-the-show and every control for this event only.</p>
-          <p className="mt-1 text-xs text-emerald-900/80">The link prefills the crew gate; they still press Enter crew workspace. The link stays valid until this event's crew code is changed.</p>
+          <p className="mt-1 text-xs text-emerald-900/80">The link prefills the crew gate; they still press Enter crew workspace. The link stays valid until the crew code for this event is changed.</p>
         </div>
       ) : <p className="mt-4 text-sm text-slate-600" data-testid="host-link-none">{state.codeVersion ? `No active host link. The crew code was changed ${state.rotatedAt ? when(state.rotatedAt) : ""} by ${state.rotatedBy || "the owner"}; mint a new one to hand the show to someone.` : "No host link handed out yet. Until then the owner and the operator are the hosts."}</p>}
 
