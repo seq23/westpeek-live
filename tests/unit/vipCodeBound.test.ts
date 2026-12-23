@@ -32,12 +32,14 @@ describe("VIP is code-bound", () => {
 
   it("the event has a VIP code and typing it is what admits you", async () => {
     const code = await vipCodeFor(eventId);
-    expect(code).toBe("WPL-VIP-VIPROO");
+    // 22 Dec 2026: role codes are random server-issued secrets, no longer derived from the event name.
+    expect(code).toMatch(/^WPL-VIP-[A-Z0-9]{8}$/);
+    expect(code).not.toContain("VIPROO");
     const wrong = await redeemVipCode(eventId, "WPL-VIP-NOPE", { attendeeId: "att-1", name: "Cal" });
     expect(wrong.ok).toBe(false);
     expect(await isVip(eventId, "att-1")).toBe(false);
     // Case, spaces and dashes are forgiven, the way every other code is.
-    const right = await redeemVipCode(eventId, " wpl vip viproo ", { attendeeId: "att-1", name: "Cal" });
+    const right = await redeemVipCode(eventId, ` ${code.toLowerCase().replace(/-/g, " ")} `, { attendeeId: "att-1", name: "Cal" });
     expect(right.ok).toBe(true);
     expect(await isVip(eventId, "att-1")).toBe(true);
     expect((await vipStandingFor(eventId, "att-1"))?.source).toBe("entered_code");
