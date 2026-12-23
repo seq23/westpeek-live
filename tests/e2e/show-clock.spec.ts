@@ -188,12 +188,25 @@ async function createThreePartEvent(page: Page, name: string) {
   return new URL(page.url()).pathname.split("/")[2];
 }
 
+/**
+ * Stops the page's own clock, so an armed Next cannot lapse and the 5 s poll cannot fire however slow
+ * the runner is. Needs `page.clock.install()` before the first load. The jump fires the poll that was
+ * due once; waiting for its answer means no late copy of the clock can land in the middle of the test.
+ */
+async function freezeClock(page: Page) {
+  const now = await page.evaluate(() => Date.now());
+  const lastPoll = page.waitForResponse((response) => response.url().includes("/api/show/timer"));
+  await page.clock.pauseAt(now + 60_000);
+  await lastPoll;
+}
+
 test("two crew phones: one armed Next, the other moved the show, and the first confirm cannot skip a segment", async ({ page, browser }) => {
   test.setTimeout(180_000);
   const eventId = await createThreePartEvent(page, `Two Phones ${Date.now()}`);
 
   const contextA = await browser.newContext();
   const phoneA = await contextA.newPage();
+  await phoneA.clock.install();
   const clockA = await crewOnClock(phoneA, eventId);
   const contextB = await browser.newContext();
   const phoneB = await contextB.newPage();
@@ -206,25 +219,36 @@ test("two crew phones: one armed Next, the other moved the show, and the first c
   await expect(clockB).toHaveAttribute("data-status", "running");
   await expect(phoneB.getByTestId("show-clock-segment")).toHaveText("Welcome");
 
-  // Phone B arms; phone A arms on the same segment; phone B confirms at once: the show is on Main talk.
-  await phoneB.getByTestId("show-clock-advance").click();
+  // Phone A arms Next on Welcome with its clock stopped; phone B moves the show to Main talk.
+  await freezeClock(phoneA);
   await phoneA.getByTestId("show-clock-advance").click();
   await expect(phoneA.getByTestId("show-clock-advance-confirm")).toBeVisible();
+  await phoneB.getByTestId("show-clock-advance").click();
   await phoneB.getByTestId("show-clock-advance-confirm").click();
   await expect(phoneB.getByTestId("show-clock-segment")).toHaveText("Main talk");
 
   // Phone A's next look at the clock shows Main talk. Its armed Next is void: no confirm left to press.
+  await expect(phoneA.getByTestId("show-clock-advance-confirm")).toBeVisible();
   await phoneA.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await expect(phoneA.getByTestId("show-clock-segment")).toHaveText("Main talk");
   await expect(phoneA.getByTestId("show-clock-advance-confirm")).toHaveCount(0);
-  await expect(phoneA.getByTestId("show-clock-message")).toContainText(/moved on/i);
+  await expect(phoneA.getByTestId("show-clock-message")).toContainText("The show moved on while you were about to press");
 
-  // Nobody was skipped: the show is still on Main talk after phone A's lapse, and the log has one advance.
-  await phoneB.waitForTimeout(1_500);
+  // Again, but this time phone A confirms before it has looked: the server itself refuses the press.
+  await phoneA.getByTestId("show-clock-advance").click();
+  await phoneB.getByTestId("show-clock-advance").click();
+  await phoneB.getByTestId("show-clock-advance-confirm").click();
+  await expect(phoneB.getByTestId("show-clock-segment")).toHaveText("Q&A");
+  await expect(phoneA.getByTestId("show-clock-segment")).toHaveText("Main talk");
+  await phoneA.getByTestId("show-clock-advance-confirm").click();
+  await expect(phoneA.getByTestId("show-clock-message")).toContainText("The show has moved on. Refresh and look again.");
+  await expect(phoneA.getByTestId("show-clock-segment")).toHaveText("Q&A");
+
+  // Nobody was skipped: the show is still on Q&A, and the log has phone B's two advances and nothing of phone A's.
   await phoneB.reload();
-  await expect(phoneB.getByTestId("show-clock-segment")).toHaveText("Main talk");
-  await expect(phoneB.getByTestId("show-log-entry").filter({ hasText: "Moved on" })).toHaveCount(1);
-  await expect(phoneB.getByTestId("show-log-entry")).toHaveCount(2); // start, one advance
+  await expect(phoneB.getByTestId("show-clock-segment")).toHaveText("Q&A");
+  await expect(phoneB.getByTestId("show-log-entry").filter({ hasText: "Moved on" })).toHaveCount(2);
+  await expect(phoneB.getByTestId("show-log-entry")).toHaveCount(3); // start, two advances
 
   await contextA.close();
   await contextB.close();
