@@ -1,0 +1,62 @@
+name: Camera at 390 px
+
+# One browser test: an approved guest on a 390 px phone turns on the camera and the local video
+# tile renders (tests/e2e/camera-tile-390.spec.ts, Chromium's fake camera). It runs only when the
+# test, the stage controls or this file change, so it costs a few minutes on those PRs and nothing
+# on the rest. The full Playwright suite stays in "Browser suite" (post-merge, never a merge gate).
+on:
+  pull_request:
+    paths:
+      - "tests/e2e/camera-tile-390.spec.ts"
+      - "components/video/**"
+      - "playwright.config.ts"
+      - ".github/workflows/camera-390.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: camera-390-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  camera-390:
+    name: Camera tile at 390 px (fake camera)
+    # Pinned like browser-e2e.yml: ubuntu-latest became 26.04, which Playwright's browser install refuses.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: true
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium and its system libraries
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the 390 px camera test (production build, no LiveKit server)
+        run: npx playwright test tests/e2e/camera-tile-390.spec.ts --project=mobile-chromium --reporter=list,html
+
+      - name: Upload the report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: camera-390-report-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
