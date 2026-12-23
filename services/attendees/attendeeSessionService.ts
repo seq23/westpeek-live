@@ -1,3 +1,4 @@
+import { cookieSecure } from "@/lib/auth/cookieSecure";
 import { cookies } from "next/headers";
 import { randomId } from "@/lib/security/portableCrypto";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
@@ -43,7 +44,7 @@ export async function createAttendeeSession(profile: AttendeeProfile, options?: 
   (await cookies()).set(ATTENDEE_SESSION_COOKIE, cookieValue(session.eventId, session.sessionId), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     path: "/",
     maxAge: sessionMaxAgeSeconds(days),
   });

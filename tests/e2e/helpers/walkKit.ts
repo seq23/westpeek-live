@@ -225,7 +225,21 @@ async function inspectPage(page: Page, at: string, settings: WalkSettings, probl
   if (!heading.trim()) problem(at, "the page has no heading");
   if (body.trim().split(/\s+/).length <= 8) problem(at, "the page has hardly any words on it");
   const w = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
-  if (w.page > w.screen) problem(at, `scrolls sideways at ${settings.vpName}: page ${w.page} px, screen ${w.screen} px`);
+  if (w.page > w.screen) {
+    // Name the widest elements past the screen edge, so the finding says what to fix.
+    const wide = await page.evaluate((screen) => {
+      const out: string[] = [];
+      for (const el of Array.from(document.body.querySelectorAll("*"))) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > screen + 1) {
+          const cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
+          out.push(`${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}${cls ? `.${cls}` : ""} right=${Math.round(r.right)}`);
+        }
+      }
+      return out.slice(0, 4);
+    }, w.screen).catch(() => [] as string[]);
+    problem(at, `scrolls sideways at ${settings.vpName}: page ${w.page} px, screen ${w.screen} px; past the edge: ${wide.join(" | ") || "unknown"}`);
+  }
 }
 
 async function tapControls(page: Page, at: string, out: PersonaWalk, problem: (where: string, message: string) => void) {

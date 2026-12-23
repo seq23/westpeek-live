@@ -1,3 +1,4 @@
+import { cookieSecure } from "@/lib/auth/cookieSecure";
 import { cookies } from "next/headers";
 import { getAuthCookieName } from "@/lib/env";
 import type { AuthCookiePayload } from "./authTypes";
@@ -37,7 +38,7 @@ export async function setAuthCookie(payload: AuthCookiePayload) {
   (await cookies()).set(getAuthCookieName(), encodePayload(payload), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     path: "/",
     maxAge: ONE_WEEK_SECONDS,
   });

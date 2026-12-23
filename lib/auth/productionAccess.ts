@@ -1,3 +1,4 @@
+import { cookieSecure } from "@/lib/auth/cookieSecure";
 import type { V4CrewRole, V4SpecialGuestRole } from "@/types/v4";
 
 interface V5AccessCookieBase {
@@ -83,7 +84,7 @@ export async function readV5AccessCookie(value: string | undefined, secret: stri
 export function getV5CookieOptions(maxAgeSeconds: number) {
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     sameSite: "lax" as const,
     path: "/",
     maxAge: maxAgeSeconds,

@@ -172,13 +172,13 @@ export default defineConfig({
             name: "walk-chromium",
             testMatch: walkSpecs,
             retries: 0,
-            use: { ...devices["Desktop Chrome"], viewport: null, headless: headed ? false : undefined, launchOptions: { executablePath, args: walkChromiumArgs } },
+            use: { ...devices["Desktop Chrome"], headless: headed ? false : undefined, launchOptions: { executablePath, args: walkChromiumArgs } },
           },
           {
             name: "walk-webkit",
             testMatch: walkSpecs,
             retries: 0,
-            use: { ...devices["Desktop Safari"], viewport: null },
+            use: { ...devices["Desktop Safari"] },
           },
         ]
       : []),

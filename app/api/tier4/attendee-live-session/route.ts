@@ -1,3 +1,4 @@
+import { cookieSecure } from "@/lib/auth/cookieSecure";
 import { NextResponse } from "next/server";
 import { randomId } from "@/lib/security/portableCrypto";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
   response.cookies.set(ATTENDEE_SESSION_COOKIE, sessionCookieValue(eventId, session.sessionId), {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     path: "/",
     maxAge: 60 * 60,
   });

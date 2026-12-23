@@ -16,9 +16,9 @@ function LegalLinks({ compact = false }: { compact?: boolean }) {
 
   return (
     <nav className={base} aria-label="Legal and support links">
-      <Link prefetch={false} className="underline-offset-4 hover:underline" href="/privacy">Privacy</Link>
-      <Link prefetch={false} className="underline-offset-4 hover:underline" href="/terms">Terms</Link>
-      <a className="underline-offset-4 hover:underline" href={SUPPORT_EMAIL}>Support</a>
+      <Link prefetch={false} className="inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href="/privacy">Privacy</Link>
+      <Link prefetch={false} className="inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href="/terms">Terms</Link>
+      <a className="inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={SUPPORT_EMAIL}>Support</a>
     </nav>
   );
 }
@@ -32,11 +32,11 @@ export function LegalFooter({ variant = "standard", className = "" }: LegalFoote
         <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p>
             Powered by{" "}
-            <a className="font-bold text-brand-black underline-offset-4 hover:underline" href={WEST_PEEK_LIVE_URL}>
+            <a className="font-bold text-brand-black inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={WEST_PEEK_LIVE_URL}>
               West Peek Live
             </a>{" "}
             · Produced by{" "}
-            <a className="font-bold text-brand-black underline-offset-4 hover:underline" href={WEST_PEEK_PRODUCTIONS_URL}>
+            <a className="font-bold text-brand-black inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={WEST_PEEK_PRODUCTIONS_URL}>
               West Peek Productions
             </a>
           </p>
@@ -52,11 +52,11 @@ export function LegalFooter({ variant = "standard", className = "" }: LegalFoote
         <div className="mx-auto max-w-7xl rounded-3xl border border-brand-line bg-white p-5">
           <p>
             This virtual venue is powered by{" "}
-            <a className="font-bold text-brand-black underline-offset-4 hover:underline" href={WEST_PEEK_LIVE_URL}>
+            <a className="font-bold text-brand-black inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={WEST_PEEK_LIVE_URL}>
               West Peek Live
             </a>{" "}
             and produced by{" "}
-            <a className="font-bold text-brand-black underline-offset-4 hover:underline" href={WEST_PEEK_PRODUCTIONS_URL}>
+            <a className="font-bold text-brand-black inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={WEST_PEEK_PRODUCTIONS_URL}>
               West Peek Productions
             </a>
             .
@@ -73,11 +73,11 @@ export function LegalFooter({ variant = "standard", className = "" }: LegalFoote
         <div>
           <p className="font-bold text-brand-black">
             Powered by{" "}
-            <a className="underline-offset-4 hover:underline" href={WEST_PEEK_LIVE_URL}>
+            <a className="inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={WEST_PEEK_LIVE_URL}>
               West Peek Live
             </a>{" "}
             · Produced by{" "}
-            <a className="underline-offset-4 hover:underline" href={WEST_PEEK_PRODUCTIONS_URL}>
+            <a className="inline-flex min-h-[44px] items-center underline-offset-4 hover:underline" href={WEST_PEEK_PRODUCTIONS_URL}>
               West Peek Productions
             </a>
           </p>

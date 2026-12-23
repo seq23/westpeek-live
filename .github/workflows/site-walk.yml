@@ -29,7 +29,7 @@ concurrency:
 
 env:
   # seq23/seq-bin PR "journeys: scroll every page the walk reaches (SCROLL_JUMP) and watch it for errors (WALK_ERROR)".
-  SEQ_BIN_REF: 71d042f917559b32e538d0663ef9ef29ce1b8f2f
+  SEQ_BIN_REF: 49cd312e29668d6e0894d6cc0ea509e9f2a7c174
 
 jobs:
   walk:
@@ -48,6 +48,8 @@ jobs:
       WALK_VIEWPORT: ${{ matrix.viewport }}
       WALK_OUT: ${{ github.workspace }}/walk-out
       PLAYWRIGHT_DISABLE_VIDEO: "1"
+      # WebKit refuses a Secure cookie on http://localhost; see lib/auth/cookieSecure.ts. Chromium keeps the live setting.
+      WPL_WALK_HTTP_COOKIES: ${{ matrix.browser == 'webkit' && '1' || '' }}
     steps:
       - uses: actions/checkout@v5
 

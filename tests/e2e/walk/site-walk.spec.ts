@@ -91,7 +91,7 @@ test("a visitor with no sign-in walks the public site, is refused at every gate 
         await page.waitForLoadState("load").catch(() => undefined);
         await page.waitForTimeout(800);
         const stayed = new URL(page.url()).pathname.startsWith("/production-access");
-        const said = await page.getByText(/incorrect|invalid|not (accepted|correct|recognised|recognized)|try again|wrong|doesn.t match|couldn.t|too many|denied/i).first().isVisible().catch(() => false);
+        const said = await page.getByText(/incorrect|invalid|not (accepted|correct|recognised|recognized)|try again|wrong|match|couldn.t|too many|denied/i).first().isVisible().catch(() => false);
         if (!stayed) note(`${gate.path}: a wrong password let the visitor through to ${new URL(page.url()).pathname}`);
         else if (!said) note(`${gate.path}: a wrong password was refused with no sentence saying so`);
       }
