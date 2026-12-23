@@ -107,6 +107,19 @@ describe("nothing sends without two yeses", () => {
     expect(mails).toHaveLength(1);
   });
 
+  it("sends only the wording that was approved: another rung that is due stays silent", async () => {
+    await store.upsertRuntimeEvent(event({ sessions: [
+      { id: "one", title: "Welcome", room: "Main Stage", startAt: new Date(START).toISOString(), endAt: "2026-12-26T00:00:00.000Z", speakerIds: ["early"] },
+    ] }));
+    await guest("early", "speaker", "early@example.com");
+    await approve("attendee_start");
+    await switchOn();
+    await runReminders(at(15));
+    expect(to()).toEqual([]);
+    await runReminders(at(10));
+    expect(to()).toEqual(["ada@example.com"]);
+  });
+
   it("drops the yes when the words change", async () => {
     await switchOn();
     await store.setMilesApproval({ id: "attendee_start", textHash: "the-hash-of-older-words", approved: true, changedBy: "Owner", changedAt: at(9999).toISOString() });
@@ -272,6 +285,18 @@ describe("when something goes wrong", () => {
     await attendee("ada");
     await approve("attendee_start");
     await switchOn();
+  });
+
+  it("an email is claimed by one check only, and claimed again only after a failure, three times at most", async () => {
+    const claim = (createdAt: string) => store.claimMilesSend({ id: "send-claim", eventId: "winter-room", rung: LADDER[0].id, createdAt });
+    expect(await claim("2026-12-24T00:00:00.000Z")).toBe(true);
+    expect(await claim("2026-12-24T00:00:01.000Z")).toBe(false);
+    for (const attempts of [1, 2, 3]) {
+      await store.settleMilesSend({ id: "send-claim", status: "failed", reason: "503", updatedAt: "2026-12-24T00:01:00.000Z" });
+      expect(await claim("2026-12-24T00:02:00.000Z")).toBe(attempts < 3);
+    }
+    await store.settleMilesSend({ id: "send-claim", status: "sent", updatedAt: "2026-12-24T00:03:00.000Z" });
+    expect(await claim("2026-12-24T00:04:00.000Z")).toBe(false);
   });
 
   it("two checks at once send one email", async () => {
