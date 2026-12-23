@@ -1,0 +1,99 @@
+name: Site walk (scroll check and WALK_ERROR)
+
+# The full e2e walk of the site (tests/e2e/walk/site-walk.spec.ts), to the standard in
+# seq-bin's walk-scroll-standard: every page a person can reach, as each kind of person, on a phone
+# (390), a tablet (820), a desktop (1440) and a 320 px first screen, in Chromium and WebKit. It
+# fails on a console error, an uncaught error, a failed request, a same-site 4xx/5xx, a broken image,
+# a dead link, a layout shift over 0.1, a scroll jump or a covered control. The Mac never runs
+# browsers; this is where they run. The filmstrip (a screenshot per scroll step) and the videos are
+# uploaded as an artifact.
+#
+# The checks themselves are seq-bin's journeys-lib (walk-watch.mjs, scroll-check.mjs), checked out
+# at a pinned commit (SEQ_BIN_REF) so the walk is not changed under a PR. Move the pin on purpose.
+on:
+  pull_request:
+    paths:
+      - "app/**"
+      - "components/**"
+      - "tests/e2e/**"
+      - "playwright.config.ts"
+      - ".github/workflows/site-walk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-walk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # seq23/seq-bin PR "journeys: scroll every page the walk reaches (SCROLL_JUMP) and watch it for errors (WALK_ERROR)".
+  SEQ_BIN_REF: 71d042f917559b32e538d0663ef9ef29ce1b8f2f
+
+jobs:
+  walk:
+    name: Walk ${{ matrix.browser }} ${{ matrix.viewport }}
+    # Pinned like browser-e2e.yml: ubuntu-latest became 26.04, which Playwright's browser install refuses.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        viewport: [phone, tablet, desktop, small]
+    env:
+      CI: true
+      WALK_RUN: "1"
+      WALK_VIEWPORT: ${{ matrix.viewport }}
+      WALK_OUT: ${{ github.workspace }}/walk-out
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check out the shared walk checks (seq-bin journeys-lib) at the pinned commit
+        uses: actions/checkout@v5
+        with:
+          repository: seq23/seq-bin
+          ref: ${{ env.SEQ_BIN_REF }}
+          path: seq-bin
+          sparse-checkout: journeys-lib
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-walk-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the browsers and their system libraries
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Walk the site (production build, empty file store)
+        env:
+          SEQ_BIN_JOURNEYS_LIB: ${{ github.workspace }}/seq-bin/journeys-lib
+        run: npx playwright test tests/e2e/walk --project=walk-${{ matrix.browser }} --reporter=list,html
+
+      - name: Findings summary
+        if: always()
+        run: |
+          ls walk-out 2>/dev/null | wc -l
+          cat walk-out/walk-*.json 2>/dev/null | head -c 6000 || true
+
+      - name: Upload the filmstrip, videos and findings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmstrip-${{ matrix.browser }}-${{ matrix.viewport }}-${{ github.run_id }}
+          path: |
+            walk-out/
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: warn

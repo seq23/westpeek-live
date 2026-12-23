@@ -1,4 +1,5 @@
-import { devices, expect, test, type Browser, type Page } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import { phone, visibleLinks } from "./helpers/walkKit";
 import { gotoAndAssert, assertNoAppError } from "./helpers/assertNoAppError";
 import { asRegisteredAttendee } from "./helpers/persona";
 import { requiredDay1Default } from "./helpers/day1AccessDefaults";
@@ -26,9 +27,6 @@ const WIDTH = 390;
 const EVENT = "event-summit";
 const MAX_TAPS = 14;
 
-/** Links a click-through must not follow: they sign someone out, download a file or call the API. */
-const NEVER_TAP = /(^\/api\/)|logout|log-out|sign-?out|\.(pdf|ics|csv|zip|png|jpe?g|svg|xml|txt)(\?|$)/i;
-
 type Seen = { path: string; problems: string[] };
 
 function watchConsole(page: Page, into: string[]) {
@@ -41,23 +39,6 @@ function watchConsole(page: Page, into: string[]) {
     into.push(`console error: ${text.slice(0, 160)}`);
   });
 }
-
-/** The same-origin links a person can see on the page right now, as paths, in page order. */
-async function visibleLinks(page: Page, from: string) {
-  const hrefs = await page.locator("a[href]:visible").evaluateAll((links) => links.map((link) => link.getAttribute("href") || ""));
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const href of hrefs) {
-    if (!href || href.startsWith("#") || /^(mailto|tel|javascript):/i.test(href)) continue;
-    let url: URL;
-    try { url = new URL(href, page.url()); } catch { continue; }
-    if (url.origin !== new URL(page.url()).origin) continue;
-    const path = `${url.pathname}${url.search}`;
-    if (url.pathname === from || NEVER_TAP.test(path) || seen.has(path)) continue;
-    seen.add(path);
-    out.push(path);
-  }
-  return out;
 }
 
 /** What a person notices on the page they landed on. */
@@ -102,11 +83,6 @@ async function clickThrough(page: Page, start: string, prepare?: () => Promise<v
     tapped.push({ path, problems: [] });
   }
   return tapped;
-}
-
-async function phone(browser: Browser) {
-  const context = await browser.newContext({ ...devices["Pixel 5"], viewport: { width: WIDTH, height: 844 } });
-  return { context, page: await context.newPage() };
 }
 
 test("an attendee on a 390 px phone taps through the venue, page by page", async ({ browser }) => {
