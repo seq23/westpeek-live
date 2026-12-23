@@ -126,7 +126,7 @@ async function LaunchpadBody() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <LaunchpadCard title="Demo venue" href="/venue/demo/lobby" badge="demo">Walk the attendee&rsquo;s path end to end.</LaunchpadCard>
           <LaunchpadCard title="Demo crew console" href="/crew/events/event-summit" badge="demo">Practise the show-day controls on nobody.</LaunchpadCard>
-          <LaunchpadCard title="Operator packet" href="/operator-packet" badge="demo">How the doors, the roles and the codes fit together.</LaunchpadCard>
+          <LaunchpadCard title="Operator packet" href="/operator-packet-gone" badge="demo">How the doors, the roles and the codes fit together.</LaunchpadCard>
           <LaunchpadCard title="Test a crew login" href="/production-access/crew" badge="demo">See the gate exactly as hired crew see it.</LaunchpadCard>
           <LaunchpadCard title="Test a guest login" href="/production-access/special-guest" badge="demo">Speaker, sponsor, VIP, client — the same gate they get.</LaunchpadCard>
         </div>
