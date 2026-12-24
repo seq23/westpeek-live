@@ -94,7 +94,8 @@ function fixedDetails(facts: Facts): { text: string; link?: MilesLink } {
 }
 
 // In a Spanish answer the organizer's own words are marked as a quote, so they do not read as a half-translated sentence.
-const compose = (rows: Fact[], spanish: boolean) => rows.map((row) => `${spanish && row.asWritten ? "Del organizador: " : ""}${(spanish ? row.es : row.en).replace(/[.]$/, "")}`).join(". ") + ".";
+const spanishText = (row: Fact) => `${row.asWritten ? "Del organizador: " : ""}${row.es}`;
+const compose = (rows: Fact[], spanish: boolean) => rows.map((row) => (spanish ? spanishText(row) : row.en).replace(/[.]$/, "")).join(". ") + ".";
 
 function failure(result: Extract<FreeResult<unknown>, { ok: false }>, spanish: boolean): Outcome {
   if (result.why) console.warn(`[miles] typed answer held: ${result.why}`);
@@ -108,7 +109,7 @@ async function tryLane(lane: Lane, input: { eventId: string; role: string; quest
   if (question === undefined) return { kind: "down" };
   const rowText = (row: Fact) => (lane === "gm" ? row.masked! : row.en);
   const factsBlock = shown.map((row) => `${row.id}. ${rowText(row)}`).join("\n");
-  const everything = input.facts.rows.flatMap((row) => [row.en, row.es]).map((text) => text.replace(/[.]$/, "")).join(". ") + ".";
+  const everything = input.facts.rows.flatMap((row) => [row.en, spanishText(row)]).map((text) => text.replace(/[.]$/, "")).join(". ") + ".";
   const limits: MilesFreeLimits = { eventCalls: FREE_CALLS_PER_EVENT, daySince: input.now.toISOString().slice(0, 10), dayCalls: FREE_CALLS_PER_DAY, dayNeurons: lane === "cf" ? FREE_NEURONS_PER_DAY : 0, neuronsPerInputToken: WORKERS_NEURONS.input, neuronsPerOutputToken: WORKERS_NEURONS.output };
   const through = <T>(prompt: ModelPrompt, read: (text: string) => { value: T; reply?: string }) =>
     askFreeModel({ eventId: input.eventId, lane, inputTokens: tokensFor(prompt), outputTokens: prompt.outputTokens, limits, facts: everything }, () => LANES[lane].call(prompt), read, input.now);
