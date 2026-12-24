@@ -374,7 +374,6 @@ guest gets the event's main details, the join link and a person instead.
   **Settings** show the caps, what was spent this month, and **Stop Miles's AI**. Anyone on shift can
   press stop, and typed answers end with the next question; only the owner or signed-in staff can
   allow it again. The buttons and the show timers keep working either way.
-
 - **Forgetting a client:** an owner can delete what Miles remembers about one client, from **Owner Console**, then **What Miles remembers**. It asks you to confirm, and it deletes that client's memory only.
 
 ### Reminders and the morning report

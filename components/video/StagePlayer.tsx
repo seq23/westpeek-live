@@ -101,8 +101,9 @@ export function StagePlayer({ initialState, eventId, eventName, stageId = "main-
         if (!cancelled && json.ok) { setState(json.state); notifyServerBuildId(json.buildId); }
       } catch {}
     });
-    void polling.run();
-    const interval = window.setInterval(polling.run, 10_000);
+    const hydrate = polling.run;
+    void hydrate();
+    const interval = window.setInterval(hydrate, 10_000);
     return () => { cancelled = true; polling.stop(); window.clearInterval(interval); };
   }, [eventId, stageId, backendViewer, refreshTick]);
 
