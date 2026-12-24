@@ -1,0 +1,21 @@
+name: tmp Miles mutation proof
+
+on:
+  push:
+    branches: [tmp/miles-mutations]
+
+permissions:
+  contents: read
+
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: python3 scripts/tmp-miles-mutate.py
