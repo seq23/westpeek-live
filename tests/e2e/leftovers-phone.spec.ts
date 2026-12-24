@@ -13,6 +13,8 @@ test.skip(isDeployedBrowserRun(), "local runtime-store journey");
 
 const WIDTHS = [320, 390];
 const EVENT = "demo";
+/** The id the venue links with: "demo" is an alias for this event. */
+const VENUE_EVENT = "event-summit";
 
 /** Look at one screen at both widths. `part` is the piece of the page this work added. */
 async function onPhones(page: Page, name: string, part: string, ownControls = true) {
@@ -48,26 +50,26 @@ test("an emailed return link says what happened to it", async ({ page }) => {
 });
 
 test("a session page sends a question to Help", async ({ page }) => {
-  await asRegisteredAttendee(page, EVENT);
-  await gotoAndAssert(page, `/venue/${EVENT}/sessions`);
-  const first = await page.locator(`a[href^="/venue/${EVENT}/sessions/"]`).first().getAttribute("href");
+  await asRegisteredAttendee(page, VENUE_EVENT);
+  await gotoAndAssert(page, `/venue/${VENUE_EVENT}/sessions`);
+  const first = await page.locator(`a[href^="/venue/${VENUE_EVENT}/sessions/"]`).first().getAttribute("href");
   expect(first, "the event lists at least one session").toBeTruthy();
   await gotoAndAssert(page, first!);
   await onPhones(page, "session-questions", '[data-testid="session-questions"]');
   await page.getByTestId("session-questions").getByRole("link", { name: "Open Help" }).click();
-  await expect(page).toHaveURL(new RegExp(`/venue/${EVENT}/help`));
+  await expect(page).toHaveURL(new RegExp(`/venue/${VENUE_EVENT}/help`));
 });
 
 test("a sponsor sees their own leads and report screens", async ({ page }) => {
   await grantSpecialGuestAccess(page, "sponsor", EVENT);
   await gotoAndAssert(page, `/sponsor/events/${EVENT}`);
   const form = page.getByTestId("guest-identity-form");
-  if (await form.isVisible()) {
-    await page.getByTestId("guest-name").fill("TEST Phone Sponsor");
-    await page.getByTestId("guest-company").fill("TEST Co");
-    await page.getByTestId("guest-identity-submit").click();
-    await page.waitForLoadState("load");
-  }
+  await expect(form).toBeVisible();
+  await page.getByTestId("guest-name").fill("TEST Phone Sponsor");
+  await page.getByTestId("guest-company").fill("TEST Co");
+  await page.getByTestId("guest-identity-submit").click();
+  // The name is saved by the form's own round trip; leaving before it lands drops it.
+  await expect(form).toBeHidden();
   await gotoAndAssert(page, `/sponsor/events/${EVENT}/leads`);
   await expect(page.getByRole("heading", { name: /opted in at your booth/ })).toBeVisible();
   await onPhones(page, "sponsor-leads", "main");

@@ -42,6 +42,10 @@ function objectsDeclaredBySql(): Map<string, string> {
   return out;
 }
 
+/** The counts come from migrations-d1 itself, so adding a migration never means editing a number here. */
+const migrationFiles = () => fs.readdirSync("migrations-d1").filter((f) => /^\d{4}_.*\.sql$/.test(f)).length;
+const tableCount = () => Array.from(objectsDeclaredBySql().keys()).filter((key) => !key.includes(".")).length;
+
 describe("the runtime migration map cannot be forgotten", () => {
   it("is exactly every table and column migrations-d1 declares, pointing at the right file", () => {
     const declared = objectsDeclaredBySql();
@@ -62,13 +66,13 @@ describe("the runtime migration map cannot be forgotten", () => {
     // The incident log's columns (30 Oct 2026) point at the file that adds them, so an unapplied 0007 is named.
     for (const column of ["source", "reported_by", "updated_at", "resolved_at"]) expect(RUNTIME_TABLE_MIGRATIONS[`v6_incident_events.${column}`]).toBe("migrations-d1/0007_incident_log_and_show_marks.sql");
     expect(RUNTIME_TABLE_MIGRATIONS["v6_incident_events.severity"]).toBe("migrations-d1/0006_events_audit_auth.sql");
-    expect(Object.keys(D1_SCHEMA)).toHaveLength(74);
+    expect(Object.keys(D1_SCHEMA)).toHaveLength(tableCount());
   });
 
   it("the generated manifest is current and the schema validator passes with its count", () => {
     expect(run("scripts/generate_d1_schema_manifest.mjs", ["--check"])).toMatchObject({ code: 0 });
     const { code, output } = run("scripts/validate_d1_schema_parity.js");
-    expect(output).toMatch(/validate_d1_schema_parity: PASS — \d+ checks: 14 migration files, 74 tables, \d+ columns/);
+    expect(output).toMatch(new RegExp(`validate_d1_schema_parity: PASS — \\d+ checks: ${migrationFiles()} migration files, ${tableCount()} tables, \\d+ columns`));
     expect(code).toBe(0);
   });
 
