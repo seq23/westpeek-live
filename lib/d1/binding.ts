@@ -88,7 +88,7 @@ export function setAssetsBucketForTests(bucket: R2BucketLike | undefined) {
 
 /** The Workers AI binding (`AI` in wrangler.jsonc), as far as this app uses it: one text model call. */
 export interface WorkersAiLike {
-  run(model: string, inputs: { messages: Array<{ role: "system" | "user"; content: string }>; max_tokens?: number; temperature?: number }): Promise<unknown>;
+  run(model: string, inputs: { messages: Array<{ role: "system" | "user"; content: string }>; max_tokens?: number; temperature?: number; response_format?: unknown }): Promise<unknown>;
 }
 
 let testAi: { inWorker: boolean; binding?: WorkersAiLike } | undefined;

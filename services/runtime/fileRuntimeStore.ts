@@ -1,4 +1,4 @@
-import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesTemplateApproval } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesChat, MilesChatLimits, MilesFreeLimits, MilesAlert, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesTemplateApproval } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import type { AuditLog } from "@/types/core";
 import type { V4AnalyticsEvent, V4RoomFallbackState } from "@/types/v4";
@@ -316,6 +316,45 @@ export class FileRuntimeStore implements RuntimeStore {
     snapshot.milesAiCalls = [...calls, { ...call, inputTokens: 0, outputTokens: 0, status: "reserved" }];
     this.write(snapshot);
     return true;
+  }
+
+  async reserveMilesFreeCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "inputTokens" | "outputTokens" | "createdAt">, limits: MilesFreeLimits) {
+    const settings = await this.getMilesAiSettings();
+    const snapshot = this.read();
+    const calls = snapshot.milesAiCalls || [];
+    const free = calls.filter((item) => item.id.startsWith("miles-free-"));
+    const today = free.filter((item) => item.createdAt >= limits.daySince);
+    const neurons = (item: Pick<MilesAiCall, "inputTokens" | "outputTokens">) => item.inputTokens * limits.neuronsPerInputToken + item.outputTokens * limits.neuronsPerOutputToken;
+    if (settings.stopped) return false;
+    if (free.filter((item) => item.eventId === call.eventId).length >= limits.eventCalls || today.length >= limits.dayCalls) return false;
+    if (limits.dayNeurons && today.filter((item) => item.id.startsWith("miles-free-cf-")).reduce((sum, item) => sum + neurons(item), neurons(call)) > limits.dayNeurons) return false;
+    snapshot.milesAiCalls = [...calls, { ...call, cost: 0, status: "reserved" }];
+    this.write(snapshot);
+    return true;
+  }
+
+  async claimMilesChat(chat: MilesChat, limits: MilesChatLimits) {
+    const snapshot = this.read();
+    const chats = snapshot.milesChats || [];
+    const count = (match: (item: MilesChat) => boolean, since: string) => chats.filter((item) => item.createdAt >= since && match(item)).length;
+    const mine = (item: MilesChat) => item.askerKey === chat.askerKey;
+    if (count(mine, limits.minuteSince) >= limits.perMinute || count(mine, limits.daySince) >= limits.askerPerDay) return false;
+    if (chat.addressKey && count((item) => item.addressKey === chat.addressKey, limits.daySince) >= limits.addressPerDay) return false;
+    snapshot.milesChats = [...chats, chat];
+    this.write(snapshot);
+    return true;
+  }
+
+  async finishMilesChat(chat: Pick<MilesChat, "id" | "reply" | "outcome" | "model" | "ms">) {
+    const snapshot = this.read();
+    const found = (snapshot.milesChats || []).find((item) => item.id === chat.id);
+    if (!found) return;
+    Object.assign(found, chat);
+    this.write(snapshot);
+  }
+
+  async listMilesChats(eventId: string, limit: number) {
+    return (this.read().milesChats || []).filter((item) => item.eventId === eventId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
   }
 
   async settleMilesAiCall(call: Pick<MilesAiCall, "id" | "cost" | "inputTokens" | "outputTokens" | "settledAt"> & { status: "done" | "failed" }) {

@@ -1,3 +1,5 @@
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
+import { SafeSection } from "@/components/system/SafeSection";
 import { SpeakerPortalShell } from "@/components/speakers/SpeakerPortalShell";
 import { SpeakerPortalHome } from "@/components/speakers/SpeakerPortalHome";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
@@ -14,5 +16,5 @@ export default async function SpeakerEventPage({ params, searchParams }: { param
   const viewAs = await resolveViewAs(eventId, query?.viewAs, "speaker");
   const speaker = viewAs?.guest || await getCurrentGuestIdentity(eventId, "speaker");
   const stage = speaker ? await getSpeakerStageState(eventId, speaker.guestId) : undefined;
-  return <SpeakerPortalShell eventId={eventId} active="home" speaker={speaker} stage={stage} viewAs={viewAs}><SpeakerPortalHome eventId={eventId} speaker={speaker} error={query?.error} viewAs={viewAs?.guest.guestId} /></SpeakerPortalShell>;
+  return <SpeakerPortalShell eventId={eventId} active="home" speaker={speaker} stage={stage} viewAs={viewAs}><SpeakerPortalHome eventId={eventId} speaker={speaker} error={query?.error} viewAs={viewAs?.guest.guestId} /><div className="mt-6 empty:hidden"><SafeSection label="Miles" render={() => MilesConciergeSection({ eventId, surface: "speaker", preview: Boolean(viewAs) })} /></div></SpeakerPortalShell>;
 }

@@ -346,3 +346,41 @@ async function clientSlugOf(page: Page, eventId: string) {
   expect(slug, "the event's workspace links to its client portal").toBeTruthy();
   return slug!;
 }
+
+test("typed questions on a TEST event: the notice comes before the box, no model means a person, and a real event has no box", async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const asSponsor = async (eventId: string) => {
+    const context = await browser.newContext({ viewport: { width: 320, height: 800 } });
+    const sponsor = await context.newPage();
+    await grantSpecialGuestAccess(sponsor, "sponsor", eventId);
+    await gotoAndAssert(sponsor, `/sponsor/events/${eventId}`);
+    await sponsor.getByTestId("guest-name").fill("Dana Sponsor");
+    await sponsor.getByTestId("guest-company").fill("Acme Cloud");
+    await sponsor.getByTestId("guest-identity-submit").click();
+    await expect(sponsor.getByTestId("miles-concierge")).toBeVisible();
+    return { context, sponsor };
+  };
+
+  const real = await asSponsor(await createEvent(page, `Miles Real ${Date.now()}`, { daysAhead: 2 }));
+  await expect(real.sponsor.getByTestId("miles-button-person")).toBeVisible();
+  await expect(real.sponsor.getByTestId("miles-ask-form")).toHaveCount(0);
+  await real.context.close();
+
+  const test_ = await asSponsor(await createEvent(page, `TEST Miles Typed ${Date.now()}`, { daysAhead: 2 }));
+  const sponsor = test_.sponsor;
+  await expect(sponsor.getByTestId("miles-notice")).toContainText("Miles is an AI, not a person.");
+  await expect(sponsor.getByTestId("miles-notice")).toContainText("Google");
+  const box = sponsor.getByLabel("Ask Miles about this event");
+  await expect(box).toBeVisible();
+  await noSidewaysScroll(sponsor);
+  // This server has no model, which is the outage a guest must survive: a person, and no stuck button.
+  await expect(async () => {
+    await box.fill("Is there parking near the venue?");
+    await sponsor.getByTestId("miles-ask-send").click();
+    await expect(sponsor.getByTestId("miles-answer")).toContainText("sending this to a person", { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(sponsor.getByTestId("miles-ask").first()).toContainText("Is there parking near the venue?");
+  await expect(sponsor.getByTestId("miles-ask-send")).toHaveText("Ask");
+  await noSidewaysScroll(sponsor);
+  await test_.context.close();
+});

@@ -1,5 +1,6 @@
 import { CrewInstructionShell } from "@/components/crew/CrewInstructionShell";
 import { AsksPanel } from "@/components/miles/AsksPanel";
+import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
 import { IncidentLog } from "@/components/production/IncidentLog";
 import { SafeSection } from "@/components/system/SafeSection";
 import { crewRunOfShow, normalizeCrewEventId } from "@/lib/crew/crewBriefing";
@@ -32,6 +33,7 @@ export default async function CrewRunOfShowPage({ params }: { params: Promise<{ 
   return (
     <CrewInstructionShell eventId={resolvedParams.eventId} active="run-of-show" eyebrow="Crew Run of Show" title="Crew run of show">
       <div className="mb-6"><ShowClockSection eventId={resolvedParams.eventId} canControl={canControl} /></div>
+      <div className="mb-6 empty:hidden"><SafeSection label="Miles" render={() => MilesConciergeSection({ eventId: resolvedParams.eventId, surface: "crew", collapsed: true })} /></div>
       <section className="rounded-3xl bg-white p-6 shadow-sm" data-testid="crew-run-of-show" data-segments={show.total} data-current-segment={show.current?.segment.id || ""}>
         <h2 className="text-2xl font-black tracking-tight">Before the show</h2>
         <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2" data-testid="crew-preshow-cues">

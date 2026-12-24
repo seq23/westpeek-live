@@ -6,13 +6,18 @@ import { appUrl, ownerEmail } from "@/services/miles/notifyOwner";
 import { checkReply } from "@/services/miles/replyCheck";
 import { MILES_STANDING_LINE } from "@/services/miles/voice";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
-import type { MilesAiSettings } from "@/types/miles";
+import type { MilesAiSettings, MilesFreeLimits } from "@/types/miles";
 
 /**
- * The one door between Miles and any AI model. Nothing calls it yet: free-text answers are phase 6,
- * and until a migration makes the cap live, the cap in force is $0 and this door always says no.
+ * The one door between Miles and any AI model. Two routes through it:
  *
- * In order: the call is priced at the most it could cost; that amount is written to the ledger in the
+ * askFreeModel is what typed chat uses (chat.ts): free lanes only, a $0 ledger row, the same kill
+ * switch, a ceiling on calls per event and per day, and the same reply check.
+ *
+ * askModel is the paid route. Nothing calls it, and until a migration makes the cap live, the cap in
+ * force is $0 and it always says no.
+ *
+ * Paid, in order: the call is priced at the most it could cost; that amount is written to the ledger in the
  * same step that checks the kill switch, the event's cap and the month's cap; the model is asked; the
  * real cost replaces the reservation; the reply is checked (replyCheck.ts). Any "no" and any failure
  * means the caller uses the buttons, which need no model.
@@ -98,6 +103,59 @@ export async function askModel(ask: ModelAsk, call: () => Promise<ModelReply>, n
   }
   const verdict = checkReply(answer.text, ask.facts);
   return verdict.ok ? { ok: true, reply: answer.text.trim() } : { ok: false, reason: "blocked", why: verdict.why };
+}
+
+export interface FreeAsk {
+  eventId: string;
+  /** Which free lane: it names the ledger row, and only Workers AI ("cf") is counted in neurons. */
+  lane: "cf" | "gm";
+  /** An estimate of what the call reads, and the output limit passed to the model. */
+  inputTokens: number;
+  outputTokens: number;
+  limits: MilesFreeLimits;
+  facts: string;
+}
+export type FreeResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; reason: "stopped" | "limit" | "too_big" | "failed" | "blocked"; why?: string };
+
+/**
+ * `call` asks the model. `read` turns what it said into the caller's value and, when that value has
+ * words a person would see, hands them back as `reply`: they go out only past replyCheck.
+ */
+export async function askFreeModel<T>(ask: FreeAsk, call: () => Promise<ModelReply>, read: (text: string) => { value: T; reply?: string }, now = new Date()): Promise<FreeResult<T>> {
+  if (!ask.eventId || !count(ask.inputTokens) || !count(ask.outputTokens) || !ask.outputTokens || ask.inputTokens > MAX_INPUT_TOKENS || ask.outputTokens > MAX_OUTPUT_TOKENS) return { ok: false, reason: "too_big" };
+  const store = getRuntimeStore();
+  const id = randomId(`miles-free-${ask.lane}`);
+  try {
+    if (!(await store.reserveMilesFreeCall({ id, eventId: ask.eventId, month: utcMonth(now), inputTokens: ask.inputTokens, outputTokens: ask.outputTokens, createdAt: now.toISOString() }, ask.limits))) {
+      return { ok: false, reason: (await store.getMilesAiSettings())?.stopped === false ? "limit" : "stopped" };
+    }
+  } catch (error) {
+    console.error(`[miles] ledger unreadable, no model call: ${error instanceof Error ? error.message : String(error)}`);
+    return { ok: false, reason: "failed" };
+  }
+  const settle = (status: "done" | "failed", inputTokens: number, outputTokens: number) => store.settleMilesAiCall({ id, cost: 0, inputTokens, outputTokens, status, settledAt: new Date().toISOString() });
+  let value: T;
+  let reply: string | undefined;
+  try {
+    const answer = await call();
+    // No token count means nobody knows what it used, so the estimate stands.
+    const counted = count(answer.inputTokens) && count(answer.outputTokens) && answer.inputTokens > 0;
+    await settle("done", counted ? answer.inputTokens : ask.inputTokens, counted ? answer.outputTokens : ask.outputTokens);
+    ({ value, reply } = read(answer.text));
+    // Stop was pressed while the model was thinking: what it said is not used.
+    if ((await store.getMilesAiSettings())?.stopped !== false) return { ok: false, reason: "stopped" };
+  } catch (error) {
+    await settle("failed", ask.inputTokens, ask.outputTokens).catch(() => undefined);
+    console.error(`[miles] free model call failed: ${error instanceof Error ? error.message : String(error)}`);
+    return { ok: false, reason: "failed" };
+  }
+  if (reply !== undefined) {
+    const verdict = checkReply(reply, ask.facts);
+    if (!verdict.ok) return { ok: false, reason: "blocked", why: verdict.why };
+  }
+  return { ok: true, value };
 }
 
 type Scope = { eventId: string } | { month: string };
