@@ -13,6 +13,8 @@ on:
       - "components/**"
       - "tests/e2e/clickthrough-390.spec.ts"
       - "tests/e2e/how-miles-works.spec.ts"
+      - "tests/e2e/miles-rehearsal.spec.ts"
+      - "services/miles/**"
       - "tests/e2e/helpers/**"
       - "tests/e2e/poll-leaving.spec.ts"
       - "lib/ui/**"
@@ -83,6 +85,19 @@ jobs:
           name: how-miles-shots-${{ github.run_id }}
           path: test-results/how-miles-shots/
           retention-days: 14
+
+      # Last of the specs: it presses the Miles stop switch (and undoes it) on the shared file store.
+      - name: Miles rehearsal (one TEST show, everyone in their own window)
+        run: npx playwright test tests/e2e/miles-rehearsal.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Keep the rehearsal log, pictures and unsent morning report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: miles-rehearsal-${{ github.run_id }}
+          path: artifacts/miles-rehearsal/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload the report and traces
         if: failure()
