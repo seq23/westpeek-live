@@ -442,7 +442,9 @@ A read-only overview: approvals, assets, reports, run of show, timeline. Clients
 
 **You will only ever see one of those asks on a page.** There is one card, in one place, and it says the whole thing: what watching costs, what registering unlocks, and that it takes about fifteen seconds. The controls you cannot use yet are still there and still look usable. Press the chat box, Join queue, Raise your hand or Use the code and that one control explains the one thing it needs, then offers registration. Nothing else on the page asks a second time.
 
-**Your registration lasts 14 days on that device.** Leave and come back and you are still in. On a second device, open the same link and enter the email you used — nothing else to retype. Privileged standing does not travel that way: a VIP re-enters the VIP code on the new device, and the crew re-approves anyone who was on stage.
+**Your registration lasts 14 days on that device.** Leave and come back and you are still in. On a second device, open the same link and enter the email you used — nothing else to retype. Privileged standing does not travel that way: a VIP re-enters the VIP code on the new device, and the crew re-approves anyone who was on stage. A name, company or title holding a web address is refused.
+
+**Help form.** The form on the venue's Help page puts an ask on the crew's list. People who have not registered are limited: a few a minute from one address, and a shared ceiling per event.
 
 **In the venue:** Lobby · Stage · Sessions · Breakouts · Expo · Networking · People · Replay · Run of Show · Help. A **Now / Next strip** under the navigation says what is on and what follows, in your own clock, and it collapses if you would rather not see it. The navigation marks what is actually happening — a live stage, an open networking queue — and nothing where there is nothing.
 
@@ -564,6 +566,17 @@ These pages are editable by West Peek from the workspace, so an instruction fix 
 **How a request moves.** One row, five states, and only a person moves it: **requested** when the form arrives → **approved** when West Peek attaches a price and a scope and emails the client their link → **confirmed** when the client agrees → **paid** when West Peek records the settlement → or **declined**, with a reason. The instructions go out with the settlement, not before.
 
 **Payment is recorded by hand.** There is no card form and no provider connected; the client's page says plainly that payment is by bank transfer. One function in the app is the only thing that can write the paid state, and a validator fails the build if anything else tries — so a provider drops into that one seam later without touching the rest.
+
+### Spam on the request form
+
+- **Links are refused in the short fields.** A name, company or kind of event holding a web address or HTML is turned back with a plain line, and nothing is stored, mailed or drafted. Links are fine in the notes. A company may be named by its bare address ("Booking.com").
+- **A request without the bot check is read by Cloudflare's AI** (ad blockers often stop the check). If the AI calls it spam it is stored as declined, reason "spam (automatic)": no owner email, no draft event, no client. If it calls it real, is unsure or does not answer, the request goes through as usual. A real person with an ad blocker is never refused for that. Every request the bot check did not run on is marked **Not checked** in Requests, and when the AI did not call it real the owner email says **(not checked)** in its subject.
+- **One unchecked request a minute** from one address; a second gets the "busy" line.
+- **Spam fold.** On `/app/requests`, set-aside rows sit under a closed **Spam** fold. **Not spam, bring it back** returns the request and then makes the draft event and sends the email.
+
+### Putting a client away
+
+On `/app/clients`, **Archive** takes a client out of the lists and pickers; **Restore** in the archived fold brings it back as active. Nothing is deleted. A client with an event that is not archived cannot be archived: archive those events first.
 
 ---
 

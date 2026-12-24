@@ -4,7 +4,7 @@ import { setD1ForTests } from "@/lib/d1/binding";
 import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
 import { createInProcessRateLimiter, resetGateAttemptsForTests, setGateLimiterForTests } from "@/services/access/gateAttemptLimiter";
 import { appendRequestEventRecord } from "@/services/events/requestEventStore";
-import { admitEventRequest, REQUEST_EVENT_DAILY_CAPS, utcDayStart } from "@/services/events/requestEventAdmission";
+import { admitEventRequest, REQUEST_EVENT_DAILY_CAPS, UNCHECKED_GAP_MS, utcDayStart } from "@/services/events/requestEventAdmission";
 import { verifyTurnstile } from "@/lib/security/turnstile";
 import { sha256Hex } from "@/lib/security/portableCrypto";
 import type { RuntimeStore } from "@/services/runtime/runtimeStore";
@@ -72,6 +72,9 @@ async function submit(data: FormData) {
   throw new Error("action returned without redirecting");
 }
 
+/** Past the one-a-minute rule for requests without the bot check. */
+const nextMinute = () => vi.setSystemTime(Date.now() + UNCHECKED_GAP_MS + 1);
+
 const ORIGINAL_ENV = { ...process.env };
 let db: Awaited<ReturnType<typeof createTestD1>>;
 async function rows() {
@@ -87,6 +90,8 @@ async function seed(count: number, input: { ipHash: (i: number) => string; botCh
 }
 
 beforeEach(async () => {
+  // Only the clock is faked, at noon UTC so a minute's wait never crosses into another day.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T12:00:00.000Z") });
   db = await createTestD1();
   setD1ForTests(db.db);
   setRuntimeStoreForTests(undefined);
@@ -107,6 +112,7 @@ beforeEach(async () => {
 }, 30_000);
 
 afterEach(async () => {
+  vi.useRealTimers();
   setD1ForTests(undefined);
   setRuntimeStoreForTests(undefined);
   setGateLimiterForTests("unset");
@@ -160,10 +166,12 @@ describe("a forged token", () => {
 describe("no token (an ad blocker ate the widget): delivered, under the tight unchecked caps", () => {
   it("lets one address send 2, marked in the subject, and refuses the 3rd with nothing sent", async () => {
     expect(await submit(form())).toBe("/request-event?status=received");
+    nextMinute();
     expect(await submit(form(""))).toBe("/request-event?status=received");
+    nextMinute();
     expect(await submit(form())).toBe("/request-event?status=busy");
     expect(sendEmail).toHaveBeenCalledTimes(REQUEST_EVENT_DAILY_CAPS.perAddressUnchecked);
-    expect(sendEmail.mock.calls[0][0].subject).toBe("New West Peek Live event request (bot check not run): Smoke TEST");
+    expect(sendEmail.mock.calls[0][0].subject).toBe("New West Peek Live event request (not checked): Smoke TEST");
     expect(createEventRecord).toHaveBeenCalledTimes(REQUEST_EVENT_DAILY_CAPS.perAddressUnchecked);
     expect((await rows()).map((row) => row.bot_check)).toEqual(["unchecked", "unchecked"]);
     // Siteverify was never asked about an empty token.
@@ -185,7 +193,9 @@ describe("no token (an ad blocker ate the widget): delivered, under the tight un
   it("counts a caller with no address at all as one sender", async () => {
     callerIp = "";
     expect(await submit(form())).toBe("/request-event?status=received");
+    nextMinute();
     expect(await submit(form())).toBe("/request-event?status=received");
+    nextMinute();
     expect(await submit(form())).toBe("/request-event?status=busy");
   }, 30_000);
 });
@@ -195,10 +205,12 @@ describe("outages never count as a passed check", () => {
     it(`siteverify ${outage}: the request is unchecked, under the unchecked caps`, async () => {
       siteverify = outage;
       expect(await submit(form(GOOD))).toBe("/request-event?status=received");
+      nextMinute();
       expect(await submit(form(GOOD))).toBe("/request-event?status=received");
+      nextMinute();
       expect(await submit(form(GOOD))).toBe("/request-event?status=busy");
       expect((await rows()).map((row) => row.bot_check)).toEqual(["unchecked", "unchecked"]);
-      expect(sendEmail.mock.calls[0][0].subject).toContain("(bot check not run)");
+      expect(sendEmail.mock.calls[0][0].subject).toContain("(not checked)");
     }, 30_000);
   }
 
@@ -251,7 +263,9 @@ describe("the day is the UTC day", () => {
 
 describe("the owner's email", () => {
   it("shows what a stranger typed as text, never as markup", async () => {
-    expect(await submit(form(GOOD, `<img src=x onerror="alert(1)">Ada`))).toBe("/request-event?status=received");
+    const data = form(GOOD);
+    data.set("notes", `<img src=x onerror="alert(1)">Ada`);
+    expect(await submit(data)).toBe("/request-event?status=received");
     const html = sendEmail.mock.calls[0][0].html;
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;Ada");

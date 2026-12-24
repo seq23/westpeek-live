@@ -98,3 +98,8 @@ export function formatPrice(amountCents: number | undefined, currency = "USD") {
   const whole = amountCents / 100;
   return `${currency === "USD" ? "$" : `${currency} `}${whole.toLocaleString("en-US", { minimumFractionDigits: whole % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
+
+/** The decline reason of a request the spam check set aside, which is what puts it in the Spam fold. */
+export const SPAM_REASON = "spam (automatic)";
+
+export const isSetAsideAsSpam = (request: Pick<EventRequestRecord, "state" | "declineReason">) => request.state === "declined" && request.declineReason === SPAM_REASON;

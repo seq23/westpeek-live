@@ -15,6 +15,9 @@ import type { EventRequestBotCheck } from "@/types/eventRequest";
  *    its own much tighter caps rather than refused (her West Peek lead-form ruling);
  * 3. the day's caps, counted from the request rows themselves (UTC day): per address, and for the
  *    whole site. A count that cannot be read refuses.
+ * An unchecked request also waits a minute after the last unchecked one from that address: the scam
+ * of December 2026 came in pairs four seconds apart. (Two sent at the very same instant can both
+ * pass this count; the minute-limit of step 1 and the day's caps still hold.)
  */
 
 /** Per UTC day. A busy real day for West Peek is a handful of requests; these sit well above that. */
@@ -28,6 +31,8 @@ export const REQUEST_EVENT_DAILY_CAPS = {
   /** Unchecked requests from one address. Two lets a real person send a correction. */
   perAddressUnchecked: 2,
 } as const;
+
+export const UNCHECKED_GAP_MS = 60_000;
 
 /** Each refusal is a query value on /request-event, which says what happened and what to do instead. */
 export type RequestEventRefusal = "check" | "busy" | "paused";
@@ -48,7 +53,9 @@ export async function admitEventRequest(input: { ip?: string; turnstileToken: st
   if (verdict.outcome === "refused") return { admitted: false, status: "check", reason: `turnstile_${verdict.reason}` };
   const botCheck: EventRequestBotCheck = verdict.outcome === "passed" ? "passed" : "unchecked";
 
-  const since = utcDayStart(input.now ?? new Date());
+  const now = input.now ?? new Date();
+  const since = utcDayStart(now);
+  const lastMinute = new Date(now.getTime() - UNCHECKED_GAP_MS).toISOString();
   const requesterIpHash = input.ip ? await sha256Hex(input.ip) : undefined;
   try {
     const counts = await Promise.all([
@@ -57,11 +64,13 @@ export async function admitEventRequest(input: { ip?: string; turnstileToken: st
       countEventRequestsSince({ since, requesterIpHash: requesterIpHash ?? "no-address" }),
       botCheck === "unchecked" ? countEventRequestsSince({ since, botCheck: "unchecked" }) : Promise.resolve(0),
       botCheck === "unchecked" ? countEventRequestsSince({ since, requesterIpHash: requesterIpHash ?? "no-address", botCheck: "unchecked" }) : Promise.resolve(0),
+      botCheck === "unchecked" ? countEventRequestsSince({ since: lastMinute, requesterIpHash: requesterIpHash ?? "no-address", botCheck: "unchecked" }) : Promise.resolve(0),
     ]);
-    const [site, fromAddress, siteUnchecked, fromAddressUnchecked] = counts;
+    const [site, fromAddress, siteUnchecked, fromAddressUnchecked, justNow] = counts;
     if (site >= REQUEST_EVENT_DAILY_CAPS.site) return { admitted: false, status: "busy", reason: "site_daily_cap" };
     if (fromAddress >= REQUEST_EVENT_DAILY_CAPS.perAddress) return { admitted: false, status: "busy", reason: "address_daily_cap" };
     if (botCheck === "unchecked") {
+      if (justNow > 0) return { admitted: false, status: "busy", reason: "address_unchecked_too_soon" };
       if (siteUnchecked >= REQUEST_EVENT_DAILY_CAPS.siteUnchecked) return { admitted: false, status: "busy", reason: "site_unchecked_daily_cap" };
       if (fromAddressUnchecked >= REQUEST_EVENT_DAILY_CAPS.perAddressUnchecked) return { admitted: false, status: "busy", reason: "address_unchecked_daily_cap" };
     }

@@ -2,14 +2,13 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getEnv } from "@/lib/env";
 import { appendRequestEventRecord } from "@/services/events/requestEventStore";
 import { createAuditLog } from "@/services/audit/createAuditLog";
-import { sendEmail } from "@/services/email/emailService";
-import { escapeHtml } from "@/services/email/emailWorkflowTemplates";
-import { createEventRecord } from "@/services/events/eventRepository";
-import { attachEventToRequest } from "@/services/event-intake/eventRequestPipeline";
-import { budgetRangeLabel, isBudgetRange } from "@/types/eventRequest";
+import { markRequestAsSpam } from "@/services/event-intake/eventRequestPipeline";
+import { draftEventForRequest, emailOwnerAboutRequest } from "@/services/events/requestEventFollowUp";
+import { judgeEventRequest } from "@/services/events/requestSpamCheck";
+import { firstLinkField } from "@/lib/forms/linkFreeField";
+import { isBudgetRange } from "@/types/eventRequest";
 import { admitEventRequest } from "@/services/events/requestEventAdmission";
 import { requestIpHash } from "@/services/access/gateAttemptLimiter";
 import { TURNSTILE_RESPONSE_FIELD } from "@/lib/security/turnstile";
@@ -29,21 +28,15 @@ import { TURNSTILE_RESPONSE_FIELD } from "@/lib/security/turnstile";
  * destination confirmed the request. Storage confirming is enough. Email
  * confirming is enough. Neither confirming is a failure, and it is shown as
  * one, with an address the visitor can use instead.
+ *
+ * Against spam (December 2026): a link in the name, company or kind of event is refused before
+ * anything is written; a request without the bot check is stored and then read by the free model,
+ * and one it calls spam is set aside with no email, no draft event and no client.
  */
 
 function field(formData: FormData, key: string) {
   return String(formData.get(key) || "").trim();
 }
-
-function notificationRecipient() {
-  const env = getEnv();
-  if (env.EMAIL_REPLY_TO) return env.EMAIL_REPLY_TO;
-  const from = env.EMAIL_FROM || "";
-  const match = from.match(/<([^>]+)>/);
-  return match?.[1] || (from.includes("@") ? from : "");
-}
-
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export async function requestEventProduction(formData: FormData) {
   const name = field(formData, "name");
@@ -52,6 +45,10 @@ export async function requestEventProduction(formData: FormData) {
   // unrecognised value is a tampered form rather than a typo, and is refused the same way.
   const budgetRange = field(formData, "budgetRange");
   if (!name || !email || !email.includes("@") || !isBudgetRange(budgetRange)) redirect("/request-event?status=missing");
+
+  // A web address or markup in a short field is refused before anything is written, mailed or drafted.
+  const linkField = firstLinkField({ name, company: field(formData, "company"), eventType: field(formData, "eventType") });
+  if (linkField) redirect(`/request-event?status=link&field=${linkField}`);
 
   // Nothing is written or sent until the sender is counted and the bot check has had its say
   // (services/events/requestEventAdmission.ts): every request mails the owner and makes a draft event.
@@ -85,28 +82,24 @@ export async function requestEventProduction(formData: FormData) {
 
   const record = persisted.record;
 
-  // Besides the inbox record, a planned (LATER) draft event lands in the owner's
-  // workspace so the request is actionable without retyping it. This is a
-  // best-effort second destination: a failure here never changes the receipt
-  // decision, which stays with the inbox row and the delivered email.
-  let draftEventId: string | undefined;
-  try {
-    const draft = await createEventRecord({
-      name: `${record.company || name} — ${record.eventType || "event"} request`.slice(0, 120),
-      when: "later",
-      eventType: record.eventType?.toLowerCase().replace(/[^a-z0-9]+/g, "_") || "webinar",
-      clientName: record.company || undefined,
-      startAt: record.eventDate && !Number.isNaN(new Date(record.eventDate).getTime()) ? new Date(record.eventDate).toISOString() : undefined,
-      description: [record.audienceSize && `Audience: ${record.audienceSize}`, record.notes].filter(Boolean).join(" · ").slice(0, 240) || undefined,
-      source: "request",
-    }, { kind: "user", id: `request:${email}`, label: `${name} via /request-event`, role: "public_visitor" });
-    draftEventId = draft.id;
-    // Link the draft back to the request, so the instruction emails sent after payment carry THAT
-    // event's codes rather than a second event nobody created. Best effort like the draft itself.
-    await attachEventToRequest(record.id, draft.id).catch(() => undefined);
-  } catch (error) {
-    console.error(`request-event: draft event not created for ${record.id}: ${errorMessage(error)}`);
+  // Without the bot check the words are read before anybody is mailed. Set aside only when the row is
+  // stored and the model plainly says spam; anything else takes the same path as every request.
+  const verdict = unchecked && persisted.ok ? await judgeEventRequest(record) : undefined;
+  if (verdict === "spam" && (await markRequestAsSpam(record.id)).ok) {
+    await createAuditLog({
+      agencyId: "west-peek-productions",
+      actorUserId: "system",
+      actorRole: "system",
+      action: "request_event_set_aside_as_spam",
+      resourceType: "request_event_intake",
+      resourceId: record.id,
+      visibility: "internal_agency",
+    });
+    redirect("/request-event?status=received");
   }
+
+  // Besides the inbox record, a draft event lands in the owner's workspace (best effort).
+  const draftEventId = await draftEventForRequest(record);
 
   await createAuditLog({
     agencyId: "west-peek-productions",
@@ -140,59 +133,7 @@ export async function requestEventProduction(formData: FormData) {
     console.error(`request-event: intake not stored (${persisted.reason}) for ${record.id}`);
   }
 
-  // A "sent" result from the real provider is the only email outcome that
-  // counts. MockEmailProvider returns provider "mock" and discards the message,
-  // which is what happens whenever RESEND_API_KEY or EMAIL_FROM is unset on the
-  // Worker, and an unconfigured mailer must never look like a delivered one.
-  let emailDelivered = false;
-  const to = notificationRecipient();
-
-  if (to) {
-    try {
-      const result = await sendEmail({
-        to,
-        // An unchecked request came in without the bot check (most often an ad blocker); the owner sees that before opening it.
-        subject: `New West Peek Live event request${unchecked ? " (bot check not run)" : ""}: ${name.replace(/\s+/g, " ").slice(0, 120)}`,
-        replyTo: email,
-        // Every value here was typed by a stranger, so it is escaped before it becomes markup in the owner's inbox.
-        html: `<h1>New event request</h1>${[
-          ["Name", name],
-          ["Email", email],
-          ["Company", record.company || ""],
-          ["Event type", record.eventType || ""],
-          ["Date", record.eventDate || ""],
-          ["Audience", record.audienceSize || ""],
-          ["Budget", budgetRangeLabel(record.budgetRange)],
-          ["Notes", record.notes || ""],
-          ...(draftEventId ? [["Draft event", `${getEnv().NEXT_PUBLIC_APP_URL}/app/events/${draftEventId}`]] : []),
-        ].map(([label, value]) => `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`).join("")}`,
-        text: `New event request
-Name: ${name}
-Email: ${email}
-Company: ${record.company || ""}
-Event type: ${record.eventType || ""}
-Date: ${record.eventDate || ""}
-Audience: ${record.audienceSize || ""}
-Budget: ${budgetRangeLabel(record.budgetRange)}
-Notes: ${record.notes || ""}${draftEventId ? `
-Draft event: ${getEnv().NEXT_PUBLIC_APP_URL}/app/events/${draftEventId}` : ""}`,
-      });
-
-      emailDelivered = result.provider === "resend" && result.status === "sent";
-    } catch (error) {
-      await createAuditLog({
-        agencyId: "west-peek-productions",
-        actorUserId: "system",
-        actorRole: "system",
-        action: "request_event_notification_failed",
-        resourceType: "request_event_intake",
-        resourceId: record.id,
-        visibility: "internal_agency",
-        newValue: { reason: errorMessage(error) },
-      });
-      console.error(`request-event: notification failed for ${record.id}: ${errorMessage(error)}`);
-    }
-  }
+  const emailDelivered = await emailOwnerAboutRequest(record, { unchecked, notChecked: unchecked && verdict !== "real", draftEventId });
 
   // Storage confirmed, or the notification was genuinely delivered. Either is a
   // real destination. Neither is not.

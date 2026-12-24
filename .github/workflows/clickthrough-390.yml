@@ -12,6 +12,7 @@ on:
       - "app/**"
       - "components/**"
       - "tests/e2e/clickthrough-390.spec.ts"
+      - "tests/e2e/request-spam-phone.spec.ts"
       - "tests/e2e/helpers/**"
       - "playwright.config.ts"
       - ".github/workflows/clickthrough-390.yml"
@@ -54,6 +55,10 @@ jobs:
 
       - name: Run the 390 px click-through (production build, empty file store)
         run: npx playwright test tests/e2e/clickthrough-390.spec.ts --project=mobile-chromium --reporter=list,html
+
+      # Its own run: it puts a set-aside request into the file store, so it shares nothing with the walk above.
+      - name: Run the spam controls on a phone (320 and 390 px)
+        run: npx playwright test tests/e2e/request-spam-phone.spec.ts --project=mobile-chromium --reporter=list,html
 
       - name: Upload the report and traces
         if: failure()

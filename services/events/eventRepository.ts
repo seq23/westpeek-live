@@ -110,14 +110,17 @@ export function mintAccessCodes(): RuntimeAccessCodes {
  * the first six letters of the event's own name. One stem to remember, the role written in the
  * code. Two live events can want the same stem ("Sequoia's first Room" and "…second Room" both
  * give SEQUOI), so the stem is checked against every other non-archived event and takes the next
- * free digit — never two live events on one code.
+ * free digit — never two live events on one code. An archived event still holds its join code (the
+ * database keeps join codes unique across every row, and a restore brings it back), so that one
+ * stays taken.
  */
 export async function freeCodeStem(name: string, eventId: string, events?: RuntimeEventRecord[]): Promise<string> {
   const all = events || await getRuntimeStore().listRuntimeEvents().catch(() => [] as RuntimeEventRecord[]);
-  const others = all.filter((event) => event.id !== eventId && event.status !== "archived");
+  const others = all.filter((event) => event.id !== eventId);
   const takenKeys = new Set<string>();
   for (const event of others) {
     takenKeys.add(codeKey(event.joinCode));
+    if (event.status === "archived") continue;
     for (const code of Object.values(event.accessCodes || {})) takenKeys.add(codeKey(code));
   }
   const base = codeStem(name, eventId);
@@ -364,12 +367,12 @@ export async function createEventRecord(input: CreateEventInput, actor: Workspac
 async function resolveClientForEvent(input: CreateEventInput, actor: WorkspaceActor): Promise<RuntimeClientRecord | undefined> {
   if (input.clientId?.trim()) {
     const existing = await findClientRecord(input.clientId.trim());
-    if (existing) return existing;
+    if (existing) return backInUse(existing, actor);
   }
   const clientName = input.clientName?.trim();
   if (!clientName || clientName.toLowerCase() === "west peek") return undefined;
   const existingByName = (await listClientRecords()).find((client) => client.name.toLowerCase() === clientName.toLowerCase());
-  if (existingByName) return existingByName;
+  if (existingByName) return backInUse(existingByName, actor);
   return createClientRecord({ name: clientName }, actor);
 }
 
@@ -425,6 +428,9 @@ export async function archiveEventRecord(id: string, actor: WorkspaceActor) {
 export async function restoreEventRecord(id: string, actor: WorkspaceActor) {
   const event = await requireRuntimeEvent(id);
   if (event.status !== "archived") return event;
+  // An event that comes back brings its client back with it: an archived client never holds a working event.
+  const client = event.clientId ? await findClientRecord(event.clientId) : undefined;
+  if (client) await backInUse(client, actor);
   const restoredStatus: EventStatus = event.statusBeforeArchive && event.statusBeforeArchive !== "archived" ? event.statusBeforeArchive : "draft";
   const updated: RuntimeEventRecord = { ...event, status: restoredStatus, statusBeforeArchive: undefined, archivedAt: undefined, updatedAt: new Date().toISOString() };
   await getRuntimeStore().upsertRuntimeEvent(updated);
@@ -434,6 +440,41 @@ export async function restoreEventRecord(id: string, actor: WorkspaceActor) {
 }
 
 // Clients ---------------------------------------------------------------
+
+/**
+ * Archiving puts a client out of the working lists and pickers and deletes nothing. A client with an
+ * event that is not archived cannot be archived, and naming an archived client for an event (or
+ * restoring one of its events) restores it, so the two never disagree.
+ */
+async function setClientStatus(client: RuntimeClientRecord, status: RuntimeClientRecord["status"], actor: WorkspaceActor) {
+  const updated: RuntimeClientRecord = { ...client, status, updatedAt: new Date().toISOString() };
+  await getRuntimeStore().upsertRuntimeClient(updated);
+  await createAuditLog({ agencyId: "west-peek", clientId: updated.id, actorUserId: actor.id, actorRole: actor.role, action: status === "archived" ? "client_archived" : "client_restored", previousValue: client.status, newValue: status, resourceType: "client", resourceId: updated.id, visibility: "internal_agency" }).catch(() => undefined);
+  return updated;
+}
+
+async function requireClient(id: string) {
+  const client = await findClientRecord(id);
+  if (!client) throw new Error("That client no longer exists.");
+  return client;
+}
+
+/** Restore goes to active: the table keeps no earlier status. */
+async function backInUse(client: RuntimeClientRecord, actor: WorkspaceActor) {
+  return client.status === "archived" ? setClientStatus(client, "active", actor) : client;
+}
+
+export async function archiveClientRecord(id: string, actor: WorkspaceActor) {
+  const client = await requireClient(id);
+  if (client.status === "archived") return client;
+  const open = (await listEventRecords({ includeArchived: true })).filter((event) => event.status !== "archived" && (event.clientId === client.id || event.clientSlug === client.slug)).length;
+  if (open) throw new Error(`${client.name.slice(0, 60)} still has ${open === 1 ? "an event that is not archived. Archive it first." : `${open} events that are not archived. Archive them first.`}`);
+  return setClientStatus(client, "archived", actor);
+}
+
+export async function restoreClientRecord(id: string, actor: WorkspaceActor) {
+  return backInUse(await requireClient(id), actor);
+}
 
 export interface CreateClientInput {
   name: string;

@@ -8,6 +8,7 @@ import { createAuditLog } from "@/services/audit/createAuditLog";
 import { findEventRecord } from "@/services/events/eventRepository";
 import {
   approveEventRequest,
+  bringRequestBack,
   confirmEventRequestByToken,
   declineEventRequest,
   getEventRequest,
@@ -22,6 +23,7 @@ import {
   sendInstructionEmails,
   type InstructionRecipients,
 } from "@/services/event-intake/eventRequestEmails";
+import { draftEventForRequest, emailOwnerAboutRequest } from "@/services/events/requestEventFollowUp";
 
 /**
  * Moving a request along. Four actions, each of them something a person pressed.
@@ -159,6 +161,34 @@ export async function markRequestPaidAction(formData: FormData) {
   revalidatePath("/app/requests");
   revalidatePath("/app/email");
   back(`paid=${result.sent}&failed=${result.failed}`);
+}
+
+/**
+ * A request the spam check set aside turns out to be a person: back in the list, with the draft event
+ * and the email it missed. What could not be done is said on the page.
+ */
+export async function bringRequestBackAction(formData: FormData) {
+  const actorRole = await requireWestPeek();
+  const id = clean(formData.get("requestId"));
+  if (!id) return;
+  const restored = await bringRequestBack(id);
+  if (!restored.ok) back(`requestError=${encodeURIComponent(restored.reason)}`);
+
+  const draftEventId = restored.request.eventId || (await draftEventForRequest(restored.request));
+  const emailed = await emailOwnerAboutRequest(restored.request, { unchecked: true, draftEventId });
+  await createAuditLog({
+    agencyId: "west-peek-productions",
+    eventId: draftEventId,
+    actorUserId: actorRole,
+    actorRole,
+    action: "request_event_brought_back_from_spam",
+    resourceType: "request_event_intake",
+    resourceId: id,
+    visibility: "internal_agency",
+  });
+
+  revalidatePath("/app/requests");
+  back(`restored=1&draft=${draftEventId ? 1 : 0}&mail=${emailed ? 1 : 0}`);
 }
 
 /**

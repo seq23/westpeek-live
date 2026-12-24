@@ -39,7 +39,7 @@ const troubleshooting = [
   },
 ];
 
-export function VenueHelpCenter({ model }: { model: VirtualVenueModel }) {
+export function VenueHelpCenter({ model, helpOutcome }: { model: VirtualVenueModel; helpOutcome?: string }) {
   const eventId = model.eventId;
 
   return (
@@ -75,7 +75,7 @@ export function VenueHelpCenter({ model }: { model: VirtualVenueModel }) {
           ))}
         </div>
 
-        <SafeSection label="Help request" render={() => HelpRequestForm({ eventId: eventId, topics: model.helpTopics })} />
+        <SafeSection label="Help request" render={() => HelpRequestForm({ eventId: eventId, topics: model.helpTopics, outcome: helpOutcome })} />
       </div>
     </div>
   );

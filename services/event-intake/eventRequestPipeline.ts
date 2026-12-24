@@ -1,5 +1,5 @@
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
-import { BUDGET_RANGES, budgetRangeLabel, formatPrice, type EventRequestBotCheck, type EventRequestRecord, type EventRequestState, type SettlementMethod } from "@/types/eventRequest";
+import { BUDGET_RANGES, budgetRangeLabel, formatPrice, isSetAsideAsSpam, SPAM_REASON, type EventRequestBotCheck, type EventRequestRecord, type EventRequestState, type SettlementMethod } from "@/types/eventRequest";
 
 /**
  * Plan an event, end to end.
@@ -181,6 +181,26 @@ export async function declineEventRequest(input: { id: string; reason: string; d
   if (!reason) return { ok: false, reason: "Say why, so the client is told something rather than nothing." };
   const now = new Date().toISOString();
   return save({ ...request, state: "declined", declinedAt: now, declineReason: reason, approvedBy: request.approvedBy || input.declinedBy, updatedAt: now });
+}
+
+/**
+ * Set aside a request the spam check called spam. Not a decline somebody made: nobody is told, and it
+ * can be brought back (bringRequestBack). Only a request still waiting to be looked at can be.
+ */
+export async function markRequestAsSpam(id: string): Promise<PipelineResult> {
+  const request = await getEventRequest(id);
+  if (!request) return { ok: false, reason: "That request no longer exists." };
+  if (request.state !== "requested") return { ok: false, reason: "That request has already been looked at." };
+  const now = new Date().toISOString();
+  return save({ ...request, state: "declined", declinedAt: now, declineReason: SPAM_REASON, updatedAt: now });
+}
+
+/** It was a real person after all: back to waiting for a price. Only what the spam check set aside. */
+export async function bringRequestBack(id: string): Promise<PipelineResult> {
+  const request = await getEventRequest(id);
+  if (!request) return { ok: false, reason: "That request no longer exists." };
+  if (!isSetAsideAsSpam(request)) return { ok: false, reason: "That request is not in the spam fold, so there was nothing to bring back." };
+  return save({ ...request, state: "requested", declinedAt: undefined, declineReason: undefined, updatedAt: new Date().toISOString() });
 }
 
 /** Attach the draft event this request became, so the instruction links carry that event's codes. */
