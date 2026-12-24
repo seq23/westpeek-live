@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { gotoAndAssert } from "./helpers/assertNoAppError";
-import { loginAsOperator } from "./helpers/roleJourney";
+import { loginAsMasterOperator, loginAsOperator } from "./helpers/roleJourney";
 
 /**
  * The spam controls on a phone, 320 and 390 px: the request form holds back a link in a name, the
@@ -84,7 +84,8 @@ for (const width of [320, 390]) {
 
     test("a client can be archived and restored", async ({ page }) => {
       test.setTimeout(90_000);
-      await loginAsOperator(page, "/app/clients");
+      // The Clients page opens for the owner (and signed-in team members), not for the launchpad password.
+      await loginAsMasterOperator(page, "/app/clients");
       const name = `Smoke TEST client with a long name ${width} ${Date.now()}`;
       await page.getByLabel("Client name").fill(name);
       await page.getByTestId("create-client-submit").click();

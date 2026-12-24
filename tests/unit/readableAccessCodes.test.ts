@@ -75,8 +75,9 @@ describe("codes on a real event", () => {
     const all = await getRuntimeStore().listRuntimeEvents();
     const every = all.flatMap((event) => [event.joinCode, ...Object.values(event.accessCodes)].map((code) => code.toUpperCase()));
     expect(new Set(every).size).toBe(every.length);
-    // An archived event does not hold a stem hostage.
-    expect(await freeCodeStem("Sequoia's third Room", "new-id", all.map((event) => ({ ...event, status: "archived" as const })))).toBe("SEQUOI");
+    // An archived event keeps its join code: the database holds join codes unique across every row
+    // (migrations-d1/0003_runtime.sql), so handing that stem out again fails at the save.
+    expect(await freeCodeStem("Sequoia's third Room", "new-id", all.map((event) => ({ ...event, status: "archived" as const })))).toBe("SEQUOI3");
   });
 
   it("renaming an event leaves its codes alone; adopting is the explicit action", async () => {
