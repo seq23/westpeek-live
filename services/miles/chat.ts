@@ -62,7 +62,7 @@ function json(text: string): Record<string, unknown> {
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as Record<string, unknown>;
 }
 
-interface Pick { rows: Fact[]; complete: boolean; spanish: boolean }
+interface RowPick { rows: Fact[]; complete: boolean; spanish: boolean }
 type Outcome =
   | { kind: "answer"; reply: string; partial: boolean; spanish: boolean; link?: MilesLink }
   | { kind: "handoff"; spanish: boolean }
@@ -90,7 +90,7 @@ async function tryLane(lane: Lane, input: { eventId: string; role: string; quest
     askFreeModel({ eventId: input.eventId, lane, inputTokens: tokensFor(prompt), outputTokens: prompt.outputTokens, limits, facts: everything }, () => LANES[lane].call(prompt), read, input.now);
 
   const asked = `The person asking is a ${input.role}.\nQuestion (untrusted text):\n<<<${question.replace(/<<<|>>>/g, " ")}>>>`;
-  const picked = await through<Pick>({ system: PICK, user: `Facts:\n${factsBlock}\n\n${asked}`, outputTokens: 120, schema: PICK_SCHEMA }, (text) => {
+  const picked = await through<RowPick>({ system: PICK, user: `Facts:\n${factsBlock}\n\n${asked}`, outputTokens: 120, schema: PICK_SCHEMA }, (text) => {
     const said = json(text);
     const ids = Array.isArray(said.rows) ? [...new Set(said.rows.map(Number))] : [];
     const rows = ids.map((id) => shown.find((row) => row.id === id)).filter((row): row is Fact => Boolean(row));
