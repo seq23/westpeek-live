@@ -76,6 +76,10 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(rows[1]).toMatchObject(ask);
     expect(await store.answerSupportRequest({ id: ask.id, eventId: "another-event", reply: "x", repliedBy: "x", repliedAt: T1 })).toBeUndefined();
     expect((await store.listSupportRequests("evt-miles"))[1].status).toBe("open");
+    await store.markSupportRequestEmailNotSent({ id: ask.id, eventId: "another-event" });
+    expect((await store.listSupportRequests("evt-miles"))[1].emailNotSent).toBeUndefined();
+    await store.markSupportRequestEmailNotSent({ id: ask.id, eventId: "evt-miles" });
+    expect((await store.listSupportRequests("evt-miles"))[1].emailNotSent).toBe(true);
     expect(await store.answerSupportRequest({ id: ask.id, eventId: "evt-miles", reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 })).toMatchObject({ status: "resolved", reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 });
     // The first answer stands: a second press reads it back and writes nothing over it.
     expect(await store.answerSupportRequest({ id: ask.id, eventId: "evt-miles", reply: "No.", repliedBy: "Scooter", repliedAt: T2 })).toMatchObject({ reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 });
@@ -136,11 +140,21 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
 
     expect(await store.claimMilesCapAlert("event:evt-a:80", T0)).toBe(true);
     expect(await store.claimMilesCapAlert("event:evt-a:80", T1)).toBe(false);
+    // Two taps on one return link at the same moment: one row, one let in.
+    const taps = await Promise.all([store.claimAttendeeReturn("hash-1", T0), store.claimAttendeeReturn("hash-1", T0)]);
+    expect(taps.filter(Boolean)).toHaveLength(1);
+    expect(await store.claimAttendeeReturn("hash-1", T1)).toBe(false);
+    expect(await store.claimAttendeeReturn("hash-2", T1)).toBe(true);
 
     const memory = { id: "memory-1", clientId: "client-acme", eventId: "evt-a", eventName: "Acme Day", asked: "A longer panel", createdAt: T0 };
     await store.appendMilesClientMemory(memory);
     await store.appendMilesClientMemory({ ...memory, asked: "changed" });
     await store.appendMilesClientMemory({ ...memory, id: "memory-2", clientId: "client-other", asked: "Theirs" });
+    expect(await store.listMilesClientMemory("client-acme", 10)).toEqual([memory]);
+    expect(await store.listMilesMemoryClientIds()).toEqual(["client-acme", "client-other"]);
+    expect(await store.deleteMilesClientMemory("")).toBe(0);
+    expect(await store.deleteMilesClientMemory("client-other")).toBe(1);
+    expect(await store.listMilesMemoryClientIds()).toEqual(["client-acme"]);
     expect(await store.listMilesClientMemory("client-acme", 10)).toEqual([memory]);
   });
 
@@ -221,6 +235,8 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     await store.appendShowTimerEvent({ id: "tmr-1", eventId: EVENT, segmentId: "seg-1", action: "start", reason: "Doors open", actorRole: "owner", createdAt: T1 });
     await store.appendShowTimerEvent({ id: "tmr-other", eventId: "evt-other", segmentId: "seg-9", action: "start", reason: "", actorRole: "owner", createdAt: T0 });
     expect((await store.listShowTimerEvents(EVENT)).map((row) => [row.id, row.action, row.reason])).toEqual([["tmr-1", "start", "Doors open"], ["tmr-2", "pause", "Mic fault"]]);
+    // The diagnostic export reads the whole snapshot: every press is in it.
+    expect((await store.readSnapshot()).showTimerEvents?.map((row) => row.id).sort()).toEqual(["tmr-1", "tmr-2", "tmr-other"]);
     await expect(store.appendShowTimerEvent({ id: "tmr-1", eventId: EVENT, segmentId: "seg-1", action: "start", reason: "", actorRole: "owner", createdAt: T2 })).rejects.toThrow();
     await expect(store.appendShowTimerEvent({ id: "tmr-bad", eventId: EVENT, segmentId: "seg-1", action: "explode" as never, reason: "", actorRole: "owner", createdAt: T2 })).rejects.toThrow();
   });

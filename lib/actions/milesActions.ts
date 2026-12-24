@@ -3,6 +3,10 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
+import { getCrewViewer } from "@/lib/auth/crewViewer";
+import { getPublicStageStreamState } from "@/services/video/stageStreamStateService";
+import { VENUE_GATE_MESSAGE, venueGateFor } from "@/services/venue/venueStateGate";
+import type { RuntimeEventRecord } from "@/types/runtimeEvent";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
 import { hmacSha256Base64Url } from "@/lib/security/portableCrypto";
 import { crewRoleLabels } from "@/lib/auth/crewRolePermissions";
@@ -23,6 +27,17 @@ import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
 const DOWN = "I can't answer right now. Please email info@westpeek.ventures and a person will help.";
 
 export type MilesPressResult = Omit<Extract<MilesAnswer, { ok: true }>, "opened"> | { ok: false; error: string };
+
+/**
+ * The venue pages' own rule, held on the server: anyone can call an action straight, so a venue
+ * that is not open to the public (draft, ended, archived) answers nobody but its own host. A read
+ * that fails throws, and the caller saves nothing.
+ */
+async function venueNotOpen(event: RuntimeEventRecord): Promise<string | undefined> {
+  const [stage, actor, viewer] = await Promise.all([getPublicStageStreamState(event.id, "main-stage"), getWorkspaceActor(), getCrewViewer(event.id)]);
+  const gate = venueGateFor({ status: event.status, stageEnded: stage.streamStatus === "ENDED", isHost: Boolean(actor) || viewer.isHost });
+  return gate === "open" ? undefined : VENUE_GATE_MESSAGE[gate];
+}
 
 const SIGN_IN_FIRST = "I can only answer the people this page belongs to. Enter with your own link first.";
 
@@ -50,6 +65,9 @@ export async function askMilesAction(input: { eventId: string; surface: string; 
   try {
     const event = eventId.length <= 120 ? await ensureRuntimeEvent(eventId) : undefined;
     if (!event) return { ok: false, error: "I can't find this event." };
+    // Every other page asks for the person's own signed code; the venue is the public one.
+    const closed = surface === "venue" ? await venueNotOpen(event) : undefined;
+    if (closed) return { ok: false, error: closed };
     let asker = await resolveMilesAsker(eventId, surface);
     if (!asker && surface !== "venue") return { ok: false, error: SIGN_IN_FIRST };
     const requestHeaders = await headers();
@@ -79,6 +97,9 @@ export async function pressMilesAction(input: { eventId: string; surface: string
   try {
     const event = eventId.length <= 120 ? await ensureRuntimeEvent(eventId) : undefined;
     if (!event) return { ok: false, error: "I can't find this event." };
+    // Every other page asks for the person's own signed code; the venue is the public one.
+    const closed = surface === "venue" ? await venueNotOpen(event) : undefined;
+    if (closed) return { ok: false, error: closed };
     let asker = await resolveMilesAsker(eventId, surface);
     if (!asker && surface !== "venue") return { ok: false, error: SIGN_IN_FIRST };
     if (!asker || asker.role === "visitor") {

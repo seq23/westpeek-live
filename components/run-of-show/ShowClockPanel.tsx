@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { pressShowClockAction } from "@/lib/actions/showClockActions";
 import type { ShowClockSnapshot } from "@/services/run-of-show/showClockService";
 import { armStillValid, cueLevel, CUE_LABELS, formatCountdown, pressTarget, remainingNow, type CueLevel } from "@/services/run-of-show/showTimer";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 /**
  * The show clock on screen: a big countdown, the cue the speaker is owed, now and next, and (for
@@ -39,34 +40,38 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
   const [message, setMessage] = useState("");
   const pending = useRef<{ sig: string; key: string } | null>(null);
   const armTimer = useRef<number | undefined>(undefined);
+  const pollNow = useRef<() => Promise<void>>(async () => {});
 
-  const poll = useCallback(async () => {
+  const readClock = useCallback(async (signal: AbortSignal) => {
     try {
-      const response = await fetch(`/api/show/timer?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store" });
+      const response = await fetch(`/api/show/timer?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store", signal });
       const json = await response.json();
       if (!response.ok || !json.ok) throw new Error("not ok");
       setReceived({ snapshot: json.clock as ShowClockSnapshot, at: performance.now() });
       setStale(false);
     } catch {
-      setStale(true); // keep the last good copy and keep counting
+      if (!signal.aborted) setStale(true); // keep the last good copy and keep counting
     }
   }, [eventId]);
 
   useEffect(() => {
     const tick = window.setInterval(() => setNow(performance.now()), 250);
-    const interval = window.setInterval(poll, 5_000);
-    const wake = () => { if (document.visibilityState === "visible") void poll(); };
+    const polling = pagePoll(readClock);
+    pollNow.current = polling.run;
+    const interval = window.setInterval(polling.run, 5_000);
+    const wake = () => { if (document.visibilityState === "visible") void polling.run(); };
     window.addEventListener("online", wake);
     document.addEventListener("visibilitychange", wake);
-    void poll();
+    void polling.run();
     return () => {
+      polling.stop();
       window.clearInterval(tick);
       window.clearInterval(interval);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", wake);
       window.clearTimeout(armTimer.current);
     };
-  }, [poll]);
+  }, [readClock]);
 
   const snap = received?.snapshot;
   const remaining = snap ? remainingNow(snap, now - (received?.at ?? now)) : 0;
@@ -100,7 +105,7 @@ export function ShowClockPanel({ eventId, initial, canControl = false, tone = "c
       } else {
         pending.current = null;
         setMessage(result.error);
-        void poll();
+        void pollNow.current();
       }
     } catch {
       setMessage("No connection. That press was not confirmed: check the clock, then press again.");

@@ -8,6 +8,7 @@ import type { TrackReference } from "@livekit/components-core";
 import { RegisterPointOfUse } from "@/components/venue/RegisterPointOfUse";
 import type { MyNetworkingState } from "@/services/speed-networking/speedNetworkingService";
 import { SPEED_NETWORKING_CYCLE, SPEED_NETWORKING_PRIVACY_PROMISE } from "@/types/speedNetworking";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 type Snapshot = MyNetworkingState & { registered: boolean; attendeeId: string | null };
 
@@ -229,10 +230,10 @@ export function SpeedNetworkingLive({ eventId, initial, serverJoinForm = false, 
   const [touched, setTouched] = useState(false);
   // A poll that started before an action must not overwrite the action's answer: only the latest request applies.
   const seq = useRef(0);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (signal: AbortSignal) => {
     const mine = ++seq.current;
     try {
-      const response = await fetch(`/api/networking/mine?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store" });
+      const response = await fetch(`/api/networking/mine?eventId=${encodeURIComponent(eventId)}`, { cache: "no-store", signal });
       const json = await response.json();
       if (mine !== seq.current) return;
       if (json.ok) { setSnapshot(json); if (json.status !== initial.status) setTouched(true); }
@@ -251,10 +252,11 @@ export function SpeedNetworkingLive({ eventId, initial, serverJoinForm = false, 
   const aboutToChange = snapshot.status === "setup" || (snapshot.status === "matched" && (snapshot.match?.secondsLeft ?? Infinity) <= SPEED_NETWORKING_CYCLE.transitionWindowSeconds);
   const pollMs = aboutToChange ? SPEED_NETWORKING_CYCLE.transitionPollMs : SPEED_NETWORKING_CYCLE.idlePollMs;
   useEffect(() => {
-    const interval = window.setInterval(refresh, pollMs);
-    const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
+    const polling = pagePoll(refresh);
+    const interval = window.setInterval(polling.run, pollMs);
+    const onVisible = () => { if (document.visibilityState === "visible") void polling.run(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { polling.stop(); window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
   }, [refresh, pollMs]);
   return (
     <div className="space-y-4" data-testid="networking-live" data-networking-status={snapshot.registered ? snapshot.status : "unregistered"} data-queue-size={snapshot.queueSize} data-poll-ms={pollMs} data-setup-gap={snapshot.setupGapSeconds}>

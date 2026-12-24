@@ -48,6 +48,7 @@ export async function AsksPanel({ eventId, view }: { eventId: string; view: "wor
               <span className="font-semibold">{ask.ownerName || OWNER_NAMES[ask.owner || "host"]}</span>
               {ask.replyBy ? <> answers by {replyByLabel(ask.replyBy, zone)}{isLate(ask.replyBy) ? <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-800" data-testid="ask-late">late</span> : null}</> : " answers this"}
             </p>
+            {ask.emailNotSent ? <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="ask-not-emailed">The email to {ask.ownerName || OWNER_NAMES[ask.owner || "host"]} did not go. Tell them yourself.</p> : null}
             <AskReplyForm eventId={eventId} ticketId={ask.id} askName={view === "workspace"} />
           </li>
         ))}

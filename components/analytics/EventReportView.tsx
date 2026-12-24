@@ -1,4 +1,4 @@
-import type { EventReport } from "@/services/reports/eventReport";
+import { unsavedNote, type EventReport } from "@/services/reports/eventReport";
 
 const TIMING_LABEL = { on_time: "On time", late: "Late", skipped: "Skipped", not_timed: "Not timed", not_run: "Did not run" } as const;
 
@@ -9,6 +9,7 @@ const TIMING_LABEL = { on_time: "On time", late: "Late", skipped: "Skipped", not
 export function EventReportView({ report }: { report: EventReport }) {
   return (
     <div className="space-y-4" data-testid="event-report">
+      {report.unsaved ? <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-950" data-testid="report-incomplete">{unsavedNote(report.unsaved)}</p> : null}
       {report.sections.map((section) => (
         <section key={section.id} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" data-testid={`report-section-${section.id}`}>
           <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">{section.title}</p>

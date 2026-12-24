@@ -11,8 +11,11 @@ export function SessionRoomExperience({ model, session }: { model: VirtualVenueM
         <p className="mt-3 text-sm text-slate-500">Speakers: {session.speakerNames.join(", ") || "Event team"}</p>
       </section>
       <aside className="space-y-4">
-        <section className="rounded-3xl bg-white p-5"><h3 className="font-semibold">Q&A</h3><p className="mt-2 text-sm text-slate-600">Questions are collected and prepared for producer moderation.</p></section>
-        <section className="rounded-3xl bg-white p-5"><h3 className="font-semibold">Polls</h3><p className="mt-2 text-sm text-slate-600">Polls are available for session engagement.</p></section>
+        <section className="rounded-3xl bg-white p-5" data-testid="session-questions">
+          <h3 className="font-semibold">Questions</h3>
+          <p className="mt-2 text-sm text-slate-600">Have a question about this session? Open Help and tap Talk to a person. It goes to the event team.</p>
+          <a href={`/venue/${model.eventId}/help`} className="mt-3 flex min-h-11 items-center justify-center rounded-xl border-2 border-slate-900 px-4 text-sm font-semibold text-slate-950">Open Help</a>
+        </section>
         <a href={`/venue/${model.eventId}/lobby`} className="block rounded-xl bg-slate-950 px-4 py-3 text-center text-sm font-semibold text-white">Back to lobby</a>
       </aside>
     </div>

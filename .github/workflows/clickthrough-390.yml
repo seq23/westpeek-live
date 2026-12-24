@@ -1,8 +1,8 @@
 name: Click-through at 390 px
 
-# One browser test file: an attendee in the venue and the owner on the launchpad, on a 390 px phone,
+# Two browser test files. The first: an attendee in the venue and the owner on the launchpad, on a 390 px phone,
 # tap the links they can see, page by page, and each page they land on must render, not scroll
-# sideways and leave the console clean (tests/e2e/clickthrough-390.spec.ts). It runs only when the
+# sideways and leave the console clean (tests/e2e/clickthrough-390.spec.ts). The second leaves a page mid-poll (tests/e2e/poll-leaving.spec.ts). It runs only when the
 # test, the Playwright config or this file change, or by hand (workflow_dispatch), so it costs a few
 # minutes on those PRs and nothing on the rest. The full Playwright suite stays in "Browser suite"
 # (post-merge, never a merge gate).
@@ -14,6 +14,8 @@ on:
       - "tests/e2e/clickthrough-390.spec.ts"
       - "tests/e2e/how-miles-works.spec.ts"
       - "tests/e2e/helpers/**"
+      - "tests/e2e/poll-leaving.spec.ts"
+      - "lib/ui/**"
       - "playwright.config.ts"
       - ".github/workflows/clickthrough-390.yml"
   workflow_dispatch:
@@ -55,6 +57,21 @@ jobs:
 
       - name: Run the 390 px click-through (production build, empty file store)
         run: npx playwright test tests/e2e/clickthrough-390.spec.ts --project=mobile-chromium --reporter=list,html
+
+      - name: Leave a page mid-poll (the request is ours to stop)
+        run: npx playwright test tests/e2e/poll-leaving.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Leftover screens at 320 and 390 px (no sideways scroll, 44 px controls)
+        run: npx playwright test tests/e2e/leftovers-phone.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Upload the leftover screen pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leftovers-phone-${{ github.run_id }}
+          path: artifacts/leftovers-phone/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: How Miles works at 320, 390, 820 and 1280 px, light and dark
         run: npx playwright test tests/e2e/how-miles-works.spec.ts --project=mobile-chromium --reporter=list
