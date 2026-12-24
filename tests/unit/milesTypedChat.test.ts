@@ -123,6 +123,27 @@ describe("an answer", () => {
     expect(seen[1].user.split("Draft:\n")[1]).toContain("room Studio B");
   });
 
+  it("gives each room a row of its own, so a question about a room can name it", async () => {
+    pick = (facts) => ({ rows: [rowOf(facts, "Studio B is a room")], complete: true, language: "en" });
+    const answer = await ask("where is studio b");
+    expect(answer.ok && answer.reply).toMatch(/^Studio B is a room at this event, used for Founder panel/);
+  });
+
+  it("does not repeat a room that a chosen session already names", async () => {
+    pick = (facts) => ({ rows: [rowOf(facts, "Founder panel"), rowOf(facts, "Studio B is a room")], complete: true, language: "en" });
+    const answer = await ask("where is the founder panel?");
+    expect(answer.ok && answer.reply).toMatch(/room Studio B/);
+    expect(answer.ok && answer.reply).not.toContain("is a room at this event");
+  });
+
+  it("marks the organizer's own words as a quote inside a Spanish answer", async () => {
+    await store.upsertRuntimeEvent(event({ description: "Speakers plug in at the lectern." }));
+    resetOverlayForTests();
+    pick = (facts) => ({ rows: [rowOf(facts, "lectern")], complete: true, language: "es" });
+    const answer = await ask("¿dónde me conecto?");
+    expect(answer.ok && answer.reply).toBe("Del organizador: Speakers plug in at the lectern.");
+  });
+
   it("marks a speaker's own session, and quotes the event's description as written", async () => {
     const base = event();
     await store.upsertRuntimeEvent(event({ description: "Speakers plug in at the lectern.", sessions: [base.sessions[0], { ...base.sessions[1], speakerIds: ["guest-sp"], host: "Jordan Vale" }] }));
@@ -296,7 +317,8 @@ describe("the stop switch", () => {
     check = () => ({ ok: true });
     run.mockImplementationOnce(async () => {
       await store.setMilesAiStopped({ stopped: true, changedBy: "owner", changedAt: NOW.toISOString() });
-      return { response: JSON.stringify({ rows: [2], complete: true, language: "en" }), usage: { prompt_tokens: 1, completion_tokens: 1 } };
+      // An off-topic reading needs no second call, so only the check after the model returns can stop it.
+      return { response: JSON.stringify({ rows: [], complete: true, language: "en", offTopic: true }), usage: { prompt_tokens: 1, completion_tokens: 1 } };
     });
     const answer = await ask("where is the founder panel?");
     expect(answer.ok && answer.reply).toMatch(/^Typed answers are paused/);

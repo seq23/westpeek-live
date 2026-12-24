@@ -17,6 +17,12 @@ export interface Fact {
   link?: MilesLink;
   /** The asker's own session. */
   mine?: boolean;
+  /** The room a session row is held in, or the room a room row is about. */
+  room?: string;
+  /** A row that only names a room. */
+  roomRow?: boolean;
+  /** The organizer's own words, quoted as typed in whatever language they were written. */
+  asWritten?: boolean;
   /** Set on the rows a guest is shown when no model can answer; lower comes first. */
   detail?: number;
 }
@@ -84,6 +90,7 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
 
   const about: Array<Omit<Fact, "id">> = [];
   let coming = 0;
+  const rooms = new Map<string, string[]>();
   for (const { segment } of show.segments) {
     const title = clean(segment.title);
     if (!title) continue;
@@ -93,11 +100,13 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
     const room = clean(segment.room);
     const from = segment.startAt;
     const to = segment.endAt;
+    if (room) rooms.set(room, [...(rooms.get(room) || []), title]);
     const line = (values: { title: string; room: string; speakers: string[]; host: string }, spanish: boolean) => spanish
       ? [`${mine ? "Tu sesión, " : ""}${values.title}: ${dayEs(from, zone)}, de ${timeEs(from, zone)} a ${timeEs(to, zone)} ${tz}`, values.room && `sala ${values.room}`, values.speakers.length && `ponentes ${values.speakers.join(" y ")}`, values.host && `moderador o anfitrión ${values.host}`].filter(Boolean).join(", ")
       : [`${mine ? "Your session, " : ""}${values.title}: ${dayEn(from, zone)}, ${timeEn(from, zone)} to ${timeEn(to, zone)} ${tz}`, values.room && `room ${values.room}`, values.speakers.length && `speakers ${values.speakers.join(" and ")}`, values.host && `moderator or host ${values.host}`].filter(Boolean).join(", ");
     add({
       mine,
+      room,
       // The asker's own session, then the next few that have not ended.
       detail: over ? undefined : mine ? 1 : new Date(to).getTime() > now && (coming += 1) <= 4 ? 4 : undefined,
       en: line({ title, room, speakers, host }, false),
@@ -105,7 +114,20 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
       masked: line({ title: label(title, "S"), room: label(room, "R"), speakers: speakers.map((person) => label(person, "P")), host: label(host, "P") }, false),
     });
     // A session an organizer added has its title as its description: that is not a second fact.
-    for (const sentence of (segment.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter((text) => text && text !== title).slice(0, 4)) about.push({ en: `About ${title}: ${sentence}`, es: `Sobre ${title}: ${sentence}` });
+    for (const sentence of (segment.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter((text) => text && text !== title).slice(0, 4)) about.push({ en: `About ${title}: ${sentence}`, es: `Sobre ${title}: ${sentence}`, asWritten: true });
+  }
+
+  // "Where is Studio B" asks about a room, not a session: each room gets a row of its own that names it.
+  for (const [room, titles] of rooms) {
+    const shown = titles.slice(0, 2);
+    const more = titles.length > shown.length;
+    add({
+      room,
+      roomRow: true,
+      en: `${room} is a room at this event, used for ${shown.join(", ")}${more ? " and other sessions" : ""}`,
+      es: `${room} es una sala de este evento, donde se hace: ${shown.join(", ")}${more ? " y otras sesiones" : ""}`,
+      masked: `${label(room, "R")} is a room at this event, used for ${shown.map((title) => label(title, "S")).join(", ")}${more ? " and other sessions" : ""}`,
+    });
   }
 
   if (asker.role !== "speaker" && asker.role !== "crew") {
@@ -115,7 +137,7 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
   }
 
   // Free text has names nobody listed, so it goes to Workers AI only, never to Gemini.
-  for (const sentence of (event.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter(Boolean).slice(0, 20)) about.push({ detail: 5, en: sentence, es: sentence });
+  for (const sentence of (event.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter(Boolean).slice(0, 20)) about.push({ detail: 5, en: sentence, es: sentence, asWritten: true });
   for (const row of about) {
     if (rows.length >= 80 || rows.reduce((sum, item) => sum + item.en.length, 0) > 9_000) break;
     add(row);
