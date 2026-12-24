@@ -28,6 +28,9 @@ async function onPhones(page: Page, name: string, part: string, ownControls = tr
       controls.map((control) => ({ text: (control.textContent || control.getAttribute("name") || "").trim(), height: control.getBoundingClientRect().height })).filter((control) => control.height < 43.5));
     if (ownControls) expect(short, `${name} at ${width}: every control is at least 44 px`).toEqual([]);
     await page.screenshot({ path: `artifacts/leftovers-phone/${name}-${width}.png`, fullPage: true });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.screenshot({ path: `artifacts/leftovers-phone/${name}-${width}-dark.png`, fullPage: true });
+    await page.emulateMedia({ colorScheme: "light" });
   }
 }
 
