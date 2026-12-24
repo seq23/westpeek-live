@@ -28,9 +28,9 @@ export async function MilesMemoryScreen({ confirm, result }: { confirm?: string;
   return (
     <div className="space-y-4" data-testid="miles-memory">
       <h1 className="text-2xl font-black text-brand-black">What Miles remembers about clients</h1>
-      <p className="text-sm text-brand-muted">Miles keeps what a client asked for, so their next event does not start from nothing. Deleting removes that client's notes only.</p>
+      <p className="text-sm text-brand-muted">Miles keeps what a client asked for, so their next event does not start from nothing. Deleting removes that client&rsquo;s notes only.</p>
       {result && RESULTS[result] ? <p className="rounded-2xl border border-brand-line p-3 text-sm font-black" data-testid="miles-memory-result" data-result={result}>{RESULTS[result]}</p> : null}
-      {!clients ? <p className="rounded-2xl border border-brand-line p-3 text-sm" data-testid="miles-memory-unavailable">We could not read Miles's notes just now. Nothing was changed.</p> : null}
+      {!clients ? <p className="rounded-2xl border border-brand-line p-3 text-sm" data-testid="miles-memory-unavailable">We could not read Miles&rsquo;s notes just now. Nothing was changed.</p> : null}
       {clients && !clients.length ? <p className="rounded-2xl border border-brand-line p-3 text-sm" data-testid="miles-memory-empty">Miles remembers nothing about any client.</p> : null}
       {clients?.map((client) => (
         <section key={client.id} className="rounded-2xl border border-brand-line p-4" data-testid={`miles-memory-client-${client.id}`}>
