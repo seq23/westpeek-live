@@ -3,7 +3,7 @@
  * ("<url> due to access control checks."); Chromium reports it as ERR_ABORTED, which the seq-bin
  * watcher already ignores (run 51461897934: the production-access prefetch, WebKit tablet and 320).
  *
- * Next's own RSC prefetch (`?_rsc=<hash>`) is not ours to abort, so the walk excuses exactly that
+ * Next's own RSC prefetch (`?_rsc=<hash>`, or `&_rsc=` after a query) is not ours to abort, so the walk excuses exactly that
  * one shape, and only while a navigation of the page is under way (from its request until one
  * second after the main frame has committed). The same message on a page that is not
  * navigating stays a finding. A named entry in journeys.json could not say "only during a
@@ -12,7 +12,7 @@
 export const NAVIGATION_GRACE_MS = 1000;
 export const CANCELLED_PREFETCH = "RSC prefetch cancelled by a navigation (WebKit)";
 
-const PREFETCH_MESSAGE = /\?_rsc=[A-Za-z0-9]+ due to access control checks\.?$/;
+const PREFETCH_MESSAGE = /[?&]_rsc=[A-Za-z0-9]+ due to access control checks\.?$/;
 
 export type NavWindow = { startedAt: number | null; settledAt: number | null };
 export type FindingLike = { kind: string; message: string; allowedBy?: string };

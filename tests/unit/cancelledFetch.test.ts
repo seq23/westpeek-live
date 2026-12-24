@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { guardCancelledPrefetch, isCancelledPrefetch, CANCELLED_PREFETCH, NAVIGATION_GRACE_MS, type FindingLike } from "../e2e/helpers/cancelledFetch";
 
 const PREFETCH = "/localhost:3000/production-access?_rsc=7DNaBadpOh8QbdBh due to access control checks.";
+const PREFETCH_QUERY = "/localhost:3000/production-access/operator?next=%2Fapp%2Fowner&_rsc=7DNaBadpOh8QbdBh due to access control checks.";
 const POLL = "/localhost:3000/api/attendee-live/mine?eventId=event-summit&roomId=main-stage due to access control checks.";
 const finding = (message: string, kind = "pageerror"): FindingLike => ({ kind, message });
 
@@ -21,6 +22,7 @@ describe("which WebKit page errors a navigation explains", () => {
     expect(isCancelledPrefetch(finding(PREFETCH), 3001, settled)).toBe(false);
   });
   it("excuses nothing else: not the stage poll, not another kind, not another message", () => {
+    expect(isCancelledPrefetch(finding(PREFETCH_QUERY), 1500, during)).toBe(true);
     expect(isCancelledPrefetch(finding(POLL), 1500, during)).toBe(false);
     expect(isCancelledPrefetch(finding(PREFETCH, "console"), 1500, during)).toBe(false);
     expect(isCancelledPrefetch(finding("TypeError: undefined is not an object (evaluating 'a.b')"), 1500, during)).toBe(false);
