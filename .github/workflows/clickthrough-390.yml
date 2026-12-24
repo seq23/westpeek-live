@@ -12,6 +12,7 @@ on:
       - "app/**"
       - "components/**"
       - "tests/e2e/clickthrough-390.spec.ts"
+      - "tests/e2e/how-miles-works.spec.ts"
       - "tests/e2e/helpers/**"
       - "tests/e2e/poll-leaving.spec.ts"
       - "lib/ui/**"
@@ -70,6 +71,17 @@ jobs:
           name: leftovers-phone-${{ github.run_id }}
           path: artifacts/leftovers-phone/
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: How Miles works at 320, 390, 820 and 1280 px, light and dark
+        run: npx playwright test tests/e2e/how-miles-works.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Keep the pictures of How Miles works
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: how-miles-shots-${{ github.run_id }}
+          path: test-results/how-miles-shots/
           retention-days: 14
 
       - name: Upload the report and traces
