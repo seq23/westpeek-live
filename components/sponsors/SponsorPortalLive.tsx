@@ -3,6 +3,8 @@ import { GuestIdentityForm } from "@/components/guests/GuestIdentityForm";
 import { saveSponsorBoothAction } from "@/lib/actions/guestActions";
 import { findEventRecord } from "@/services/events/eventRepository";
 import { getSponsorBooth } from "@/services/guests/guestStateService";
+import { unsavedNote } from "@/services/reports/eventReport";
+import { sponsorNumbers } from "@/services/reports/sponsorNumbers";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { SpecialGuestProfile } from "@/types/specialGuest";
 import { MilesConciergeSection } from "@/components/miles/MilesConciergeSection";
@@ -23,9 +25,14 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
   const readOnly = Boolean(viewAs);
   const [event, booth] = await Promise.all([findEventRecord(eventId).catch(() => undefined), sponsor ? getSponsorBooth(eventId, sponsor.guestId) : Promise.resolve(undefined)]);
   // An attendee who switched "Hide me from the People directory" on is left out of sponsor lead views too.
-  const hidden = new Set((await getRuntimeStore().listAttendeeProfiles(eventId, 500).catch(() => [])).filter((profile) => profile.hiddenFromDirectory).map((profile) => profile.attendeeId));
-  const leads = sponsor && surface === "leads" ? ((await getRuntimeStore().readSnapshot().catch(() => undefined))?.sponsorLeadOptIns.filter((item) => item.eventId === eventId && item.sponsorBoothId === sponsor.guestId && !hidden.has(item.attendeeId)) || []) : [];
   const ended = event?.status === "ended" || event?.status === "replay_available" || event?.status === "archived";
+  // Who hid themselves must be known before any lead is listed or counted: unread means unread.
+  const profiles = await getRuntimeStore().listAttendeeProfiles(eventId, 500).catch(() => undefined);
+  const hidden = new Set((profiles || []).filter((profile) => profile.hiddenFromDirectory).map((profile) => profile.attendeeId));
+  const needsNumbers = sponsor && (surface === "leads" || (surface === "report" && ended));
+  const snapshot = needsNumbers && profiles ? await getRuntimeStore().readSnapshot().catch(() => undefined) : undefined;
+  const leads = snapshot && surface === "leads" ? snapshot.sponsorLeadOptIns.filter((item) => item.eventId === eventId && item.sponsorBoothId === sponsor?.guestId && !hidden.has(item.attendeeId)) : [];
+  const numbers = snapshot && sponsor && surface === "report" ? sponsorNumbers(snapshot, eventId, sponsor.guestId, hidden) : undefined;
   return (
     <main className="min-h-screen bg-brand-ash px-5 py-8 text-brand-black sm:px-8" data-view-as={viewAs?.guest.guestId}>
       <section className="mx-auto max-w-6xl space-y-6">
@@ -65,7 +72,7 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
         {sponsor && surface === "leads" ? (
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="sponsor-leads">
             <p className="text-xs font-black uppercase tracking-[0.3em] text-brand-orange">Leads</p>
-            <h2 className="mt-2 text-2xl font-black text-slate-950">{leads.length} attendee{leads.length === 1 ? "" : "s"} opted in at your booth</h2>
+            <h2 className="mt-2 text-2xl font-black text-slate-950">{snapshot ? `${leads.length} attendee${leads.length === 1 ? "" : "s"} opted in at your booth` : "We couldn\u2019t read your leads just now. Refresh in a moment."}</h2>
             {leads.length ? <ul className="mt-3 space-y-2 text-sm">{leads.map((lead) => <li key={lead.id} className="rounded-2xl bg-slate-50 p-3">Attendee {lead.attendeeId} · shared {lead.allowedFields.join(", ") || "contact"} · {<LocalTime iso={lead.createdAt} mode="datetime" />}</li>)}</ul> : <p className="mt-3 text-sm text-slate-600">No leads yet. They appear here when an attendee chooses to share their details at your booth{booth?.published ? "" : " — name your booth first so it is in the Expo"}.</p>}
           </section>
         ) : null}
@@ -81,8 +88,24 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
         {sponsor && surface === "report" ? (
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="sponsor-report">
             <p className="text-xs font-black uppercase tracking-[0.3em] text-brand-orange">Lead report</p>
-            <h2 className="mt-2 text-2xl font-black text-slate-950">{ended ? "The event has ended; your report is being prepared." : "The event has not ended yet, so there is no report to show."}</h2>
-            <p className="mt-2 text-sm text-slate-600">The report lists the opt-in leads from your booth and the booth&rsquo;s visits. Nothing is invented before then.</p>
+            {!ended ? (
+              <>
+                <h2 className="mt-2 text-2xl font-black text-slate-950">The event has not ended yet, so there is no report to show.</h2>
+                <p className="mt-2 text-sm text-slate-600">After the event, this page shows how many people shared their details at your booth and how often your booth page was opened.</p>
+              </>
+            ) : numbers ? (
+              <div data-testid="sponsor-numbers">
+                <h2 className="mt-2 text-2xl font-black text-slate-950">Your numbers from this event</h2>
+                <ul className="mt-3 space-y-2 text-base text-slate-900">
+                  <li>{numbers.leads} {numbers.leads === 1 ? "person" : "people"} shared their details at your booth.</li>
+                  <li>Your booth page was opened {numbers.opens} {numbers.opens === 1 ? "time" : "times"}.</li>
+                </ul>
+                {numbers.unsaved ? <p className="mt-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900">{unsavedNote(numbers.unsaved)}</p> : null}
+                <a href={`/sponsor/events/${eventId}/leads`} className="mt-4 inline-flex min-h-11 items-center rounded-xl border-2 border-slate-900 px-4 text-sm font-semibold">See your leads</a>
+              </div>
+            ) : (
+              <h2 className="mt-2 text-2xl font-black text-slate-950">We couldn&rsquo;t read your numbers just now. Refresh in a moment.</h2>
+            )}
           </section>
         ) : null}
       </section>

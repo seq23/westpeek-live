@@ -135,6 +135,8 @@ export interface ShowLogEntry {
 }
 
 export interface ShowLog {
+  /** Every segment in the show, run or not, in show order. */
+  segments: TimerSegment[];
   entries: ShowLogEntry[];
   runs: SegmentRun[];
   overrun: SegmentRun[];
@@ -154,5 +156,5 @@ export async function readShowLog(eventId: string, at: number = Date.now(), stor
     applied,
   }));
   const runs = replaySegmentRuns(segments, presses, at);
-  return { entries, runs, overrun: runs.filter((run) => run.overMs > 0) };
+  return { segments, entries, runs, overrun: runs.filter((run) => run.overMs > 0) };
 }

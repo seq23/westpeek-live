@@ -321,6 +321,16 @@ Everyone is **permitted to watch by default**. You only approve people to come *
 
 ---
 
+### The show clock: run the show by hand
+
+The **show clock** is one countdown that every screen shares. It sits on the event's **Run of show** page, the crew's **Run of Show**, and the speaker's green room and teleprompter. It does not start by itself.
+
+- **Start the show clock** begins the first segment.
+- **Pause** holds the countdown. **Resume** carries on.
+- **Next segment**, then **Confirm**, moves on. You have 5 seconds to confirm, or nothing happens. On the last segment the same button reads **End the show**.
+- The buttons show only to roles that may mark a segment live. Everyone else sees the clock and no buttons.
+- If the screen says **Reconnecting**, the countdown keeps running on your device. If a press says it was not confirmed, look at the clock before you press again.
+
 ### Miles · AI producer: who is waiting for an answer
 
 Attendees, sponsors and clients have four buttons: *When does it start?*, *How do I join?*, *What's in
@@ -364,6 +374,8 @@ guest gets the event's main details, the join link and a person instead.
   **Settings** show the caps, what was spent this month, and **Stop Miles's AI**. Anyone on shift can
   press stop, and typed answers end with the next question; only the owner or signed-in staff can
   allow it again. The buttons and the show timers keep working either way.
+
+- **Forgetting a client:** an owner can delete what Miles remembers about one client, from **Owner Console**, then **What Miles remembers**. It asks you to confirm, and it deletes that client's memory only.
 
 ### Reminders and the morning report
 
@@ -453,6 +465,8 @@ A read-only overview: approvals, assets, reports, run of show, timeline. Clients
 **When the show ends** the stage says so, and the replay appears once production publishes it.
 
 ---
+
+**Return link.** The email link that brings a guest back to the lobby works for 15 minutes, once. Opening it shows a **Welcome back** box with one button to bring the registration to that device. A link that is old or already used says so on the lobby and offers a new one.
 
 ## 9. Files, assets and documents
 

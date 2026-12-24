@@ -1,8 +1,9 @@
 import { zonedLocalToIso } from "@/services/events/eventRepository";
 import { listEventAsks } from "@/services/miles/concierge";
 import { appUrl } from "@/services/miles/notifyOwner";
-import { getEventReport, type EventReport } from "@/services/reports/eventReport";
+import { getEventReport, unsavedNote, type EventReport } from "@/services/reports/eventReport";
 import { readShowLog } from "@/services/run-of-show/showClockService";
+import type { TimerSegment } from "@/services/run-of-show/showTimer";
 import { buildVirtualVenueModel } from "@/services/venue";
 import type { RuntimeEventRecord } from "@/types/runtimeEvent";
 
@@ -49,6 +50,12 @@ export function replayText(eventId: string): string {
   return `No recording is ready to watch yet. If one is added, it will be on the replay page: ${appUrl(`/venue/${eventId}/replay`)}`;
 }
 
+/** A copy of this show's running order to start the next one from. Miles never prices: the draft carries no price. */
+export function nextShowDraft(segments: TimerSegment[]): string {
+  if (!segments.length) return "";
+  return `Draft for next time, a copy of this running order. No price in it: Scooter prices it.\n${segments.map((segment, index) => `${index + 1}. ${segment.title}, ${plural(segment.durationMinutes, "minute")}`).join("\n")}`;
+}
+
 export interface MorningFacts { client: Record<string, string>; recap: string }
 
 /** Undefined when the show recorded nothing: there is no report to send. Throws when it cannot be read. */
@@ -60,10 +67,12 @@ export async function morningFacts(event: RuntimeEventRecord, now: number): Prom
   const open = asks.filter((ask) => ask.status !== "resolved");
   const presses = log.entries.filter((entry) => entry.applied);
   const recap = [
+    ...(report.unsaved ? [unsavedNote(report.unsaved)] : []),
     timing,
     open.length ? `${plural(open.length, "ask")} still waiting for an answer:\n${open.slice(0, 10).map((ask) => `${ask.askerName || ask.askerRole || "Someone"}: ${ask.topic === "legal" ? "a legal, press or recording question" : ask.message || ask.subject}`).join("\n")}` : "Every ask was answered.",
     presses.length ? `Show clock, ${plural(presses.length, "press", "presses")}:\n${presses.slice(-20).map((entry) => `${entry.segmentTitle}: ${entry.action.replace(/_/g, " ")}${entry.reason ? ` (${entry.reason})` : ""}`).join("\n")}` : "Nobody used the show clock.",
     replays,
-  ].join("\n\n");
-  return { client: { event: event.name, figures: figureLines(report), timing, replays }, recap };
+    nextShowDraft(log.segments),
+  ].filter(Boolean).join("\n\n");
+  return { client: { event: event.name, figures: [figureLines(report), unsavedNote(report.unsaved)].filter(Boolean).join("\n\n"), timing, replays }, recap };
 }

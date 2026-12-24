@@ -5,7 +5,8 @@ import { WorkspaceEmptyState } from "@/components/workspace/WorkspaceEmptyState"
 import { findEventRecord } from "@/services/events/eventRepository";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { V6RuntimeSnapshot } from "@/services/runtime/runtimeStore";
-import { getEventReport } from "@/services/reports/eventReport";
+import { getEventReport, unsavedNote } from "@/services/reports/eventReport";
+import { ANALYTICS_SAVE_FAILED } from "@/services/analytics/analyticsEventService";
 import { EventReportView } from "@/components/analytics/EventReportView";
 
 function countByKind(runtime: V6RuntimeSnapshot, eventId: string, kind: string) {
@@ -30,13 +31,15 @@ export async function EventAnalyticsDashboard({ eventId }: { eventId: string }) 
   const replayViews = countByKind(runtime, eventId, "replay_watched");
   const networkingJoins = countByKind(runtime, eventId, "networking_joined");
   const supportRequests = runtime.supportRequests.filter((item) => item.eventId === eventId).length;
+  const unsaved = runtime.auditLogs.filter((log) => log.eventId === eventId && log.action === ANALYTICS_SAVE_FAILED).length;
 
   return (
     <div className="space-y-6">
       <div className="rounded-3xl border border-brand-line bg-white p-4 shadow-sm sm:p-6">
         <p className="text-sm font-medium text-slate-500">Analytics</p>
         <h1 className="mt-2 text-3xl font-semibold">{event?.name || eventId}</h1>
-        <p className="mt-2 text-slate-600">Every number here is a thing that actually happened on this event and was written down. A zero is a real zero — nobody has done that yet — never a placeholder.</p>
+        <p className="mt-2 text-slate-600">Every number here is a thing that actually happened on this event and was written down.{unsaved ? "" : " A zero is a real zero — nobody has done that yet — never a placeholder."}</p>
+        {unsaved ? <p role="status" className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-950" data-testid="analytics-incomplete">{unsavedNote(unsaved)}</p> : null}
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">

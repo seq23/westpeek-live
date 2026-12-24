@@ -1,4 +1,5 @@
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
+import { ANALYTICS_SAVE_FAILED } from "@/services/analytics/analyticsEventService";
 import type { V6RuntimeSnapshot } from "@/services/runtime/runtimeStore";
 import { getEventShow, type EventShow } from "@/services/run-of-show/eventShow";
 import { segmentTiming } from "@/services/run-of-show/showProgress";
@@ -30,9 +31,16 @@ export interface EventReport {
   segments: Array<{ id: string; title: string; timing: ReturnType<typeof segmentTiming>; startedLateMinutes: number; overranMinutes: number }>;
   /** True when anything at all was recorded; the page shows an honest empty state otherwise. */
   hasData: boolean;
+  /** Attendee actions whose count could not be saved. Above zero, the numbers are lower than what happened. */
+  unsaved: number;
 }
 
-type ReportSnapshot = Pick<V6RuntimeSnapshot, "registrations" | "attendeeProfiles" | "attendeeSessions" | "analyticsEvents" | "attendeeLiveCapabilities" | "liveChatMessages" | "supportRequests">;
+export function unsavedNote(unsaved: number): string {
+  if (!unsaved) return "";
+  return `At least ${unsaved} attendee ${unsaved === 1 ? "action" : "actions"} could not be saved, so some numbers here are lower than what really happened.`;
+}
+
+type ReportSnapshot = Pick<V6RuntimeSnapshot, "registrations" | "attendeeProfiles" | "attendeeSessions" | "analyticsEvents" | "attendeeLiveCapabilities" | "liveChatMessages" | "supportRequests" | "auditLogs">;
 
 const figure = (id: string, label: string, value: number, note: string): ReportFigure => ({ id, label, value, note });
 
@@ -41,6 +49,7 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
   const mine = <T extends { eventId: string }>(rows: T[]) => rows.filter((row) => row.eventId === eventId);
   const analytics = mine(snapshot.analyticsEvents);
   const kind = (name: string) => analytics.filter((item) => item.kind === name).length;
+  const unsaved = snapshot.auditLogs.filter((log) => log.eventId === eventId && log.action === ANALYTICS_SAVE_FAILED).length;
 
   const profiles = mine(snapshot.attendeeProfiles);
   const registrationHashes = new Set(mine(snapshot.registrations).filter((item) => item.status !== "cancelled").map((item) => item.attendeeEmailHash));
@@ -88,8 +97,8 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
     { id: "engagement", title: "Engagement", figures: engagement.filter((item) => item.value > 0) },
     { id: "show", title: "The show", figures: show_.filter((item) => !optionalShow.has(item.id) || item.value > 0) },
   ];
-  const hasData = registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run");
-  return { eventId, sections, segments, hasData };
+  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run");
+  return { eventId, sections, segments, hasData, unsaved };
 }
 
 export async function getEventReport(eventId: string): Promise<EventReport> {

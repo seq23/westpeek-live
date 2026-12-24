@@ -27,8 +27,17 @@ export function appUrl(path: string) {
 export const askPath = (eventId: string) => `/app/events/${eventId}/inbox#asks`;
 
 async function emailOwner(ticket: V6SupportRequestRuntimeEvent, event: RuntimeEventRecord) {
+  let sent = false;
+  try {
+    sent = await sendHandoff(ticket, event);
+  } finally {
+    if (!sent) await getRuntimeStore().markSupportRequestEmailNotSent({ id: ticket.id, eventId: ticket.eventId });
+  }
+}
+
+async function sendHandoff(ticket: V6SupportRequestRuntimeEvent, event: RuntimeEventRecord) {
   const to = await ownerEmail(ticket.owner || "host");
-  if (!to) return;
+  if (!to) return false;
   const by = ticket.replyBy ? replyByLabel(ticket.replyBy, event.timezone) : "soon";
   const request = buildProductionEmailRequest({
     workflowType: "miles_handoff",
@@ -45,8 +54,9 @@ async function emailOwner(ticket: V6SupportRequestRuntimeEvent, event: RuntimeEv
     ].join("\n\n"),
     actionUrl: appUrl(askPath(ticket.eventId)),
   });
-  const { log } = await sendProductionEmail(request);
+  const { log, result } = await sendProductionEmail(request);
   await getRuntimeStore().appendEmailSendLog({ ...log, id: `${log.id}-${ticket.id}`, eventId: ticket.eventId, sentBy: "Miles · AI producer" });
+  return result.status === "sent" || result.status === "queued";
 }
 
 export function notifyOwner(ticket: V6SupportRequestRuntimeEvent, event: RuntimeEventRecord) {
