@@ -15,7 +15,14 @@ import { unsubscribeIsActive } from "@/types/emailAudience";
  * asked to start again in June" stays readable.
  */
 export async function UnsubscribeList() {
-  const [viewer, rows] = await Promise.all([getCrewViewer(), listUnsubscribes()]);
+  const [viewer, rows] = await Promise.all([getCrewViewer(), listUnsubscribes().catch(() => undefined)]);
+  if (!rows) {
+    return (
+      <SectionCard title="Unsubscribed">
+        <p className="text-sm font-bold text-amber-900" data-testid="unsubscribe-list-unreadable">The unsubscribe list could not be read, so it is not shown and group emails are held. Reload in a minute.</p>
+      </SectionCard>
+    );
+  }
   const denied = viewerDenied(viewer, "manage_access_codes");
   const off = rows.filter(unsubscribeIsActive);
 

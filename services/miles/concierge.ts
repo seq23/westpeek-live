@@ -210,5 +210,7 @@ export async function answerAsk(input: { eventId: string; ticketId: string; repl
   if (!ticket) return { ok: false, error: "That ask is not on this event." };
   if (ticket.status === "resolved") return { ok: false, error: `Already answered by ${ticket.repliedBy || "the team"}.` };
   const saved = await getRuntimeStore().answerSupportRequest({ id: ticket.id, eventId: ticket.eventId, reply, repliedBy: input.repliedBy, repliedAt: now.toISOString() });
-  return saved ? { ok: true } : { ok: false, error: "That ask is not on this event." };
+  if (!saved) return { ok: false, error: "That ask is not on this event." };
+  // Two people can press at once: the store keeps the first, and the second is told so.
+  return saved.reply === reply && saved.repliedBy === input.repliedBy ? { ok: true } : { ok: false, error: `Already answered by ${saved.repliedBy || "the team"}.` };
 }

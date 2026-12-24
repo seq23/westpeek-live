@@ -6,7 +6,7 @@ import { describeAudience, resolveAudience } from "./emailAudienceService";
 import { checkSendAllowance } from "./emailVolumeService";
 import { MANUAL_WORKFLOWS, isManualWorkflow } from "./eventEmailService";
 import { buildProductionEmailRequest, sendProductionEmail } from "./productionEmailService";
-import { unsubscribeUrl } from "./emailSuppressionService";
+import { UnsubscribeListUnreadableError, unsubscribeUrl } from "./emailSuppressionService";
 import { audienceOption, type EmailAudienceKind, type EmailGroupSend, type ResolvedAudience } from "@/types/emailAudience";
 import type { EmailSendLog } from "@/types/emailProduction";
 import type { EmailWorkflowType } from "@/types/emailWorkflows";
@@ -92,7 +92,13 @@ export async function sendGroupEmail(input: GroupSendInput): Promise<GroupSendRe
     return { ok: false, sent: 0, failed: 0, reason: "A message of your own needs both a subject and something to say." };
   }
 
-  const audience = await resolveAudience({ kind: input.audience, eventId: input.eventId, oneOff: input.oneOff });
+  let audience: ResolvedAudience;
+  try {
+    audience = await resolveAudience({ kind: input.audience, eventId: input.eventId, oneOff: input.oneOff });
+  } catch (error) {
+    if (!(error instanceof UnsubscribeListUnreadableError)) throw error;
+    return { ok: false, sent: 0, failed: 0, reason: `${error.message}, so nothing was sent. Try again in a minute.` };
+  }
   if (!audience.ok) return { ok: false, sent: 0, failed: 0, reason: audience.reason, audience };
 
   if (typeof input.expectedCount === "number" && input.expectedCount !== audience.members.length) {

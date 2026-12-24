@@ -172,6 +172,10 @@ describe("Talk to a person", () => {
     expect(await listAsksFor("winter-room", DANA)).toEqual([expect.objectContaining({ reply: "We can talk about it.", repliedBy: "Sequoia" })]);
     expect(await listAsksFor("winter-room", { role: "sponsor", key: "sponsor-lee" })).toEqual([]);
     expect(await listAsksFor("winter-room", { role: "attendee", key: DANA.key })).toEqual([]);
+    // Two people pressing at once: the first answer stands and the second is told who gave it.
+    const second = await tap("person", DANA, { note: "And the doors?" });
+    const press = (reply: string, repliedBy: string) => answerAsk({ eventId: "winter-room", ticketId: second.ok ? second.opened!.id : "", reply, repliedBy });
+    expect(await Promise.all([press("At six.", "Sequoia"), press("At seven.", "Scooter")])).toEqual([{ ok: true }, { ok: false, error: "Already answered by Sequoia." }]);
   });
 
   it("a ticket that cannot be stored is never called sent", async () => {

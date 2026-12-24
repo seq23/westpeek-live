@@ -686,7 +686,7 @@ export class D1RuntimeStore implements RuntimeStore {
   }
 
   async answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }) {
-    const { error } = await this.client.from("v6_support_requests").update({ status: "resolved", reply: input.reply, replied_by: input.repliedBy, replied_at: input.repliedAt }).eq("id", input.id).eq("event_id", input.eventId);
+    const { error } = await this.client.from("v6_support_requests").update({ status: "resolved", reply: input.reply, replied_by: input.repliedBy, replied_at: input.repliedAt }).eq("id", input.id).eq("event_id", input.eventId).neq("status", "resolved"); // the first answer stands
     if (error) fail(`v6_support_requests answer: ${error.message}`);
     const { data, error: readError } = await this.client.from("v6_support_requests").select("*").eq("id", input.id).eq("event_id", input.eventId).maybeSingle();
     if (readError) fail(`v6_support_requests read: ${readError.message}`);
@@ -1435,7 +1435,8 @@ export class D1RuntimeStore implements RuntimeStore {
   }
 
   async listEmailUnsubscribes() {
-    const { data, error } = await this.client.from("runtime_email_unsubscribes").select("*").limit(10000);
+    // No row limit: a cut-off list would read as "these other people never opted out".
+    const { data, error } = await this.client.from("runtime_email_unsubscribes").select("*");
     if (error) failOrSchemaMissing("runtime_email_unsubscribes", error);
     return ((data || []) as Record<string, unknown>[]).map(mapEmailUnsubscribe);
   }

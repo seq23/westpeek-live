@@ -489,6 +489,7 @@ Every group send carries a real unsubscribe link and the headers that make Gmail
 - The count says so before you send: *"47 people · 2 unsubscribed"*.
 - **A transactional message to one person is never suppressed.** A speaker who unsubscribed from announcements still gets their own green room link, because that is not a mailing, it is their invitation.
 - The unsubscribe page needs no login, and there is a way back for someone who pressed it by mistake.
+- **If the list cannot be read, group mail is held, not sent.** A group send says so and sends nothing; Miles holds every email for the event, shows it on that event's page and tries again five minutes later. Reload in a minute and send again.
 
 ### What you can send in a month
 
