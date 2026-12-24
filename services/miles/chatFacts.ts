@@ -118,7 +118,7 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
   }
 
   // "Where is Studio B" asks about a room, not a session: each room gets a row of its own that names it.
-  for (const [room, titles] of rooms) {
+  for (const [room, titles] of Array.from(rooms)) {
     const shown = titles.slice(0, 2);
     const more = titles.length > shown.length;
     add({
