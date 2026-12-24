@@ -53,8 +53,8 @@ export async function ClientList({ createdClientId, archivedClientId, restoredCl
                 <div key={client.id} className="flex flex-col gap-2 [overflow-wrap:anywhere]">
                   <Link href={`/app/clients/${client.id}`} className="grow rounded-2xl border border-slate-200 p-4 hover:bg-slate-50" data-testid={`client-card-${client.id}`}>
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold text-slate-950">{client.name}</h3>
-                      <StatusBadge status={client.status} />
+                      <h3 className="min-w-0 font-semibold text-slate-950">{client.name}</h3>
+                      <span className="shrink-0 [overflow-wrap:normal]"><StatusBadge status={client.status} /></span>
                     </div>
                     <p className="mt-1 text-sm text-slate-500">{client.industry || "Industry not set"}</p>
                     <div className="mt-4 grid grid-cols-2 gap-2 text-sm">

@@ -33,12 +33,44 @@ async function tappable(control: Locator) {
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 }
 
+/** A short label or badge sits on one line: a word broken in two ("Acti / ve") has two. */
+async function oneLine(box: Locator) {
+  const lines = await box.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const tops = new Set<number>();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const rect of Array.from(range.getClientRects())) tops.add(Math.round(rect.top));
+    }
+    return tops.size;
+  });
+  expect(lines, await box.innerText()).toBe(1);
+}
+
+/** Every example inside an empty box can be read to its end. */
+async function placeholdersFit(page: Page) {
+  const cut = await page.locator("input[placeholder]").evaluateAll((inputs) =>
+    (inputs as HTMLInputElement[])
+      .filter((input) => {
+        if (!input.offsetParent) return false;
+        const style = getComputedStyle(input);
+        const pen = document.createElement("canvas").getContext("2d")!;
+        pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        return pen.measureText(input.placeholder).width > input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      })
+      .map((input) => input.placeholder),
+  );
+  expect(cut).toEqual([]);
+}
+
 for (const width of [320, 390]) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height: 844 } });
 
     test("a link in a name is held back with a plain line, and nothing typed is lost", async ({ page }) => {
       await gotoAndAssert(page, "/request-event");
+      await placeholdersFit(page);
       const name = page.locator("#name");
       await name.fill("Smoke TEST https://claim.example.com/x");
       await page.locator("#email").fill("smoke-test@example.com");
@@ -70,6 +102,7 @@ for (const width of [320, 390]) {
       await summary.click();
       await expect(row).toContainText("Smoke TEST held back");
       await fits(page);
+      for (const label of await row.locator("dt").all()) await oneLine(label);
       await page.screenshot({ path: test.info().outputPath(`spam-fold-${width}.png`), fullPage: true });
 
       const back = row.getByRole("button", { name: "Not spam, bring it back" });
@@ -115,6 +148,7 @@ for (const width of [320, 390]) {
       await restore.click();
       await expect(page.getByTestId("client-restored-notice")).toContainText("is back in your clients");
       await expect(card).toBeVisible();
+      await oneLine(card.getByText("Active", { exact: true }));
       await fits(page);
     });
   });

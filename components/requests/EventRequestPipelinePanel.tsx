@@ -40,8 +40,8 @@ function RequestFacts({ request }: { request: EventRequestRecord }) {
     <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
       {facts.filter(([, value]) => value).map(([label, value]) => (
         <div key={label} className="flex gap-2">
-          <dt className="font-black text-brand-muted">{label}</dt>
-          <dd>{value}</dd>
+          <dt className="shrink-0 font-black text-brand-muted">{label}</dt>
+          <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
         </div>
       ))}
     </dl>

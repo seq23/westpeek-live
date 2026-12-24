@@ -12,14 +12,14 @@ const fields = [
   ["name", "Name", "Your name"],
   ["email", "Email", "you@example.com"],
   ["company", "Company", "Company or team"],
-  ["eventType", "Event type", "Webinar, summit, workshop, demo day"],
-  ["eventDate", "Target date", "Known date or timing window"],
+  ["eventType", "Event type", "Webinar, summit, demo"],
+  ["eventDate", "Target date", "A date or rough month"],
   ["audienceSize", "Expected audience size", "50, 500, 5,000..."],
-  ["livestreamNeeds", "Livestream needs", "Main stage, backstage, recording, replay"],
-  ["networkingNeeds", "Networking / breakout needs", "Speed networking, breakouts, VIP rooms"],
-  ["sponsorExpoNeeds", "Sponsor / expo needs", "Booths, lead capture, sponsor reporting"],
-  ["speakerCount", "Speaker count", "Number of speakers/panelists"],
-  ["supportLevel", "Support level", "Full production, day-of support, platform only"],
+  ["livestreamNeeds", "Livestream needs", "Stage, recording"],
+  ["networkingNeeds", "Networking / breakout needs", "Breakouts, VIP rooms"],
+  ["sponsorExpoNeeds", "Sponsor / expo needs", "Booths, lead capture"],
+  ["speakerCount", "Speaker count", "A number is fine"],
+  ["supportLevel", "Support level", "Full, day-of, platform"],
 ] as const;
 
 /**
