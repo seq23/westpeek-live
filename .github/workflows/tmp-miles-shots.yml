@@ -1,0 +1,31 @@
+name: tmp Miles screenshots
+
+on:
+  push:
+    branches: [tmp/miles-shots]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: true
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --reporter=list tests/e2e/miles-concierge.spec.ts -g "typed questions"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: miles-shots
+          path: test-results/shots/
+          retention-days: 3

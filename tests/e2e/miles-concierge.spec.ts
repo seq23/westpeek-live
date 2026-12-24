@@ -389,6 +389,17 @@ test("typed questions on a TEST event: the notice comes before the box, no model
   await noSidewaysScroll(sponsor);
   await sponsor.setViewportSize({ width: 390, height: 844 });
   await noSidewaysScroll(sponsor);
+  await box.fill("Hola, necesito saber dónde puedo estacionar cerca del lugar del evento, si hay acceso sin escalones para una silla de ruedas y a qué hora abren las puertas, porque llego con mi madre y no queremos quedarnos esperando afuera.");
+  await sponsor.getByTestId("miles-ask-send").click();
+  await expect(sponsor.getByTestId("miles-ask").filter({ hasText: "estacionar" }).first()).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    for (const width of [320, 390]) {
+      await sponsor.setViewportSize({ width, height: 844 });
+      await sponsor.emulateMedia({ colorScheme: scheme });
+      await noSidewaysScroll(sponsor);
+      await sponsor.getByTestId("miles-concierge").screenshot({ path: `test-results/shots/miles-${width}-${scheme}.png` });
+    }
+  }
   expect(thrown, "the typed question threw nothing on the page").toEqual([]);
   await test_.context.close();
 });
