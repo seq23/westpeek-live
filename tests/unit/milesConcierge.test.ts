@@ -185,6 +185,23 @@ describe("Talk to a person", () => {
   });
 });
 
+describe("a direct tap on a venue that is not open", () => {
+  const tapped = () => pressMilesAction({ eventId: "winter-room", surface: "venue", button: "person", note: "help", key: key() });
+
+  it.each(["draft", "ended", "archived"] as const)("refuses a %s event: nothing saved, nobody rung", async (status) => {
+    await store.upsertRuntimeEvent(event({ status }));
+    expect(await tapped()).toMatchObject({ ok: false });
+    expect(await store.listSupportRequests("winter-room")).toEqual([]);
+  });
+
+  it("lets the signed-in team try their own draft venue", async () => {
+    await store.upsertRuntimeEvent(event({ status: "draft" }));
+    workspace = { kind: "operator", id: "op", label: "Operator", role: "operator" };
+    expect(await tapped()).toMatchObject({ ok: true });
+    expect(await store.listSupportRequests("winter-room")).toHaveLength(1);
+  });
+});
+
 describe("who is asking comes from the cookies", () => {
   it("someone unregistered gets a key for this browser, reads back only their own asks, and is counted", async () => {
     expect(await pressMilesAction({ eventId: "winter-room", surface: "venue", button: "person", note: "I can't get in", key: key() })).toMatchObject({ ok: true });

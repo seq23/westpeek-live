@@ -15,10 +15,12 @@ import { PreviewBanner } from "@/components/preview/PreviewBanner";
 import { ViewAsBanner } from "@/components/guests/ViewAsBanner";
 import { getCrewViewer } from "@/lib/auth/crewViewer";
 import { SafeSection } from "@/components/system/SafeSection";
+import { ReturnLinkNotice } from "@/components/venue/ReturnLinkNotice";
+import { returnLinkState } from "@/lib/security/returnLink";
 
 export const dynamic = "force-dynamic";
 
-export default async function LobbyPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ created?: string; error?: string; viewAs?: string; leaveTo?: string; saved?: string; vip?: "1" | "no" | "wait"; returned?: string }> }) {
+export default async function LobbyPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ returnLink?: string; created?: string; error?: string; viewAs?: string; leaveTo?: string; saved?: string; vip?: "1" | "no" | "wait"; returned?: string }> }) {
   const resolvedParams = await params;
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const runtimeEvent = await ensureRuntimeEvent(resolvedParams.eventId);
@@ -40,8 +42,10 @@ export default async function LobbyPage({ params, searchParams }: { params: Prom
   // "An attendee" / "A VIP" from Enter the room, or "See their view" on a real attendee: the room as
   // that person has it, read-only. Personas and mirrors both refuse every write at the service layer.
   const preview = await resolvePreviewView(resolvedParams.eventId, resolvedSearchParams?.viewAs);
+  const returnLink = returnLinkState(resolvedSearchParams?.returnLink);
   return (
     <VenuePageShell model={model}>
+      {returnLink ? <ReturnLinkNotice state={returnLink} eventId={resolvedParams.eventId} slug={runtimeEvent?.slug || resolvedParams.eventId} /> : null}
       {preview ? <PreviewBanner preview={preview} leaveHref={resolvedSearchParams?.leaveTo || `/app/events/${resolvedParams.eventId}`} /> : viewAs ? <ViewAsBanner viewAs={viewAs} backHref={`/crew/events/${resolvedParams.eventId}`} /> : null}
       {isHost && runtimeEvent && !viewAs && !preview ? <HostJoinCodeBanner event={runtimeEvent} justCreated={resolvedSearchParams?.created === "1"} crewHost={crewHost} /> : null}
       {guest?.role === "vip" || viewAs || vipStanding?.current || preview?.state.vip ? <SafeSection label="VIP" render={() => VipLobbyPanel({ eventId: resolvedParams.eventId, error: resolvedSearchParams?.error, viewAs, grantedName: vipStanding?.current ? vipStanding.name : undefined })} /> : null}

@@ -14,6 +14,27 @@ export interface LastAsk { eventName: string; asked: string }
 
 const clientOf = (event: MemoryEvent) => (isWestPeekOwnEvent(event) ? undefined : event.clientId);
 
+export type ForgetOutcome = { status: "forgotten"; count: number } | { status: "nothing" | "refused" | "unavailable" };
+
+/**
+ * Delete what Miles remembers about one client. The owner only. The notes are read first: if they cannot
+ * be read, nothing is deleted. An id that is empty or nobody's deletes nothing.
+ */
+export async function forgetClient(clientId: string, actor: { kind: string; id: string } | null): Promise<ForgetOutcome> {
+  if (actor?.kind !== "owner") return { status: "refused" };
+  if (!clientId) return { status: "nothing" };
+  try {
+    const store = getRuntimeStore();
+    if (!(await store.listMilesClientMemory(clientId, 1)).length) return { status: "nothing" };
+    const count = await store.deleteMilesClientMemory(clientId);
+    // The record says who and for which client, never the words that were deleted.
+    await store.appendAuditLog({ id: `miles-forget-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, agencyId: "west-peek", actorUserId: actor.id, actorRole: "owner", action: "miles_memory_deleted", resourceType: "client", resourceId: clientId, visibility: "system_only", createdAt: new Date().toISOString() }).catch(() => undefined);
+    return { status: "forgotten", count };
+  } catch {
+    return { status: "unavailable" };
+  }
+}
+
 /** Legal, press and recording asks are between the asker and Sequoia: never remembered. */
 export async function rememberAsk(ticket: V6SupportRequestRuntimeEvent, event: MemoryEvent & Pick<RuntimeEventRecord, "name">): Promise<void> {
   const clientId = clientOf(event);

@@ -409,6 +409,9 @@ describe("the morning report", () => {
     const recap = mails.find((mail) => mail.to === "scooter@example.com")!;
     expect(recap.text).toContain("1 ask still waiting for an answer:\nLee: a legal, press or recording question");
     expect(recap.text).not.toContain("reuse the recording");
+    expect(recap.text).toContain("Draft for next time, a copy of this running order. No price in it: Scooter prices it.\n1. ");
+    expect(recap.text).not.toMatch(/\$|USD/);
+    expect(client.text).not.toContain("Draft for next time");
   });
 
   it("sends West Peek's own event to Sequoia only: Scooter gets no email about a Room", async () => {

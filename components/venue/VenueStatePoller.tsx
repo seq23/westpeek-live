@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { notifyServerBuildId } from "@/components/system/BuildVersionWatchdog";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 /**
  * Keeps a venue page honest about the event's state without a manual refresh: polls the venue
@@ -14,9 +15,9 @@ export function VenueStatePoller({ eventId, gate, surface, intervalMs = 10_000 }
   const rendered = useRef(gate);
   useEffect(() => {
     let cancelled = false;
-    async function poll() {
+    const polling = pagePoll(async (signal) => {
       try {
-        const response = await fetch(`/api/venue/state?eventId=${encodeURIComponent(eventId)}&surface=${surface}`, { cache: "no-store" });
+        const response = await fetch(`/api/venue/state?eventId=${encodeURIComponent(eventId)}&surface=${surface}`, { cache: "no-store", signal });
         const json = await response.json();
         if (!cancelled && json.ok) notifyServerBuildId(json.buildId);
         if (!cancelled && json.ok && json.gate !== rendered.current) {
@@ -26,9 +27,9 @@ export function VenueStatePoller({ eventId, gate, surface, intervalMs = 10_000 }
       } catch {
         // keep the page as rendered
       }
-    }
-    const interval = window.setInterval(poll, intervalMs);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    });
+    const interval = window.setInterval(polling.run, intervalMs);
+    return () => { cancelled = true; polling.stop(); window.clearInterval(interval); };
   }, [eventId, surface, intervalMs, router]);
   return <span className="sr-only" data-testid="venue-state-poller" data-gate={gate} />;
 }

@@ -219,6 +219,14 @@ export class FileRuntimeStore implements RuntimeStore {
     return this.read().supportRequests.filter((item) => item.eventId === eventId).map((item) => ({ ...item, source: item.source || "form" })).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  async markSupportRequestEmailNotSent(input: { id: string; eventId: string }) {
+    const snapshot = this.read();
+    const found = snapshot.supportRequests.find((item) => item.id === input.id && item.eventId === input.eventId);
+    if (!found) return;
+    found.emailNotSent = true;
+    this.write(snapshot);
+  }
+
   async answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }) {
     const snapshot = this.read();
     const found = snapshot.supportRequests.find((item) => item.id === input.id && item.eventId === input.eventId);
@@ -370,6 +378,14 @@ export class FileRuntimeStore implements RuntimeStore {
     return { cost: calls.reduce((sum, item) => sum + item.cost, 0), calls: calls.length };
   }
 
+  async claimAttendeeReturn(id: string) {
+    const snapshot = this.read();
+    if ((snapshot.attendeeReturnClaims || []).includes(id)) return false;
+    snapshot.attendeeReturnClaims = [...(snapshot.attendeeReturnClaims || []), id];
+    this.write(snapshot);
+    return true;
+  }
+
   async claimMilesCapAlert(id: string) {
     const snapshot = this.read();
     if ((snapshot.milesCapAlerts || []).includes(id)) return false;
@@ -383,6 +399,18 @@ export class FileRuntimeStore implements RuntimeStore {
     if ((snapshot.milesClientMemory || []).some((item) => item.id === memory.id)) return;
     snapshot.milesClientMemory = [...(snapshot.milesClientMemory || []), memory];
     this.write(snapshot);
+  }
+
+  async listMilesMemoryClientIds() {
+    return Array.from(new Set((this.read().milesClientMemory || []).map((item) => item.clientId))).sort();
+  }
+
+  async deleteMilesClientMemory(clientId: string) {
+    const snapshot = this.read();
+    const all = snapshot.milesClientMemory || [];
+    snapshot.milesClientMemory = all.filter((item) => item.clientId !== clientId);
+    this.write(snapshot);
+    return all.length - snapshot.milesClientMemory.length;
   }
 
   async listMilesClientMemory(clientId: string, limit: number) {

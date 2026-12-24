@@ -85,6 +85,8 @@ export interface V6SupportRequestRuntimeEvent {
   reply?: string;
   repliedBy?: string;
   repliedAt?: string;
+  /** The hand-off email to the owner did not go, so the screen says to tell them by hand. */
+  emailNotSent?: boolean;
 }
 
 export interface V6EmailRuntimeEvent {
@@ -149,7 +151,7 @@ export interface V6RuntimeSnapshot {
   sponsorLeadOptIns: SponsorLeadOptIn[];
   attendeePermissions: AttendeePermission[];
   runOfShowEvents: V6RunOfShowRuntimeEvent[];
-  /** Optional: snapshots written before the show clock existed, and the D1 diagnostic export, leave it out. */
+  /** Optional: snapshots written before the show clock existed leave it out. */
   showTimerEvents?: V6ShowTimerRuntimeEvent[];
   /** Miles (migration 0011): file store only; the D1 diagnostic export leaves them out on purpose. */
   milesMessages?: MilesMessage[];
@@ -159,6 +161,7 @@ export interface V6RuntimeSnapshot {
   milesAiSettings?: MilesAiSettings;
   milesAiCalls?: MilesAiCall[];
   milesCapAlerts?: string[];
+  attendeeReturnClaims?: string[];
   milesClientMemory?: MilesClientMemory[];
   milesApprovals?: MilesTemplateApproval[];
   milesChats?: MilesChat[];
@@ -215,6 +218,7 @@ export interface RuntimeStore {
   appendSupportRequest(event: V6SupportRequestRuntimeEvent): Promise<V6SupportRequestRuntimeEvent>;
   /** One event's help tickets, newest first. */
   listSupportRequests(eventId: string): Promise<V6SupportRequestRuntimeEvent[]>;
+  markSupportRequestEmailNotSent(input: { id: string; eventId: string }): Promise<void>;
   /** Answer a ticket of one event; undefined when that event has no such ticket. */
   answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }): Promise<V6SupportRequestRuntimeEvent | undefined>;
   // Miles (migration 0011): the message log, the phones that take show alerts, and each alert's timing.
@@ -245,8 +249,14 @@ export interface RuntimeStore {
   milesAiSpend(scope: { eventId: string } | { month: string }): Promise<MilesSpend>;
   /** True the first time only. */
   claimMilesCapAlert(id: string, createdAt: string): Promise<boolean>;
+  /** A return link is used once. True the first time only, in one step. */
+  claimAttendeeReturn(id: string, createdAt: string): Promise<boolean>;
   /** The same id twice is one memory. */
   appendMilesClientMemory(memory: MilesClientMemory): Promise<void>;
+  /** Every client id that has a note. */
+  listMilesMemoryClientIds(): Promise<string[]>;
+  /** Delete one client's notes and nobody else's. How many went. */
+  deleteMilesClientMemory(clientId: string): Promise<number>;
   /** One client's rows, newest first. */
   listMilesClientMemory(clientId: string, limit: number): Promise<MilesClientMemory[]>;
   // Miles's typed chat (migration 0014).

@@ -79,10 +79,13 @@ describe("the guard on a real page's events", () => {
 
 describe("the stage poll cancels its own request", () => {
   const src = readFileSync(join(process.cwd(), "components/video/useAttendeeStageStatus.ts"), "utf8");
+  const shared = readFileSync(join(process.cwd(), "lib/ui/pagePoll.ts"), "utf8");
+  // The stage poll runs on the shared page poll; pagePoll.test.ts proves what that helper does.
   it("hands each fetch an abort signal, aborts it on pagehide and on unmount, and lets go of the listener", () => {
-    expect(src).toMatch(/signal: mine\.signal/);
-    expect(src).toMatch(/addEventListener\("pagehide", abortInFlight\)/);
-    expect(src).toMatch(/removeEventListener\("pagehide", abortInFlight\)/);
-    expect(src).toMatch(/cancelled = true; abortInFlight\(\)/);
+    expect(src).toMatch(/pagePoll\(async \(signal\) =>/);
+    expect(src).toMatch(/cache: "no-store", signal \}/);
+    expect(src).toMatch(/cancelled = true; polling\.stop\(\)/);
+    expect(shared).toMatch(/addEventListener\("pagehide", leave\)/);
+    expect(shared).toMatch(/removeEventListener\("pagehide", leave\)/);
   });
 });

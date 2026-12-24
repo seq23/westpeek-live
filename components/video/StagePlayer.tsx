@@ -17,6 +17,7 @@ import { notifyServerBuildId } from "@/components/system/BuildVersionWatchdog";
 import { stageHidesProductionFeed, stageIsLive, stageShowEnded, stageShowsPreStream, stageSourceChoice, stageSourceLabel } from "@/lib/video/stageLiveState";
 import { switchStageSourceAction } from "@/lib/actions/goLiveActions";
 import { TAKES_STREAMYARD_OFF } from "@/components/stage/StageSourceSwitch";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 interface StagePlayerProps {
   initialState: PublicStageStreamState;
@@ -93,16 +94,17 @@ export function StagePlayer({ initialState, eventId, eventName, stageId = "main-
   const [refreshTick, setRefreshTick] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    async function hydrate() {
+    const polling = pagePoll(async (signal) => {
       try {
-        const response = await fetch(`/api/video/stage-stream-state?eventId=${encodeURIComponent(eventId)}&stageId=${encodeURIComponent(stageId)}${backendViewer ? "&view=operator" : ""}`);
+        const response = await fetch(`/api/video/stage-stream-state?eventId=${encodeURIComponent(eventId)}&stageId=${encodeURIComponent(stageId)}${backendViewer ? "&view=operator" : ""}`, { signal });
         const json = await response.json();
         if (!cancelled && json.ok) { setState(json.state); notifyServerBuildId(json.buildId); }
       } catch {}
-    }
-    hydrate();
+    });
+    const hydrate = polling.run;
+    void hydrate();
     const interval = window.setInterval(hydrate, 10_000);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    return () => { cancelled = true; polling.stop(); window.clearInterval(interval); };
   }, [eventId, stageId, backendViewer, refreshTick]);
 
   /** The host's "Go live with my camera": the same server switch as the Go-live card, then a fresh read. */

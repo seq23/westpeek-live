@@ -1184,7 +1184,8 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "reply_by": "text",
       "reply": "text",
       "replied_by": "text",
-      "replied_at": "text"
+      "replied_at": "text",
+      "email_not_sent": "int"
     },
     "addedColumns": {
       "source": "migrations-d1/0011_miles_concierge.sql",
@@ -1198,7 +1199,8 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "reply_by": "migrations-d1/0011_miles_concierge.sql",
       "reply": "migrations-d1/0011_miles_concierge.sql",
       "replied_by": "migrations-d1/0011_miles_concierge.sql",
-      "replied_at": "migrations-d1/0011_miles_concierge.sql"
+      "replied_at": "migrations-d1/0011_miles_concierge.sql",
+      "email_not_sent": "migrations-d1/0016_ask_email_not_sent.sql"
     }
   },
   "auth_users": {
@@ -1454,6 +1456,16 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "outcome": "text",
       "model": "text",
       "ms": "int",
+      "created_at": "text"
+    }
+  },
+  "attendee_return_claims": {
+    "file": "migrations-d1/0015_attendee_return_claims.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
       "created_at": "text"
     }
   }

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LocalTime } from "@/components/shared/LocalTime";
 import type { LiveChatDelta, LiveChatMessage, LiveChatRoomKind } from "@/types/liveChat";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 const POLL_MS = 4_000;
 
@@ -44,10 +45,10 @@ export function LiveRoomChatStream({ eventId, roomKind, roomId, initialMessages,
   useEffect(() => { setMessages(initialMessages); cursor.current = initialCursor; rendered.current = { locked, silenced, slowModeSeconds, clearedAt }; }, [initialMessages, initialCursor, locked, silenced, slowModeSeconds, clearedAt]);
   useEffect(() => {
     let cancelled = false;
-    async function poll() {
+    const polling = pagePoll(async (signal) => {
       let delta: LiveChatDelta;
       try {
-        const response = await fetch(`/api/venue/chat?eventId=${encodeURIComponent(eventId)}&roomKind=${roomKind}&roomId=${encodeURIComponent(roomId)}&since=${encodeURIComponent(cursor.current)}`, { cache: "no-store" });
+        const response = await fetch(`/api/venue/chat?eventId=${encodeURIComponent(eventId)}&roomKind=${roomKind}&roomId=${encodeURIComponent(roomId)}&since=${encodeURIComponent(cursor.current)}`, { signal, cache: "no-store" });
         const json = await response.json();
         if (cancelled || !json?.ok) return;
         delta = json as LiveChatDelta;
@@ -69,9 +70,9 @@ export function LiveRoomChatStream({ eventId, roomKind, roomId, initialMessages,
         rendered.current = { locked: delta.locked, silenced: delta.silenced, slowModeSeconds: delta.slowModeSeconds, clearedAt: delta.clearedAt };
         router.refresh();
       }
-    }
-    const interval = window.setInterval(poll, POLL_MS);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    });
+    const interval = window.setInterval(polling.run, POLL_MS);
+    return () => { cancelled = true; polling.stop(); window.clearInterval(interval); };
   }, [eventId, roomKind, roomId, router]);
   return (
     <div className="flex-1 space-y-3 overflow-y-auto p-5" data-testid="live-chat-stream" data-message-count={messages.length}>

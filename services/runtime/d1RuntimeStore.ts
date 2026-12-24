@@ -221,6 +221,7 @@ function mapSupportRequest(row: Record<string, unknown>): V6SupportRequestRuntim
     status: (row.status as V6SupportRequestRuntimeEvent["status"]) || "open",
     createdAt: String(row.created_at || ""),
     source: row.source === "miles" ? "miles" : "form",
+    emailNotSent: row.email_not_sent ? true : undefined,
     askerRole: text("asker_role") as V6SupportRequestRuntimeEvent["askerRole"],
     askerKey: text("asker_key"),
     askerName: text("asker_name"),
@@ -685,6 +686,11 @@ export class D1RuntimeStore implements RuntimeStore {
     return ((data || []) as Array<Record<string, unknown>>).map(mapSupportRequest);
   }
 
+  async markSupportRequestEmailNotSent(input: { id: string; eventId: string }) {
+    const { error } = await this.client.from("v6_support_requests").update({ email_not_sent: 1 }).eq("id", input.id).eq("event_id", input.eventId);
+    if (error) fail(`v6_support_requests email not sent: ${error.message}`);
+  }
+
   async answerSupportRequest(input: { id: string; eventId: string; reply: string; repliedBy: string; repliedAt: string }) {
     const { error } = await this.client.from("v6_support_requests").update({ status: "resolved", reply: input.reply, replied_by: input.repliedBy, replied_at: input.repliedAt }).eq("id", input.id).eq("event_id", input.eventId).neq("status", "resolved"); // the first answer stands
     if (error) fail(`v6_support_requests answer: ${error.message}`);
@@ -869,6 +875,11 @@ export class D1RuntimeStore implements RuntimeStore {
     return { cost: Number(results[0]?.cost || 0), calls: Number(results[0]?.calls || 0) };
   }
 
+  async claimAttendeeReturn(id: string, createdAt: string) {
+    const { results } = await this.client.db.prepare("INSERT INTO attendee_return_claims (id, created_at) VALUES (?, ?) ON CONFLICT (id) DO NOTHING RETURNING id").bind(id, createdAt).all<{ id: string }>();
+    return results.length === 1;
+  }
+
   async claimMilesCapAlert(id: string, createdAt: string) {
     const { results } = await this.client.db.prepare("INSERT INTO miles_cap_alerts (id, created_at) VALUES (?, ?) ON CONFLICT (id) DO NOTHING RETURNING id").bind(id, createdAt).all<{ id: string }>();
     return results.length === 1;
@@ -877,6 +888,16 @@ export class D1RuntimeStore implements RuntimeStore {
   async appendMilesClientMemory(memory: MilesClientMemory) {
     const { error } = await this.client.from("miles_client_memory").upsert({ id: memory.id, client_id: memory.clientId, event_id: memory.eventId, event_name: memory.eventName, asked: memory.asked, created_at: memory.createdAt }, { onConflict: "id", ignoreDuplicates: true });
     if (error) fail(`miles_client_memory: ${error.message}`);
+  }
+
+  async listMilesMemoryClientIds() {
+    const { results } = await this.client.db.prepare("SELECT DISTINCT client_id FROM miles_client_memory ORDER BY client_id").all<{ client_id: string }>();
+    return results.map((row) => String(row.client_id));
+  }
+
+  async deleteMilesClientMemory(clientId: string) {
+    const { results } = await this.client.db.prepare("DELETE FROM miles_client_memory WHERE client_id = ? RETURNING id").bind(clientId).all<{ id: string }>();
+    return results.length;
   }
 
   async listMilesClientMemory(clientId: string, limit: number) {
@@ -1707,7 +1728,7 @@ export class D1RuntimeStore implements RuntimeStore {
 
   async readSnapshot(): Promise<V6RuntimeSnapshot> {
     const snapshot = emptyRuntimeSnapshot();
-    const [auditLogs, accessAttempts, analyticsEvents, fallbackEvents, fallbackStates, incidentEvents, supportRequests, emailEvents, registrations, attendeeProfiles, attendeeSessions, attendeeAgendaIntents, sponsorLeadOptIns, attendeePermissions, runOfShowEvents, stageStreamStates, stageStreamEvents, liveChatMessages, attendeeLiveCapabilities, attendeeLiveControlStates, liveChatModerationStates, specialGuestProfiles, eventGuestStates, speedNetworkingEntries, speedNetworkingMatches, contacts] = await Promise.all([
+    const [auditLogs, accessAttempts, analyticsEvents, fallbackEvents, fallbackStates, incidentEvents, supportRequests, emailEvents, registrations, attendeeProfiles, attendeeSessions, attendeeAgendaIntents, sponsorLeadOptIns, attendeePermissions, runOfShowEvents, stageStreamStates, stageStreamEvents, liveChatMessages, attendeeLiveCapabilities, attendeeLiveControlStates, liveChatModerationStates, specialGuestProfiles, eventGuestStates, speedNetworkingEntries, speedNetworkingMatches, contacts, showTimerEvents] = await Promise.all([
       selectAll<Record<string, unknown>>(this.client, "audit_logs"),
       selectAll<Record<string, unknown>>(this.client, "v5_access_attempt_events"),
       selectAll<Record<string, unknown>>(this.client, "v5_analytics_events"),
@@ -1736,6 +1757,7 @@ export class D1RuntimeStore implements RuntimeStore {
       selectAll<Record<string, unknown>>(this.client, "networking_queue_entries", "*", "updated_at").catch(tolerateMissingTable),
       selectAll<Record<string, unknown>>(this.client, "networking_queue_matches", "*", "starts_at").catch(tolerateMissingTable),
       selectAll<Record<string, unknown>>(this.client, "contacts", "*", "updated_at").catch(tolerateMissingTable),
+      selectAll<Record<string, unknown>>(this.client, "v6_show_timer_events"),
     ]);
 
     snapshot.auditLogs = auditLogs.map((row) => ({
@@ -1815,6 +1837,7 @@ export class D1RuntimeStore implements RuntimeStore {
     snapshot.sponsorLeadOptIns = sponsorLeadOptIns.map((row) => ({ id: String(row.id), attendeeId: String(row.attendee_id || ""), eventId: String(row.event_id || ""), sponsorBoothId: String(row.sponsor_booth_id || ""), allowedFields: Array.isArray(row.allowed_fields) ? row.allowed_fields.map(String) : [], createdAt: String(row.created_at || "") }));
     snapshot.attendeePermissions = attendeePermissions.map((row) => ({ id: String(row.id || ""), attendeeId: String(row.attendee_id || ""), eventId: String(row.event_id || ""), permissionKind: row.permission_kind as AttendeePermission["permissionKind"], granted: Boolean(row.granted), grantedBy: row.granted_by ? String(row.granted_by) : undefined, reason: row.reason ? String(row.reason) : undefined, updatedAt: String(row.updated_at || "") }));
     snapshot.runOfShowEvents = runOfShowEvents.map(mapRunOfShowEvent);
+    snapshot.showTimerEvents = showTimerEvents.map(mapShowTimerEvent);
     snapshot.stageStreamStates = stageStreamStates.map((row) => row.state as StageStreamState).filter(Boolean);
     snapshot.stageStreamEvents = stageStreamEvents.map((row) => row.state_event as StageStreamEvent).filter(Boolean);
     snapshot.liveChatMessages = liveChatMessages.map(mapLiveChatMessage);

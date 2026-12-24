@@ -17,10 +17,14 @@ import type { AttendeeProfile } from "@/types/attendeeRegistration";
  * security fix: it let anyone who knew or guessed an address take over that person's profile on
  * their own device).
  *
- * THE LINK. Stateless and signed: `<eventId>.<attendeeId>.<expiry>.<mac>`, the MAC an HMAC-SHA256
+ * THE LINK. Signed: `<eventId>.<attendeeId>.<expiry>.<mac>`, the MAC an HMAC-SHA256
  * over those three with the server's access secret and a purpose label, so it cannot be edited,
  * moved to another event or person, or used after FIFTEEN MINUTES. With no secret, nothing is signed
  * and nothing is sent: a missing key ends in "refused", never in a restored session.
+ *
+ * ONCE (24 Dec 2026). Opening the link changes nothing, because mail scanners open links before the
+ * person does. The tap on the page it lands on claims the token's hash in one step, so two taps at the
+ * same moment let one in. A claim that cannot be read or written lets nobody in.
  *
  * WHAT THE LINK MAY CLAIM. Still only what the person typed into the registration form. The session
  * is stamped `assurance: "email_restored"`; VIP standing is not shown, stage publishing is refused
@@ -38,7 +42,9 @@ export type ReturnLinkOutcome =
 
 export type ReturnRedeemOutcome =
   | { status: "restored"; profile: AttendeeProfile }
-  | { status: "refused"; reason: "malformed" | "expired" | "bad_signature" | "no_secret" | "no_profile" | "store_down" };
+  | { status: "refused"; reason: ReturnRefusal };
+
+export type ReturnRefusal = "malformed" | "expired" | "bad_signature" | "no_secret" | "no_profile" | "used" | "store_down";
 
 export const RETURN_LINK_MINUTES = 15;
 const PURPOSE = "attendee-return|v1";
@@ -155,7 +161,12 @@ export async function requestReturnLink(input: { eventId: string; email: string;
   return { status: "asked" };
 }
 
-/** The new device opened the emailed link: verify it and only then issue a session. */
+/** Is this link worth offering the button for? Reads the token only: nothing is used up. */
+export async function inspectReturnToken(token: string) {
+  return verifyReturnToken({ token, nowMs: Date.now(), secret: getV5AccessCookieSecret() });
+}
+
+/** The person tapped the button: verify the link, use it up, and only then issue a session. */
 export async function redeemReturnToken(input: { token: string; now?: Date }): Promise<ReturnRedeemOutcome> {
   const verdict = await verifyReturnToken({ token: input.token, nowMs: (input.now || new Date()).getTime(), secret: getV5AccessCookieSecret() });
   if (!verdict.ok) return { status: "refused", reason: verdict.reason };
@@ -166,6 +177,13 @@ export async function redeemReturnToken(input: { token: string; now?: Date }): P
     return { status: "refused", reason: "store_down" };
   }
   if (!profile || profile.status !== "active") return { status: "refused", reason: "no_profile" };
+  let first: boolean;
+  try {
+    first = await getRuntimeStore().claimAttendeeReturn(await sha256Hex(input.token), (input.now || new Date()).toISOString());
+  } catch {
+    return { status: "refused", reason: "store_down" };
+  }
+  if (!first) return { status: "refused", reason: "used" };
   await createAttendeeSession(profile, { assurance: "email_restored" });
   return { status: "restored", profile };
 }

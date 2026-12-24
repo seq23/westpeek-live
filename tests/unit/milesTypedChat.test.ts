@@ -21,6 +21,7 @@ import { createV5AccessCookie } from "@/lib/auth/productionAccess";
 import { getEnv, getV5AccessCookieNames, getV5AccessCookieSecret } from "@/lib/env";
 import { resetGateAttemptsForTests } from "@/services/access/gateAttemptLimiter";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
+import { applyStageStreamSignal } from "@/services/video/stageStreamStateService";
 import { GUEST_IDENTITY_COOKIE } from "@/services/guests/guestIdentityService";
 import { resolveMilesAsker } from "@/services/miles/asker";
 import { askMiles, CHAT_PER_ADDRESS_DAY, CHAT_PER_ASKER_DAY, CHAT_PER_MINUTE, FREE_CALLS_PER_DAY, FREE_NEURONS_PER_DAY, typedChatOn } from "@/services/miles/chat";
@@ -505,6 +506,35 @@ describe("abuse", () => {
     const answer = await askMilesAction({ eventId: "winter-real", surface: "venue", question: "when does it start?", key: key() });
     expect(!answer.ok && answer.error).toContain("not on for this event");
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("a direct call for a venue that is not open", () => {
+  const typed = () => askMilesAction({ eventId: "test-winter", surface: "venue", question: "where is the founder panel?", key: key() });
+  const refused = async (words: string) => {
+    expect(await typed()).toEqual({ ok: false, error: words });
+    expect(await chats()).toEqual([]);
+    expect(await tickets()).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ["draft", "This event is not publicly open yet."],
+    ["ended", "Event ended. Replay access is available."],
+    ["archived", "This event is archived and no longer publicly available."],
+  ] as const)("refuses a %s event and saves nothing", async (status, words) => {
+    await store.upsertRuntimeEvent(event({ status }));
+    await refused(words);
+  });
+
+  it("refuses once the team has marked the show ended, whatever the event row says", async () => {
+    await applyStageStreamSignal({ eventId: "test-winter", signal: "operator_mark_show_ended" });
+    await refused("Event ended. Replay access is available.");
+  });
+
+  it("still answers an open test event", async () => {
+    expect((await typed()).ok).toBe(true);
+    expect(await chats()).toHaveLength(1);
   });
 });
 
