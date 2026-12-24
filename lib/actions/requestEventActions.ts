@@ -59,7 +59,8 @@ export async function requestEventProduction(formData: FormData) {
     redirect(`/request-event?status=${admission.status}`);
   }
 
-  const persisted = await appendRequestEventRecord({
+  // Built here and used below, so what is drafted and mailed never depends on what the store hands back.
+  const record = {
     id: `request-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     name,
     email,
@@ -77,10 +78,9 @@ export async function requestEventProduction(formData: FormData) {
     requesterIpHash: admission.requesterIpHash,
     botCheck: admission.botCheck,
     createdAt: new Date().toISOString(),
-  });
+  };
+  const persisted = await appendRequestEventRecord(record);
   const unchecked = admission.botCheck === "unchecked";
-
-  const record = persisted.record;
 
   // Without the bot check the words are read before anybody is mailed. Set aside only when the row is
   // stored and the model plainly says spam; anything else takes the same path as every request.
