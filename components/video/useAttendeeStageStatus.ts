@@ -13,18 +13,25 @@ export function useAttendeeStageStatus(eventId: string, roomId: string, initial:
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
+    // The request in flight is ours to abort when the page is left (unmount, or the browser unloading it), so WebKit has
+    // no navigation-cancelled fetch to report as a page error. A page restored from the back/forward cache polls again.
+    let inFlight: AbortController | null = null;
     async function poll() {
+      const mine = new AbortController();
+      inFlight = mine;
       try {
-        const response = await fetch(`/api/attendee-live/mine?eventId=${encodeURIComponent(eventId)}&roomId=${encodeURIComponent(roomId)}`, { cache: "no-store" });
+        const response = await fetch(`/api/attendee-live/mine?eventId=${encodeURIComponent(eventId)}&roomId=${encodeURIComponent(roomId)}`, { cache: "no-store", signal: mine.signal });
         const json = await response.json();
         if (!cancelled && json.ok) setSnapshot(json as AttendeeStageStatusSnapshot);
       } catch {
-        // keep the last good snapshot
+        // keep the last good snapshot (an AbortError from leaving the page lands here too)
       }
     }
+    const abortInFlight = () => inFlight?.abort();
     poll();
     const interval = window.setInterval(poll, intervalMs);
-    return () => { cancelled = true; window.clearInterval(interval); };
+    window.addEventListener("pagehide", abortInFlight);
+    return () => { cancelled = true; abortInFlight(); window.clearInterval(interval); window.removeEventListener("pagehide", abortInFlight); };
   }, [eventId, roomId, enabled, intervalMs]);
   return snapshot;
 }

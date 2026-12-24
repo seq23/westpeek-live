@@ -1,3 +1,4 @@
+import { cookieSecure } from "@/lib/auth/cookieSecure";
 import { cookies } from "next/headers";
 import { refusePreviewWrite } from "@/lib/auth/previewIdentity";
 import { readV5AccessCookie } from "@/lib/auth/productionAccess";
@@ -70,7 +71,7 @@ export async function registerGuestIdentity(input: { eventId: string; role: Spec
   (await cookies()).set(GUEST_IDENTITY_COOKIE, `${profile.eventId}.${profile.guestId}`, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(),
     path: "/",
     maxAge: IDENTITY_DAYS * 24 * 60 * 60,
   });

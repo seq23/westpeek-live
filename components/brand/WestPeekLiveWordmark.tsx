@@ -21,8 +21,8 @@ const sizeMap = {
     gap: "gap-2",
   },
   lg: {
-    west: "text-5xl sm:text-6xl",
-    live: "text-5xl sm:text-6xl",
+    west: "text-[8vw] sm:text-6xl",
+    live: "text-[8vw] sm:text-6xl",
     gap: "gap-3",
   },
 };

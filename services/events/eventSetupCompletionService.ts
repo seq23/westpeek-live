@@ -11,6 +11,27 @@ export interface SetupSectionStatus {
   description: string;
 }
 
+/**
+ * The page each setup step opens. Almost all share their key's name; two do not: the first step
+ * lives at /setup, and the video step is the video-health page (there is no /video page, so the
+ * old `${key}` link answered 404 on every Access, Branding and Agenda setup screen).
+ */
+export const SETUP_ROUTE: Record<SetupSectionKey, string> = {
+  basics: "setup",
+  branding: "branding",
+  "attendee-flow": "attendee-flow",
+  venue: "venue",
+  agenda: "agenda",
+  speakers: "speakers",
+  sponsors: "sponsors",
+  access: "access",
+  "run-of-show": "run-of-show",
+  video: "video-health",
+  communications: "communications",
+  preview: "preview",
+  publish: "publish",
+};
+
 const setupSections: Array<{ key: SetupSectionKey; label: string; description: string }> = [
   { key: "basics", label: "Basics", description: "Event identity, client, timezone, status, and public code." },
   { key: "branding", label: "Branding", description: "Logo, hero, theme, and public event visual identity." },
@@ -73,7 +94,7 @@ export function getSetupSections(eventId: string): SetupSectionStatus[] {
 
   return setupSections.map((section) => ({
     ...section,
-    href: section.key === "basics" ? `/app/events/${eventId}/setup` : `/app/events/${eventId}/${section.key}`,
+    href: `/app/events/${eventId}/${SETUP_ROUTE[section.key]}`,
     blockers: blockersByKey[section.key],
     complete: blockersByKey[section.key].length === 0,
   }));

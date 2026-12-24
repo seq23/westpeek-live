@@ -14,7 +14,10 @@ export function StageChatSheet({ children, unreadHint }: { children: ReactNode; 
     if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
+    // A dialog that takes the screen closes on Escape too, not only on its Close button.
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
   }, [open]);
   // ONE mount of the chat, whatever the width: the same element is the rail on a wide screen and
   // the sheet's body on a phone. It used to render the chat twice once the sheet opened (the hidden

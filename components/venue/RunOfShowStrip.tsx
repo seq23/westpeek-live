@@ -50,7 +50,7 @@ export function RunOfShowStrip({ view, eventId, networkingOpen }: { view: Attend
   return (
     <section className="rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm" data-testid="run-of-show-strip" data-open={open ? "true" : "false"}>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={toggle} aria-expanded={open} aria-label={open ? "Collapse the run of show" : "Expand the run of show"} className="shrink-0 rounded-full p-1 text-slate-600 hover:bg-slate-100" data-testid="run-of-show-strip-toggle">
+        <button type="button" onClick={toggle} aria-expanded={open} aria-label={open ? "Collapse the run of show" : "Expand the run of show"} className="-my-2.5 -ml-3.5 -mr-1.5 shrink-0 rounded-full p-3.5 text-slate-600 hover:bg-slate-100" data-testid="run-of-show-strip-toggle">
           <svg viewBox="0 0 20 20" className={`h-4 w-4 motion-safe:transition-transform motion-safe:duration-200 ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" /></svg>
         </button>
         <a href={tab} className="text-[11px] font-black uppercase tracking-[0.2em] text-brand-orange hover:underline" data-testid="run-of-show-strip-tab">Run of show</a>

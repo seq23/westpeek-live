@@ -59,6 +59,9 @@ if (executablePath && !headed) {
   chromiumArgs.unshift("--headless=new");
 }
 
+const walkSpecs = /[\\/]walk[\\/][^\\/]*\.spec\.ts$/;
+const walkChromiumArgs = chromiumArgs.filter((arg) => !/^--disable-(web-security|features)/.test(arg));
+
 const localE2EEnv = {
   PLAYWRIGHT_LOCAL_E2E: "1",
   // The local server runs in production mode with the published demo secrets; this opt-in is honoured only on localhost.
@@ -143,6 +146,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-chromium",
+      testIgnore: walkSpecs,
       use: {
         ...devices["Desktop Chrome"],
         headless: headed ? false : undefined,
@@ -151,11 +155,32 @@ export default defineConfig({
     },
     {
       name: "mobile-chromium",
+      testIgnore: walkSpecs,
       use: {
         ...devices["Pixel 5"],
         headless: headed ? false : undefined,
         launchOptions: { executablePath, args: chromiumArgs },
       },
     },
+    // The full site walk (.github/workflows/site-walk.yml) has its own projects, one per browser. Its
+    // viewport is set per run (WALK_VIEWPORT), not by a device. Chromium here keeps the fake camera
+    // but NOT --disable-web-security: a walk that switched cross-origin rules off would hide the
+    // errors a real phone shows.
+    ...(process.env.WALK_RUN
+      ? [
+          {
+            name: "walk-chromium",
+            testMatch: walkSpecs,
+            retries: 0,
+            use: { ...devices["Desktop Chrome"], headless: headed ? false : undefined, launchOptions: { executablePath, args: walkChromiumArgs } },
+          },
+          {
+            name: "walk-webkit",
+            testMatch: walkSpecs,
+            retries: 0,
+            use: { ...devices["Desktop Safari"] },
+          },
+        ]
+      : []),
   ],
 });

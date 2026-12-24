@@ -1,3 +1,4 @@
+import { cookieSecure } from "@/lib/auth/cookieSecure";
 import { cookies } from "next/headers";
 import { getCurrentAttendeeIdentity } from "@/services/attendees/attendeeSessionService";
 import { getCurrentGuestIdentity, getCurrentSpecialGuestAccess } from "@/services/guests/guestIdentityService";
@@ -39,6 +40,6 @@ export async function resolveMilesAsker(eventId: string, surface: MilesSurface):
 /** Give an unregistered browser its key. Server actions only: a page render cannot set a cookie. */
 export async function mintVisitor(): Promise<MilesAsker> {
   const key = `visitor-${crypto.randomUUID()}`;
-  (await cookies()).set(MILES_VISITOR_COOKIE, key, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 14 * 24 * 60 * 60 });
+  (await cookies()).set(MILES_VISITOR_COOKIE, key, { httpOnly: true, sameSite: "lax", secure: cookieSecure(), path: "/", maxAge: 14 * 24 * 60 * 60 });
   return { role: "visitor", key };
 }

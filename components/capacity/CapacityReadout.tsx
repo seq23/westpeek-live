@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { LocalTime } from "@/components/shared/LocalTime";
 import { CLOUDFLARE_STREAM_PLAN, CLOUDFLARE_WORKERS_PLAN, D1_PLAN, R2_PLAN, fractionUsed, serviceCapacityRows, serviceCapacityWorstFirst } from "@/lib/capacity/capacityPlans";
 import { ServiceCapacityList } from "@/components/capacity/ServiceCapacityList";
@@ -113,7 +112,7 @@ async function CapacityBody() {
       </section>
 
       <p className="text-xs text-brand-muted">
-        Read <LocalTime iso={position.readAt} mode="datetime" />. The figures marked unknown live in the provider dashboards; nothing on this page is estimated. Full detail: <Link className="font-black underline" href="/api/runtime/health">the runtime health probe</Link>.
+        Read <LocalTime iso={position.readAt} mode="datetime" />. The figures marked unknown live in the provider dashboards; nothing on this page is estimated. Full detail: <a className="font-black underline" href="/api/runtime/health">the runtime health probe</a>.
       </p>
     </div>
   );

@@ -55,7 +55,7 @@ export function AssetUploader({ eventId, who = "production", place = "portal" }:
         ref={input}
         type="file"
         className="mt-3 block w-full text-xs"
-        data-testid="asset-file-input"
+        aria-label="Choose a file to upload" data-testid="asset-file-input"
         onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }}
       />
       {state.kind !== "idle" ? (

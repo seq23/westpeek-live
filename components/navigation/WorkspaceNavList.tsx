@@ -26,7 +26,7 @@ export function WorkspaceNavList() {
         <Link
           href={NEW_EVENT_ITEM.href}
           aria-current={newEventActive ? "page" : undefined}
-          className={`whitespace-nowrap rounded-full px-3 py-2 text-sm font-bold text-white lg:mb-2 lg:block lg:rounded-xl ${newEventActive ? "bg-brand-orange ring-2 ring-white/70" : "bg-brand-orange/90 hover:bg-brand-orange"}`}
+          className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 py-2 text-sm font-bold text-white lg:mb-2 lg:block lg:rounded-xl ${newEventActive ? "bg-brand-orange ring-2 ring-white/70" : "bg-brand-orange/90 hover:bg-brand-orange"}`}
           data-testid="sidebar-new-event"
           data-active={newEventActive ? "true" : "false"}
         >
@@ -37,7 +37,7 @@ export function WorkspaceNavList() {
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="workspace-nav-links"
-          className="ml-auto min-w-0 truncate rounded-full border border-white/20 px-3 py-2 text-sm font-bold text-white lg:hidden"
+          className="ml-auto min-h-11 min-w-0 truncate rounded-full border border-white/20 px-3 py-2 text-sm font-bold text-white lg:hidden"
           data-testid="sidebar-menu"
         >
           {open ? "Close menu" : `Menu${current ? ` · ${current.label}` : ""}`}

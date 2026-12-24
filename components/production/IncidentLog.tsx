@@ -39,16 +39,16 @@ export async function IncidentLog({ eventId, heading = "h2" }: { eventId: string
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-sm font-bold text-slate-800">
             How serious
-            <select name="severity" defaultValue="medium" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal" data-testid="incident-severity">
+            <span className="-m-1 block min-w-0 p-1 [contain:paint]"><select name="severity" defaultValue="medium" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal" data-testid="incident-severity">
               {INCIDENT_SEVERITIES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+            </select></span>
           </label>
           <label className="grid min-w-0 gap-1 text-sm font-bold text-slate-800">
             Status
-            <select name="status" defaultValue="open" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal" data-testid="incident-status">
+            <span className="-m-1 block min-w-0 p-1 [contain:paint]"><select name="status" defaultValue="open" className="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal" data-testid="incident-status">
               <option value="open">Open: still being dealt with</option>
               <option value="resolved">Resolved: already fixed</option>
-            </select>
+            </select></span>
           </label>
         </div>
         <div><button className="min-h-11 rounded-full bg-slate-950 px-5 text-sm font-black text-white" data-testid="incident-submit">Log incident</button></div>

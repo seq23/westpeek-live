@@ -53,7 +53,7 @@ export function LiveChatComposer({ action, eventId, roomKind, roomId, identityLi
       <input type="hidden" name="eventId" value={eventId} /><input type="hidden" name="roomKind" value={roomKind} /><input type="hidden" name="roomId" value={roomId} />
       <p className="mb-2 text-xs text-slate-500">{identityLine}</p>
       <label htmlFor={fieldId} className="sr-only">Send a live chat message</label>
-      <div className="flex gap-2"><input id={fieldId} name="message" placeholder="Message this room…" className="min-h-11 flex-1 rounded-full border border-slate-200 px-4 text-sm outline-none focus:border-brand-orange" /><button disabled={waiting} className="rounded-full bg-slate-950 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40" data-testid="chat-send-button">{waiting ? `Wait ${secondsLeft}s` : "Send"}</button></div>
+      <div className="-m-1 flex min-w-0 gap-2 p-1 [contain:paint]"><input id={fieldId} name="message" placeholder="Message this room…" className="min-h-11 min-w-0 flex-1 rounded-full border border-slate-200 px-4 text-sm outline-none focus:border-brand-orange" /><button disabled={waiting} className="rounded-full bg-slate-950 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40" data-testid="chat-send-button">{waiting ? `Wait ${secondsLeft}s` : "Send"}</button></div>
       {!exempt && slowModeSeconds ? (
         <p className="mt-2 text-xs font-bold text-amber-800" data-testid="chat-slow-mode-countdown" data-seconds-left={secondsLeft}>{waiting ? `Slow mode: ${secondsLeft} second${secondsLeft === 1 ? "" : "s"} until you can post again.` : `Slow mode is on: ${slowModeSeconds} seconds between messages.`}</p>
       ) : null}

@@ -7,8 +7,10 @@ name: Camera at 390 px
 on:
   pull_request:
     paths:
+      - "app/**"
       - "tests/e2e/camera-tile-390.spec.ts"
-      - "components/video/**"
+      - "tests/e2e/helpers/**"
+      - "components/**"
       - "playwright.config.ts"
       - ".github/workflows/camera-390.yml"
   workflow_dispatch:

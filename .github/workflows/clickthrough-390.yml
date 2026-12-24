@@ -9,7 +9,10 @@ name: Click-through at 390 px
 on:
   pull_request:
     paths:
+      - "app/**"
+      - "components/**"
       - "tests/e2e/clickthrough-390.spec.ts"
+      - "tests/e2e/helpers/**"
       - "playwright.config.ts"
       - ".github/workflows/clickthrough-390.yml"
   workflow_dispatch:
