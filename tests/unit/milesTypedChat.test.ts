@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -428,6 +429,53 @@ describe("abuse", () => {
       expect((await ask("where is the founder panel?", { asker: { role: "visitor", key: `visitor-${index}` }, addressKey: "ip-a", at: later(index) })).ok).toBe(true);
     }
     expect((await ask("where is the founder panel?", { asker: { role: "visitor", key: "visitor-new" }, addressKey: "ip-a", at: later(100) })).ok).toBe(false);
+  });
+
+  describe("the network address beside a question", () => {
+    const ADDRESS = "203.0.113.77";
+    const typed = () => askMilesAction({ eventId: "test-winter", surface: "venue", question: "where is the founder panel?", key: key() });
+    const newBrowser = () => jar.clear();
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+      vi.stubEnv("V5_ACCESS_COOKIE_SECRET", "test-only-cookie-secret-for-the-address-key");
+      incoming.set("cf-connecting-ip", ADDRESS);
+    });
+    afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+    it("is saved as a keyed hash, the same for one address, never the address or its plain hash", async () => {
+      expect((await typed()).ok).toBe(true);
+      newBrowser();
+      expect((await typed()).ok).toBe(true);
+      const rows = await chats();
+      expect(rows).toHaveLength(2);
+      expect(rows[0].addressKey).not.toBe("");
+      expect(rows[1].addressKey).toBe(rows[0].addressKey);
+      const saved = JSON.stringify(rows);
+      const plain = createHash("sha256").update(ADDRESS);
+      expect(saved).not.toContain(ADDRESS);
+      for (const encoding of ["hex", "base64", "base64url"] as const) expect(saved).not.toContain(plain.copy().digest(encoding));
+    });
+
+    it(`still stops one address at ${CHAT_PER_ADDRESS_DAY} a day`, async () => {
+      expect((await typed()).ok).toBe(true);
+      const [{ addressKey }] = await chats();
+      for (let index = 1; index < CHAT_PER_ADDRESS_DAY; index += 1) {
+        await ask("where is the founder panel?", { asker: { role: "visitor", key: `visitor-${index}` }, addressKey });
+      }
+      newBrowser();
+      expect((await typed()).ok).toBe(false);
+      incoming.set("cf-connecting-ip", "198.51.100.4");
+      expect((await typed()).ok).toBe(true);
+    });
+
+    it("saves nothing about the address when the server secret is missing", async () => {
+      vi.stubEnv("V5_ACCESS_COOKIE_SECRET", "");
+      expect((await typed()).ok).toBe(true);
+      const rows = await chats();
+      expect(rows.map((row) => row.addressKey)).toEqual([""]);
+      expect(JSON.stringify(rows)).not.toContain(ADDRESS);
+    });
   });
 
   it.each([["calls", FREE_CALLS_PER_DAY, 1], ["neurons", 1, 1_000_000]])("stops calling the model at the day's %s", async (_name, rows, tokens) => {

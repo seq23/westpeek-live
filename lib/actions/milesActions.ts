@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
+import { hmacSha256Base64Url } from "@/lib/security/portableCrypto";
 import { crewRoleLabels } from "@/lib/auth/crewRolePermissions";
 import { requestIpHash, takeGateAttempt } from "@/services/access/gateAttemptLimiter";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
@@ -24,6 +25,16 @@ const DOWN = "I can't answer right now. Please email info@westpeek.ventures and 
 export type MilesPressResult = Omit<Extract<MilesAnswer, { ok: true }>, "opened"> | { ok: false; error: string };
 
 const SIGN_IN_FIRST = "I can only answer the people this page belongs to. Enter with your own link first.";
+
+/**
+ * What is saved beside a typed question to count one network address: a keyed hash, never the
+ * address. No server secret means nothing is saved (the per-person limits still hold). The variable
+ * is read directly so the public development stand-in can never be the key.
+ */
+async function chatAddressKey(ip: string | undefined) {
+  const secret = process.env.V5_ACCESS_COOKIE_SECRET;
+  return ip && secret ? hmacSha256Base64Url(`miles-chat|${ip}`, secret) : "";
+}
 
 /**
  * A typed question. Who is asking comes from the signed cookies; the event, the model lane, the
@@ -47,7 +58,7 @@ export async function askMilesAction(input: { eventId: string; surface: string; 
       if (!(await takeGateAttempt({ gate: "miles_ask", scope: event.id, ip })).allowed) return { ok: false, error: "That's a lot of questions. Give me a minute, then try again." };
       asker ||= await mintVisitor();
     }
-    const answer = await askMiles({ eventId, question, key: String(input.key || ""), addressKey: ip, country: requestHeaders.get("cf-ipcountry") || undefined }, asker);
+    const answer = await askMiles({ eventId, question, key: String(input.key || ""), addressKey: await chatAddressKey(ip), country: requestHeaders.get("cf-ipcountry") || undefined }, asker);
     if (!answer.ok) return answer;
     if (answer.opened) notifyOwner(answer.opened, event);
     return { ok: true, reply: answer.reply, link: answer.link, ask: answer.ask };
