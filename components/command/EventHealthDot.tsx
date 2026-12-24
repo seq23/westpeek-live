@@ -6,6 +6,7 @@ import { CURRENT_BUILD_ID } from "@/lib/runtime/buildVersion";
 import { HEALTH_DOT_CLASS, HEALTH_LEVEL_WORD, healthSummary, worstLevel, type HealthLevel, type HealthLogEntry, type HealthSignal } from "@/lib/venue/eventHealth";
 import { COMMAND_CHIP_MUTED } from "@/components/command/commandChrome";
 import { COMMAND_PANEL } from "@/components/command/commandChrome";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 /**
  * One dot on the bar, the worst state of its signals, expanding into the panel (plan §2.3).
@@ -24,23 +25,24 @@ export function EventHealthDot({ eventId, stageId = "main-stage", goLiveHref, cr
   const [tick, setTick] = useState<Tick | undefined>();
   const [failedAt, setFailedAt] = useState<string | undefined>();
 
-  const poll = useCallback(async () => {
+  const readHealth = useCallback(async (signal: AbortSignal) => {
     try {
-      const response = await fetch(`/api/venue/tick?eventId=${encodeURIComponent(eventId)}&stageId=${encodeURIComponent(stageId)}&buildId=${encodeURIComponent(CURRENT_BUILD_ID)}`, { cache: "no-store" });
+      const response = await fetch(`/api/venue/tick?eventId=${encodeURIComponent(eventId)}&stageId=${encodeURIComponent(stageId)}&buildId=${encodeURIComponent(CURRENT_BUILD_ID)}`, { signal, cache: "no-store" });
       const body = (await response.json()) as Tick;
       if (body.ok) { setTick(body); setFailedAt(undefined); return; }
       // Keep the last good reading on screen and SAY the tick failed, rather than blanking the bar.
       setFailedAt(new Date().toISOString());
     } catch {
-      setFailedAt(new Date().toISOString());
+      if (!signal.aborted) setFailedAt(new Date().toISOString());
     }
   }, [eventId, stageId]);
 
   useEffect(() => {
-    poll();
-    const timer = window.setInterval(poll, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [poll]);
+    const polling = pagePoll(readHealth);
+    void polling.run();
+    const timer = window.setInterval(polling.run, POLL_MS);
+    return () => { polling.stop(); window.clearInterval(timer); };
+  }, [readHealth]);
 
   const signals = tick?.signals || [];
   const level: HealthLevel = signals.length ? worstLevel(signals) : "unknown";

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CueDeckVersion, SpeakerLiveCueState, SpeakerStageState } from "@/types/specialGuest";
 import { actionForKey, clampFontStep, clampSpeed, DEFAULT_PREFS, FONT_STEPS, parsePrefs, prefsStorageKey, resumeCardIndex, scrollStep, SPEED_STEP, type TeleprompterPrefs } from "@/lib/speakers/teleprompterPrefs";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 interface Snapshot {
   approved: CueDeckVersion | null;
@@ -45,9 +46,9 @@ export function SpeakerTeleprompterLive({ eventId, initial, fullScreenHref, spea
   const seenVersion = useRef(initial.approved?.id || "");
   const seenCue = useRef(initial.liveCue?.pushedAt || "");
 
-  const poll = useCallback(async () => {
+  const readDeck = useCallback(async (signal: AbortSignal) => {
     try {
-      const response = await fetch(`/api/speaker/cue-deck?eventId=${encodeURIComponent(eventId)}${speakerId ? `&speakerId=${encodeURIComponent(speakerId)}` : ""}`, { cache: "no-store" });
+      const response = await fetch(`/api/speaker/cue-deck?eventId=${encodeURIComponent(eventId)}${speakerId ? `&speakerId=${encodeURIComponent(speakerId)}` : ""}`, { cache: "no-store", signal });
       const json = await response.json();
       if (!json.ok) return;
       const next: Snapshot = { approved: json.approved, pendingVersionNumber: json.pendingVersionNumber, liveCue: json.liveCue, stage: json.stage };
@@ -65,9 +66,10 @@ export function SpeakerTeleprompterLive({ eventId, initial, fullScreenHref, spea
   }, [eventId, speakerId]);
 
   useEffect(() => {
-    const interval = window.setInterval(poll, 5_000);
-    return () => window.clearInterval(interval);
-  }, [poll]);
+    const polling = pagePoll(readDeck);
+    const interval = window.setInterval(polling.run, 5_000);
+    return () => { polling.stop(); window.clearInterval(interval); };
+  }, [readDeck]);
 
   const deck = snapshot.approved;
   const cards = deck?.cards || [];

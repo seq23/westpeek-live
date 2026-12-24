@@ -5,6 +5,7 @@ import { askMilesAction, pressMilesAction } from "@/lib/actions/milesActions";
 import { MilesLabel } from "@/components/miles/MilesLabel";
 import { MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH, MILES_BUTTONS, MILES_FIRST_MESSAGE, MILES_STANDING_LINE, MILES_TOPICS, MILES_TYPED_FIRST_MESSAGE, milesTypedNotice } from "@/services/miles/voice";
 import type { MilesAskTopic, MilesAskView, MilesButton, MilesSurface } from "@/types/miles";
+import { pagePoll } from "@/lib/ui/pagePoll";
 
 const POLL_MS = 10_000;
 
@@ -45,10 +46,10 @@ export function MilesConcierge({ eventId, surface, initialAsks, collapsed = fals
   const askKey = useRef("");
   const waiting = asks.some((ask) => !ask.answered);
 
-  const refresh = useCallback(async () => {
+  const readReplies = useCallback(async (signal: AbortSignal) => {
     if (document.visibilityState !== "visible" || !navigator.onLine) return;
     try {
-      const response = await fetch(`/api/miles/asks?eventId=${encodeURIComponent(eventId)}&surface=${surface}`, { cache: "no-store" });
+      const response = await fetch(`/api/miles/asks?eventId=${encodeURIComponent(eventId)}&surface=${surface}`, { cache: "no-store", signal });
       const body = (await response.json()) as { ok: boolean; asks?: MilesAskView[] };
       if (body.ok && body.asks) setAsks(body.asks);
     } catch {
@@ -58,10 +59,11 @@ export function MilesConcierge({ eventId, surface, initialAsks, collapsed = fals
 
   useEffect(() => {
     if (!waiting) return;
-    const timer = window.setInterval(refresh, POLL_MS);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [waiting, refresh]);
+    const polling = pagePoll(readReplies);
+    const timer = window.setInterval(polling.run, POLL_MS);
+    document.addEventListener("visibilitychange", polling.run);
+    return () => { polling.stop(); window.clearInterval(timer); document.removeEventListener("visibilitychange", polling.run); };
+  }, [waiting, readReplies]);
 
   function press(button: MilesButton) {
     setError("");
