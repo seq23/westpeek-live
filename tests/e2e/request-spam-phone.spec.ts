@@ -52,14 +52,16 @@ async function oneLine(box: Locator) {
 async function placeholdersFit(page: Page) {
   const cut = await page.locator("input[placeholder]").evaluateAll((inputs) =>
     (inputs as HTMLInputElement[])
-      .filter((input) => {
-        if (!input.offsetParent) return false;
+      .filter((input) => input.offsetParent)
+      .map((input) => {
         const style = getComputedStyle(input);
         const pen = document.createElement("canvas").getContext("2d")!;
         pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        return pen.measureText(input.placeholder).width > input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const needs = Math.ceil(pen.measureText(input.placeholder).width);
+        const room = Math.floor(input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+        return needs > room ? `${input.placeholder}: needs ${needs}, has ${room}, ${style.fontSize}` : "";
       })
-      .map((input) => input.placeholder),
+      .filter(Boolean),
   );
   expect(cut).toEqual([]);
 }
