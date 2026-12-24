@@ -107,6 +107,27 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(await store.createMilesPushKeys({ ...first, publicKey: "pub-2" })).toEqual(first);
   });
 
+  it("counts typed questions and free model calls in one step each (migration 0014)", async () => {
+    const chat = (id: string, askerKey: string, addressKey: string, createdAt = T1) => ({ id, eventId: "evt-typed", askerRole: "speaker" as const, askerKey, addressKey, question: "where do I plug in?", reply: "", outcome: "pending" as const, model: "", ms: 0, createdAt });
+    const limits = { minuteSince: T0, perMinute: 2, daySince: T0, askerPerDay: 2, addressPerDay: 3 };
+    expect(await store.claimMilesChat(chat("c1", "a", "ip"), limits)).toBe(true);
+    expect(await store.claimMilesChat(chat("c2", "a", "ip"), limits)).toBe(true);
+    expect(await store.claimMilesChat(chat("c3", "a", "ip"), limits)).toBe(false); // the person's limit
+    expect(await store.claimMilesChat(chat("c4", "b", "ip"), limits)).toBe(true);
+    expect(await store.claimMilesChat(chat("c5", "c", "ip"), limits)).toBe(false); // the address's limit
+    await store.finishMilesChat({ id: "c1", reply: "Stage left.", outcome: "answered", model: "m", ms: 12 });
+    expect((await store.listMilesChats("evt-typed", 10)).find((row) => row.id === "c1")).toEqual({ ...chat("c1", "a", "ip"), reply: "Stage left.", outcome: "answered", model: "m", ms: 12 });
+
+    const free = (id: string) => ({ id, eventId: "evt-typed", month: "2026-12", inputTokens: 100, outputTokens: 10, createdAt: T1 });
+    const caps = { eventCalls: 10, daySince: T0.slice(0, 10), dayCalls: 10, dayNeurons: 250, neuronsPerInputToken: 1, neuronsPerOutputToken: 1 };
+    expect(await store.reserveMilesFreeCall(free("miles-free-cf-1"), caps)).toBe(true);
+    expect(await store.reserveMilesFreeCall(free("miles-free-cf-2"), caps)).toBe(true);
+    expect(await store.reserveMilesFreeCall(free("miles-free-cf-3"), caps)).toBe(false); // 330 neurons is over 250
+    expect(await store.reserveMilesFreeCall(free("miles-free-gm-4"), { ...caps, dayNeurons: 0 })).toBe(true);
+    expect(await store.reserveMilesFreeCall(free("miles-free-gm-5"), { ...caps, dayNeurons: 0, eventCalls: 3 })).toBe(false);
+    expect(await store.reserveMilesFreeCall(free("miles-free-gm-6"), { ...caps, dayNeurons: 0, dayCalls: 3 })).toBe(false);
+  });
+
   it("holds Miles to his caps in one step, stops on the switch, and keeps client memory apart (migration 0012)", async () => {
     // As deployed: the agreed caps are stored, the cap in force is $0, and nothing can be reserved.
     expect(await store.getMilesAiSettings()).toEqual({ capLive: false, eventCap: 25_000_000, monthCap: 75_000_000, stopped: false });
