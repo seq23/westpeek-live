@@ -1,5 +1,6 @@
 import { sha256Hex } from "@/lib/security/portableCrypto";
 import { resolveAudience } from "@/services/email/emailAudienceService";
+import { suppressedAddresses, UnsubscribeListUnreadableError } from "@/services/email/emailSuppressionService";
 import { checkSendAllowance } from "@/services/email/emailVolumeService";
 import { listEventRecords } from "@/services/events/eventRepository";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
@@ -56,6 +57,9 @@ export function isDue(rung: Pick<Rung, "before" | "grace">, anchor: number, now:
 
 const SENDING_STATUSES: RuntimeEventRecord["status"][] = ["published", "registration_open", "pre_event", "live"];
 const OVER_STATUSES: RuntimeEventRecord["status"][] = [...SENDING_STATUSES, "ended", "replay_available"];
+
+/** What the crew reads when a check held an event because the opt-outs could not be read. */
+export const HELD_UNSUBSCRIBE_UNREADABLE = "Held: the unsubscribe list could not be read";
 
 /** The check runs every five minutes; three missed in a row is a fault, not a quiet spell. */
 export function checkIsStale(check: MilesCheck | undefined, now = Date.now()) {
@@ -199,7 +203,8 @@ async function deliver(event: RuntimeEventRecord, plan: Planned, now: Date): Pro
   let failed = 0;
   for (const email of open) {
     if (!await store.claimMilesSend({ id: email.id, eventId: event.id, rung: plan.rung.id, createdAt: now.toISOString() })) continue;
-    const result = await sendMilesEmail(email);
+    // A throw here must still settle the row: a row left "claimed" is never tried again.
+    const result = await sendMilesEmail(email).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }));
     await store.settleMilesSend({ id: email.id, status: result.ok ? "sent" : "failed", reason: result.ok ? undefined : result.error.slice(0, 300), updatedAt: new Date().toISOString() });
     if (result.ok) sent += 1;
     else { failed += 1; lastError = result.error; }
@@ -233,6 +238,8 @@ export async function runReminders(now = new Date()): Promise<MilesCheck> {
           ...(upcoming ? await planReminders(event, approved, at) : []),
           ...(approved.has("morning_report") && OVER_STATUSES.includes(event.status) ? await planReport(event, at) : []),
         ];
+        // Something is due: nothing for this event goes unless the unsubscribe list can be read.
+        if (plans.length) await suppressedAddresses();
         for (const plan of plans) {
           const result = await deliver(event, plan, now);
           total.sent += result.sent;
@@ -241,10 +248,16 @@ export async function runReminders(now = new Date()): Promise<MilesCheck> {
         }
       } catch (error) {
         // One event that cannot be read must not cost the others their reminders.
-        const reason = `The check could not finish this event (${error instanceof Error ? error.message.slice(0, 160) : "unknown error"}). It tries again in five minutes.`;
+        const held = error instanceof UnsubscribeListUnreadableError;
+        const reason = held
+          ? `${HELD_UNSUBSCRIBE_UNREADABLE}, so no email went for this event. It tries again in five minutes.`
+          : `The check could not finish this event (${error instanceof Error ? error.message.slice(0, 160) : "unknown error"}). It tries again in five minutes.`;
         total.failed += 1;
-        notes.push(`${listed.name}: ${reason}`);
-        await tellOnce(listed, "check", "error", reason, now).catch(() => undefined);
+        // Held notes go first so the length cut below never drops them.
+        if (held) notes.unshift(`${listed.name}: ${reason}`);
+        else notes.push(`${listed.name}: ${reason}`);
+        // Once a day for the list, so a later outage buzzes again.
+        await tellOnce(listed, "check", held ? `unsubscribe-${now.toISOString().slice(0, 10)}` : "error", reason, now).catch(() => undefined);
       }
     }
   }

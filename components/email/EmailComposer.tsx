@@ -3,9 +3,10 @@ import { getCrewViewer, viewerDenied } from "@/lib/auth/crewViewer";
 import { sendGroupEmailAction } from "@/lib/actions/groupEmailActions";
 import { describeAudience, resolveAudience } from "@/services/email/emailAudienceService";
 import { emailConfiguration, MANUAL_WORKFLOWS } from "@/services/email/eventEmailService";
+import { UnsubscribeListUnreadableError } from "@/services/email/emailSuppressionService";
 import { emailVolume } from "@/services/email/emailVolumeService";
 import { listEventRecords } from "@/services/events/eventRepository";
-import { AUDIENCE_OPTIONS, audienceOption, isAudienceKind, type EmailAudienceKind } from "@/types/emailAudience";
+import { AUDIENCE_OPTIONS, audienceOption, isAudienceKind, type EmailAudienceKind, type ResolvedAudience } from "@/types/emailAudience";
 
 /**
  * One composer: event, audience, message, send.
@@ -50,7 +51,10 @@ export async function EmailComposer({ query }: { query?: ComposerQuery }) {
     getCrewViewer(eventId || undefined),
     listEventRecords(),
     emailConfiguration(),
-    resolveAudience({ kind: audienceKind, eventId: eventId || undefined, oneOff }),
+    resolveAudience({ kind: audienceKind, eventId: eventId || undefined, oneOff }).catch((error: unknown): ResolvedAudience => {
+      if (!(error instanceof UnsubscribeListUnreadableError)) throw error;
+      return { kind: audienceKind, eventId: eventId || undefined, label: option.label, members: [], suppressed: [], withoutEmail: 0, ok: false, reason: `${error.message}, so this cannot be sent now. Reload in a minute.` };
+    }),
     emailVolume(),
   ]);
   const denied = viewerDenied(viewer, "manage_access_codes");

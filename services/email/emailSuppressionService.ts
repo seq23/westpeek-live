@@ -106,15 +106,17 @@ export async function recordUnsubscribe(input: { email: string; source: "one_cli
 export async function recordResubscribe(input: { email: string; by: string }) {
   const email = normalize(input.email);
   const store = getRuntimeStore();
-  const existing = await store.getEmailUnsubscribe(email).catch(() => undefined);
+  // A failed read throws: "no record" would quietly leave somebody who asked to come back off the list.
+  const existing = await store.getEmailUnsubscribe(email);
   if (!existing) return undefined;
   const record: EmailUnsubscribeRecord = { ...existing, resubscribedAt: new Date().toISOString(), resubscribedBy: input.by };
   await store.upsertEmailUnsubscribe(record);
   return record;
 }
 
+/** Throws when it cannot be read: `undefined` means "this person has not opted out". */
 export async function findUnsubscribe(email: string) {
-  return getRuntimeStore().getEmailUnsubscribe(normalize(email)).catch(() => undefined);
+  return getRuntimeStore().getEmailUnsubscribe(normalize(email));
 }
 
 export async function isUnsubscribed(email: string) {
@@ -122,14 +124,31 @@ export async function isUnsubscribed(email: string) {
   return Boolean(record && unsubscribeIsActive(record));
 }
 
+/**
+ * A list that cannot be read is unknown, never empty: empty means "nobody opted out", and a group send
+ * on that mails people who asked us to stop. So the read throws, and every sender holds.
+ */
+export class UnsubscribeListUnreadableError extends Error {
+  constructor(cause: unknown) {
+    super("The unsubscribe list could not be read", { cause });
+    this.name = "UnsubscribeListUnreadableError";
+  }
+}
+
+async function readList() {
+  try {
+    return await getRuntimeStore().listEmailUnsubscribes();
+  } catch (error) {
+    console.error(`[unsubscribe] list not read: ${error instanceof Error ? error.message : String(error)}`);
+    throw new UnsubscribeListUnreadableError(error);
+  }
+}
+
 /** Every address currently suppressed, as a set the audience resolver can subtract in one pass. */
 export async function suppressedAddresses(): Promise<Set<string>> {
-  const rows = await getRuntimeStore().listEmailUnsubscribes().catch(() => [] as EmailUnsubscribeRecord[]);
-  return new Set(rows.filter(unsubscribeIsActive).map((row) => row.email));
+  return new Set((await readList()).filter(unsubscribeIsActive).map((row) => row.email));
 }
 
 export async function listUnsubscribes() {
-  return (await getRuntimeStore().listEmailUnsubscribes().catch(() => [] as EmailUnsubscribeRecord[]))
-    .slice()
-    .sort((a, b) => b.unsubscribedAt.localeCompare(a.unsubscribedAt));
+  return (await readList()).slice().sort((a, b) => b.unsubscribedAt.localeCompare(a.unsubscribedAt));
 }

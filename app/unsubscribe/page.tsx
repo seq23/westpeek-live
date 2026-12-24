@@ -1,5 +1,5 @@
 import { confirmUnsubscribeAction, undoUnsubscribeAction } from "@/lib/actions/unsubscribeActions";
-import { findUnsubscribe, readUnsubscribeToken } from "@/services/email/emailSuppressionService";
+import { findUnsubscribe, readUnsubscribeToken, recordUnsubscribe } from "@/services/email/emailSuppressionService";
 import { unsubscribeIsActive } from "@/types/emailAudience";
 
 export const dynamic = "force-dynamic";
@@ -42,20 +42,29 @@ export default async function UnsubscribePage({ searchParams }: { searchParams?:
 
   // The link means what it says: arriving here stops the announcements. Pressing it twice, or a mail
   // client fetching it in the background, lands on the same state — the record is keyed by address.
-  if (query?.state !== "on") {
-    const existing = await findUnsubscribe(email);
-    if (!existing || !unsubscribeIsActive(existing)) {
-      const { recordUnsubscribe } = await import("@/services/email/emailSuppressionService");
-      await recordUnsubscribe({ email, source: "one_click" }).catch(() => undefined);
-    }
+  // `off` is only ever what a read or a successful write showed: unknown is never drawn as either answer.
+  const read = () => findUnsubscribe(email).then((record) => Boolean(record && unsubscribeIsActive(record))).catch(() => undefined);
+  let off = await read();
+  if (query?.state !== "on" && !off) {
+    off = await recordUnsubscribe({ email, source: "one_click" }).then(() => true).catch(() => undefined);
   }
-
-  const current = await findUnsubscribe(email);
-  const off = Boolean(current && unsubscribeIsActive(current));
 
   return (
     <Shell>
-      {off ? (
+      {off === undefined ? (
+        <>
+          <h1 className="text-2xl font-black text-slate-950" data-testid="unsubscribe-unconfirmed">We could not confirm your setting.</h1>
+          <p className="mt-3 text-sm text-slate-600">
+            Something on our side did not answer, so we cannot say whether <strong>{email}</strong> is unsubscribed. Press the button to try again.
+          </p>
+          <form action={confirmUnsubscribeAction} className="mt-6">
+            <input type="hidden" name="token" value={token} />
+            <button className="rounded-full bg-brand-black px-5 py-3 text-sm font-bold text-white hover:bg-brand-orange" data-testid="unsubscribe-again">
+              Unsubscribe me
+            </button>
+          </form>
+        </>
+      ) : off ? (
         <>
           <h1 className="text-2xl font-black text-slate-950" data-testid="unsubscribe-done">You are unsubscribed.</h1>
           <p className="mt-3 text-sm text-slate-600" data-testid="unsubscribe-address">

@@ -13,12 +13,15 @@ vi.mock("@/lib/auth/workspaceActor", () => ({ getWorkspaceActor: async () => wor
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 import { POST as tick } from "@/app/api/miles/tick/route";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MilesRemindersPanel } from "@/components/miles/MilesRemindersPanel";
 import { approveMilesTemplateAction, setMilesRemindersAction, testMilesTemplateAction } from "@/lib/actions/milesActions";
 import { getEnv, getV5AccessCookieSecret } from "@/lib/env";
 import { recordUnsubscribe } from "@/services/email/emailSuppressionService";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
 import { reportDueAt, timingText } from "@/services/miles/morningReport";
-import { isDue, LADDER, runReminders, setRemindersOn } from "@/services/miles/reminders";
+import * as milesEmail from "@/services/miles/milesEmail";
+import { HELD_UNSUBSCRIBE_UNREADABLE, isDue, LADDER, runReminders, setRemindersOn } from "@/services/miles/reminders";
 import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
 import { callCheck, TICK_HEADER, tickPass } from "@/services/miles/tickAuth";
 import { fillTemplate, MILES_TEMPLATES, setTemplateApproval, templateHash } from "@/services/miles/templates";
@@ -340,6 +343,40 @@ describe("when something goes wrong", () => {
     expect(to()).toEqual(["ada@example.com"]);
     expect(check.failed).toBe(1);
     expect(check.note).toContain("disk gone");
+  });
+
+  it("an unsubscribe list that cannot be read holds every email for the event, says so, and sends to subscribed people only once it reads again", async () => {
+    await attendee("bo");
+    await recordUnsubscribe({ email: "bo@example.com", source: "one_click" });
+    await guest("sp", "speaker", "sp@example.com");
+    await approve("speaker_call", "speaker_tech_check");
+    const down = vi.spyOn(store, "listEmailUnsubscribes").mockRejectedValue(new Error("D1 timeout"));
+    // Only a speaker rung is due here: a sender that never consults the list is held all the same.
+    const speakersOnly = await runReminders(at(2880));
+    expect(mails).toEqual([]);
+    expect(speakersOnly.sent).toBe(0);
+    expect(speakersOnly.failed).toBeGreaterThan(0);
+    expect(speakersOnly.note).toContain(`Winter Room: ${HELD_UNSUBSCRIBE_UNREADABLE}`);
+    // What a crew member reads on the event page.
+    const panel = async () => renderToStaticMarkup(await MilesRemindersPanel({ eventId: "winter-room" }));
+    expect(await panel()).toContain(`${HELD_UNSUBSCRIBE_UNREADABLE} at the last check, so no email went for this event.`);
+    for (const minute of [10, 9]) await runReminders(at(minute));
+    expect(mails).toEqual([]);
+    expect(await store.listMilesSends("winter-room")).toEqual([]);
+    // Three checks across two days buzz the phone twice: once a day, not once a check.
+    expect((await store.listMilesAlerts(5)).map((alert) => alert.body)).toEqual([expect.stringContaining(HELD_UNSUBSCRIBE_UNREADABLE), expect.stringContaining(HELD_UNSUBSCRIBE_UNREADABLE)]);
+    down.mockRestore();
+    expect(await runReminders(at(8))).toMatchObject({ failed: 0 });
+    expect(to()).toEqual(["ada@example.com", "sp@example.com"]);
+    expect(await panel()).not.toContain("miles-reminders-held");
+  });
+
+  it("a send that throws settles its claimed row as failed, so the next check sends it", async () => {
+    const throws = vi.spyOn(milesEmail, "sendMilesEmail").mockRejectedValueOnce(new Error("signing secret missing"));
+    expect(await runReminders(at(1440))).toMatchObject({ sent: 0, failed: 1 });
+    expect(await store.listMilesSends("winter-room")).toMatchObject([{ status: "failed", reason: "signing secret missing" }]);
+    throws.mockRestore();
+    expect(await runReminders(at(1435))).toMatchObject({ sent: 1, failed: 0 });
   });
 });
 

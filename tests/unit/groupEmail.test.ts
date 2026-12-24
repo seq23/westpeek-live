@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
 import { setRuntimeStoreForTests, getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
 import { createEventRecord } from "@/services/events/eventRepository";
 import { grantVip } from "@/services/guests/vipGrantService";
+import { renderToStaticMarkup } from "react-dom/server";
+import UnsubscribePage from "@/app/unsubscribe/page";
 import { resolveAudience } from "@/services/email/emailAudienceService";
 import { sendGroupEmail } from "@/services/email/groupEmailService";
 import { sendManualWorkflow, listEventEmailLog, listAllEmailLog } from "@/services/email/eventEmailService";
@@ -242,6 +244,39 @@ describe("group email", () => {
     // A transactional send has no group id, which is how the page tells the two apart.
     await sendManualWorkflow({ eventId, workflow: "speaker_invite", recipients: ["ada@example.com"], sentBy: "owner" });
     expect((await listEventEmailLog(eventId)).filter((row) => !row.groupSendId)).toHaveLength(1);
+  });
+
+  it("an unsubscribe list that cannot be read sends the group nothing and says why", async () => {
+    await addAttendee(eventId, "ada@example.com", "Ada");
+    await addAttendee(eventId, "eve@example.com", "Eve");
+    await recordUnsubscribe({ email: "eve@example.com", source: "one_click", eventId });
+    const down = vi.spyOn(getRuntimeStore(), "listEmailUnsubscribes").mockRejectedValue(new Error("D1 timeout"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await expect(resolveAudience({ kind: "attendees", eventId })).rejects.toThrow("could not be read");
+    const held = await sendGroupEmail({ eventId, audience: "attendees", subject: "Doors at 9", body: "See you.", sentBy: "owner" });
+    expect(held).toMatchObject({ ok: false, sent: 0, failed: 0, reason: "The unsubscribe list could not be read, so nothing was sent. Try again in a minute." });
+    expect(await listEventEmailLog(eventId)).toHaveLength(0);
+    expect(await getRuntimeStore().listEmailGroupSends()).toHaveLength(0);
+    down.mockRestore();
+    expect((await sendGroupEmail({ eventId, audience: "attendees", subject: "Doors at 9", body: "See you.", sentBy: "owner" })).sent).toBe(1);
+    expect((await listEventEmailLog(eventId)).map((row) => row.recipientEmail)).toEqual(["ada@example.com"]);
+  });
+
+  it("the unsubscribe page claims neither answer when the list cannot be read or written", async () => {
+    const token = await buildUnsubscribeToken("ada@example.com");
+    const page = async (state?: string) => renderToStaticMarkup(await UnsubscribePage({ searchParams: Promise.resolve({ token, state }) }));
+    const store = getRuntimeStore();
+    vi.spyOn(store, "getEmailUnsubscribe").mockRejectedValue(new Error("D1 timeout"));
+    vi.spyOn(store, "upsertEmailUnsubscribe").mockRejectedValue(new Error("D1 timeout"));
+    for (const state of [undefined, "on", "off"]) {
+      const html = await page(state);
+      expect(html).toContain("unsubscribe-unconfirmed");
+      expect(html).not.toContain("unsubscribe-done");
+      expect(html).not.toContain("unsubscribe-back-on");
+    }
+    await expect(recordResubscribe({ email: "ada@example.com", by: "self" })).rejects.toThrow("D1 timeout");
+    vi.restoreAllMocks();
+    expect(await page()).toContain("unsubscribe-done");
   });
 
   it("a group without an event is refused; one person without an event is allowed", async () => {

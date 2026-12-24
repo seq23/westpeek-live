@@ -81,8 +81,14 @@ export async function setUnsubscribeAction(formData: FormData): Promise<void> {
   const email = clean(formData.get("email"));
   const intent = clean(formData.get("intent"));
   if (!email) return;
-  if (intent === "resubscribe") await recordResubscribe({ email, by: viewer.kind });
-  else await recordUnsubscribe({ email, source: "crew" });
+  let saved = true;
+  try {
+    if (intent === "resubscribe") await recordResubscribe({ email, by: viewer.kind });
+    else await recordUnsubscribe({ email, source: "crew" });
+  } catch (error) {
+    console.error(`[unsubscribe] crew change not saved: ${error instanceof Error ? error.message : String(error)}`);
+    saved = false;
+  }
   for (const path of ["/app/email", "/app/email/compose"]) revalidatePath(path);
-  redirect("/app/email/compose?list=1");
+  redirect(saved ? "/app/email/compose?list=1" : `/app/email/compose?list=1&composeError=${encodeURIComponent("That change to the unsubscribe list could not be saved. Check the list before the next send.")}`);
 }

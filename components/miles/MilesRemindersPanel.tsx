@@ -7,7 +7,7 @@ import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { isWestPeekOwnEvent } from "@/services/miles/handoff";
 import { reportDueAt } from "@/services/miles/morningReport";
-import { checkIsStale, getRemindersState, LADDER, REPORT_RUNG } from "@/services/miles/reminders";
+import { checkIsStale, getRemindersState, HELD_UNSUBSCRIBE_UNREADABLE, LADDER, REPORT_RUNG } from "@/services/miles/reminders";
 import { templateStandings } from "@/services/miles/templates";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 
@@ -32,6 +32,7 @@ export async function MilesRemindersPanel({ eventId }: { eventId: string }) {
         </p>
         {!on && !isWestPeekOwnEvent(event) ? <p className="mt-2 max-w-[65ch] text-sm text-amber-900" data-testid="miles-reminders-client-note">This is a client&rsquo;s event. Miles works no paying client&rsquo;s show until he has had two clean runs on West Peek&rsquo;s own.</p> : null}
         {stale ? <p className="mt-2 max-w-[65ch] text-sm font-semibold text-red-800" data-testid="miles-reminders-stale">The five-minute check has {check ? <>not run since <LocalTime iso={check.ranAt} mode="datetime" /></> : "never run"}, so nothing is sending. Send by hand above.</p> : null}
+        {on && check?.note.includes(`${event.name}: ${HELD_UNSUBSCRIBE_UNREADABLE}`) ? <p className="mt-2 max-w-[65ch] text-sm font-semibold text-red-800" role="alert" data-testid="miles-reminders-held">{HELD_UNSUBSCRIBE_UNREADABLE} at the last check, so no email went for this event. Miles tries again every five minutes.</p> : null}
         <ul className="mt-4 divide-y divide-slate-200">
           {[...LADDER, REPORT_RUNG].map((rung) => {
             const mine = sends.filter((send) => send.rung === rung.id);

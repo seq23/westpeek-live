@@ -223,8 +223,11 @@ export class FileRuntimeStore implements RuntimeStore {
     const snapshot = this.read();
     const found = snapshot.supportRequests.find((item) => item.id === input.id && item.eventId === input.eventId);
     if (!found) return undefined;
-    Object.assign(found, { status: "resolved", reply: input.reply, repliedBy: input.repliedBy, repliedAt: input.repliedAt });
-    this.write(snapshot);
+    // The first answer stands; a second press gets it back unchanged.
+    if (found.status !== "resolved") {
+      Object.assign(found, { status: "resolved", reply: input.reply, repliedBy: input.repliedBy, repliedAt: input.repliedAt });
+      this.write(snapshot);
+    }
     return { ...found };
   }
 

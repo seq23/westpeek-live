@@ -77,6 +77,8 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(await store.answerSupportRequest({ id: ask.id, eventId: "another-event", reply: "x", repliedBy: "x", repliedAt: T1 })).toBeUndefined();
     expect((await store.listSupportRequests("evt-miles"))[1].status).toBe("open");
     expect(await store.answerSupportRequest({ id: ask.id, eventId: "evt-miles", reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 })).toMatchObject({ status: "resolved", reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 });
+    // The first answer stands: a second press reads it back and writes nothing over it.
+    expect(await store.answerSupportRequest({ id: ask.id, eventId: "evt-miles", reply: "No.", repliedBy: "Scooter", repliedAt: T2 })).toMatchObject({ reply: "Let me check.", repliedBy: "Sequoia", repliedAt: T1 });
 
     const message = { id: "mm-1", eventId: "evt-miles", clientSlug: "west-peek", askerRole: "sponsor" as const, askerKey: "sponsor-1", button: "person" as const, note: "hi", reply: "Sent.", ticketId: ask.id, createdAt: T1 };
     await store.appendMilesMessage(message);

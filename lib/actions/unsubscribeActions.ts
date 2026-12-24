@@ -15,11 +15,16 @@ function token(formData: FormData) {
   return String(formData.get("token") || "").trim();
 }
 
+function report(error: unknown) {
+  console.error(`[unsubscribe] change not saved: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 export async function confirmUnsubscribeAction(formData: FormData): Promise<void> {
   const value = token(formData);
   const email = await readUnsubscribeToken(value);
   if (!email) redirect("/unsubscribe?state=invalid");
-  await recordUnsubscribe({ email, source: "one_click" });
+  // A failed write is not swallowed for the person: the page it lands on tries again and says if it could not.
+  await recordUnsubscribe({ email, source: "one_click" }).catch(report);
   redirect(`/unsubscribe?token=${encodeURIComponent(value)}&state=off`);
 }
 
@@ -28,6 +33,7 @@ export async function undoUnsubscribeAction(formData: FormData): Promise<void> {
   const value = token(formData);
   const email = await readUnsubscribeToken(value);
   if (!email) redirect("/unsubscribe?state=invalid");
-  await recordResubscribe({ email, by: "self" });
+  // The page reads the list again, so a change that did not happen is never shown as done.
+  await recordResubscribe({ email, by: "self" }).catch(report);
   redirect(`/unsubscribe?token=${encodeURIComponent(value)}&state=on`);
 }
