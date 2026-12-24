@@ -1,14 +1,13 @@
 import Link from "next/link";
 import { WestPeekProductionsLogoHomeLink } from "@/components/brand/WestPeekProductionsLogo";
 import { LegalFooter } from "@/components/legal/LegalFooter";
-import { geminiKeySet } from "@/services/miles/chatModels";
 import { MILES_BUTTONS, MILES_STANDING_LINE } from "@/services/miles/voice";
 import type { MilesButton } from "@/types/miles";
 
 /** Unlisted: no link leads here, it is not in the sitemap, and search engines are asked to stay out. */
 export const metadata = {
   title: "How Miles works | West Peek Live",
-  description: "What Miles, our AI show helper, does, what it can't do, and when you get a person.",
+  description: "What Miles, our AI show helper, does, what a person always decides, and when you get one.",
   robots: { index: false, follow: false },
 };
 
@@ -29,7 +28,6 @@ function Section({ title, id, children }: { title: string; id: string; children:
 }
 
 export default function HowMilesWorksPage() {
-  const googleOn = geminiKeySet();
   return (
     <>
       <main className="min-h-screen bg-brand-ash px-4 py-10 text-brand-black sm:px-8 lg:px-12" data-testid="how-miles-works">
@@ -63,23 +61,13 @@ export default function HowMilesWorksPage() {
             <p>The reply shows up in the same place you asked.</p>
           </Section>
 
-          <Section id="limits" title="What Miles can't do">
+          <Section id="limits" title="What a person always decides">
             <p>{MILES_STANDING_LINE}</p>
             <p>Miles never listens to you and never records audio.</p>
           </Section>
 
-          <Section id="typing" title="Typing a question">
-            <p><strong>Not open to guests yet.</strong> We are testing it on test events only.</p>
-            <p>In the test, free AI picks which of the event&rsquo;s own facts answer the question. A second AI check reads that pick. Our code writes the reply. If it is not sure, you get a person.</p>
-            <p>The AI is Cloudflare&rsquo;s. Cloudflare says it does not use this content to train AI models.</p>
-            <p data-testid="how-miles-google">
-              {googleOn ? "Google's free AI is the backup." : "Google's free AI is built as a backup. It is switched off today."} Names are swapped for labels before anything goes to Google. Google may keep that text, have people review it and use it to improve its products.
-            </p>
-          </Section>
-
-          <Section id="control" title="Who can stop it">
-            <p>Anyone on the show team can stop Miles&rsquo;s AI with one button. The four buttons keep working, because they use no AI.</p>
-            <p>Miles uses no paid AI. Its paid AI budget is $0.</p>
+          <Section id="control" title="People stay in charge">
+            <p>Our producers can pause Miles&rsquo;s AI at any time. The four buttons keep working.</p>
             <p>
               <Link prefetch={false} className="inline-flex min-h-[44px] items-center font-bold underline underline-offset-4" href="/privacy">Read how we handle your data</Link>
             </p>

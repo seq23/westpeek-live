@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
@@ -13,8 +13,6 @@ const read = () =>
     .replace(/&ldquo;|&rdquo;|&quot;/g, '"')
     .replace(/\s+/g, " ");
 
-afterEach(() => vi.unstubAllEnvs());
-
 describe("How Miles works", () => {
   it("is unlisted: asks search engines to stay out and is not in the sitemap", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
@@ -27,23 +25,14 @@ describe("How Miles works", () => {
     expect(text).toContain(MILES_STANDING_LINE);
   });
 
-  it("never offers typed questions to real guests", () => {
-    expect(read()).toContain("Not open to guests yet. We are testing it on test events only.");
+  // Typed questions are test-only, and nobody asked: the section returns when typed chat opens to guests.
+  it("says nothing about typed questions", () => {
+    expect(read()).not.toMatch(/typ(e|ed|ing)\b|test events?|Google|Cloudflare|free AI|switched off/i);
   });
 
-  it("says whether Google is on from the key itself", () => {
-    vi.stubEnv("MILES_GEMINI_API_KEY", "");
-    expect(read()).toContain("It is switched off today.");
-    vi.stubEnv("MILES_GEMINI_API_KEY", "test-not-a-key");
-    const on = read();
-    expect(on).toContain("Google's free AI is the backup.");
-    expect(on).not.toContain("switched off today");
-    expect(on).toContain("Google may keep that text");
-  });
-
-  it("states no price, claims no unsent email or alert, and uses no em dash", () => {
+  it("states no dollar figure, claims no unsent email or alert, and uses no em dash", () => {
     const text = read();
-    expect(text.match(/\$\d[\d,.]*/g)).toEqual(["$0."]);
+    expect(text).not.toContain("$");
     expect(text).not.toMatch(/—|reminder email|morning report|phone alert/i);
   });
 });

@@ -19,7 +19,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await gotoAndAssert(page, "/how-miles-works");
       await expect(page.getByRole("heading", { level: 1, name: "How Miles works" })).toBeVisible();
-      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(6);
+      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(5);
       await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
 
       const measured = await page.evaluate(() => ({
