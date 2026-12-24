@@ -12,6 +12,7 @@ on:
       - "app/**"
       - "components/**"
       - "tests/e2e/clickthrough-390.spec.ts"
+      - "tests/e2e/how-miles-works.spec.ts"
       - "tests/e2e/helpers/**"
       - "playwright.config.ts"
       - ".github/workflows/clickthrough-390.yml"
@@ -54,6 +55,17 @@ jobs:
 
       - name: Run the 390 px click-through (production build, empty file store)
         run: npx playwright test tests/e2e/clickthrough-390.spec.ts --project=mobile-chromium --reporter=list,html
+
+      - name: How Miles works at 320, 390, 820 and 1280 px, light and dark
+        run: npx playwright test tests/e2e/how-miles-works.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Keep the pictures of How Miles works
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: how-miles-shots-${{ github.run_id }}
+          path: test-results/how-miles-shots/
+          retention-days: 14
 
       - name: Upload the report and traces
         if: failure()
