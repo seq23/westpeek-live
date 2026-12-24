@@ -22,7 +22,9 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => 
 import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
 import { setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
 import { GUEST_IDENTITY_COOKIE, registerGuestIdentity } from "@/services/guests/guestIdentityService";
-import { showSegmentsFor } from "@/services/run-of-show/eventShow";
+import { getEventShow, showSegmentsFor } from "@/services/run-of-show/eventShow";
+import { createEventRecord } from "@/services/events/eventRepository";
+import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
 import { getShowClockSnapshot, MAX_REASON_LENGTH, pressShowClock, readShowLog } from "@/services/run-of-show/showClockService";
 import { pressTarget } from "@/services/run-of-show/showTimer";
 import { ShowTimerLog } from "@/components/run-of-show/ShowTimerLog";
@@ -306,5 +308,26 @@ describe("GET /api/show/timer", () => {
     const down = await get(EVENT);
     expect(down.status).toBe(503);
     expect(await down.json()).toMatchObject({ ok: false });
+  });
+});
+
+describe("a server instance that has not read the event yet", () => {
+  // Cloudflare starts instances with an empty memory: the poll is often the first thing one serves.
+  const coldEvent = async () => {
+    const event = await createEventRecord({ name: "Smoke TEST cold clock", when: "later" }, { kind: "owner", id: "owner", label: "Owner", role: "owner" });
+    resetOverlayForTests();
+    return event.id;
+  };
+
+  it("the clock still finds the event's segments, so a green room never says there are none", async () => {
+    const id = await coldEvent();
+    const snapshot = await getShowClockSnapshot(id, T0, store);
+    expect(snapshot.total).toBe(1);
+    expect(snapshot.next?.title).toBe("Main stage");
+  });
+
+  it("the run of show still finds them too", async () => {
+    const id = await coldEvent();
+    expect((await getEventShow(id, T0)).segments).toHaveLength(1);
   });
 });
