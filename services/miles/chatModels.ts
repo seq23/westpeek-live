@@ -69,7 +69,7 @@ export function maskQuestion(question: string, labels: Facts["labels"]): string 
   for (const [value, label] of names) {
     text = text.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`, "giu"), (_, before: string) => { used.add(label); return `${before}${label}`; });
   }
-  const words = text.match(/[\p{L}\p{N}']+/gu) || [];
+  const words = text.match(new RegExp("[\\p{L}\\p{N}']+", "gu")) || [];
   const sure = words.every((word) => used.has(word) || /^\d{1,4}$/.test(word) || SENDABLE.has(word.toLowerCase()));
   return sure ? text : undefined;
 }

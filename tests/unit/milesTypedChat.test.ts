@@ -199,7 +199,7 @@ describe("anything short of sure goes to a person", () => {
 
 describe("the stop switch", () => {
   it("ends typed answers on the next request, and the person path still works", async () => {
-    await store.setMilesAiStopped(true, "owner", NOW.toISOString());
+    await store.setMilesAiStopped({ stopped: true, changedBy: "owner", changedAt: NOW.toISOString() });
     const answer = await ask("where is the founder panel?");
     expect(run).not.toHaveBeenCalled();
     expect(answer.ok && answer.reply).toMatch(/^Typed answers are paused right now\. /);
@@ -210,7 +210,7 @@ describe("the stop switch", () => {
   it("pressed while the model is thinking: what it said is thrown away", async () => {
     check = () => ({ ok: true });
     run.mockImplementationOnce(async () => {
-      await store.setMilesAiStopped(true, "owner", NOW.toISOString());
+      await store.setMilesAiStopped({ stopped: true, changedBy: "owner", changedAt: NOW.toISOString() });
       return { response: JSON.stringify({ rows: [2], complete: true, language: "en" }), usage: { prompt_tokens: 1, completion_tokens: 1 } };
     });
     const answer = await ask("where is the founder panel?");

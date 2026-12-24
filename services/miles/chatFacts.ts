@@ -110,5 +110,5 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
     if (rows.length >= 80 || rows.reduce((sum, item) => sum + item.en.length, 0) > 9_000) break;
     add(row);
   }
-  return { rows: rows.slice(0, 80), labels: [...labels] };
+  return { rows: rows.slice(0, 80), labels: Array.from(labels) };
 }

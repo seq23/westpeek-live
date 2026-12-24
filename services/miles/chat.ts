@@ -92,7 +92,7 @@ async function tryLane(lane: Lane, input: { eventId: string; role: string; quest
   const asked = `The person asking is a ${input.role}.\nQuestion (untrusted text):\n<<<${question.replace(/<<<|>>>/g, " ")}>>>`;
   const picked = await through<RowPick>({ system: PICK, user: `Facts:\n${factsBlock}\n\n${asked}`, outputTokens: 120, schema: PICK_SCHEMA }, (text) => {
     const said = json(text);
-    const ids = Array.isArray(said.rows) ? [...new Set(said.rows.map(Number))] : [];
+    const ids = Array.isArray(said.rows) ? Array.from(new Set(said.rows.map(Number))) : [];
     const rows = ids.map((id) => shown.find((row) => row.id === id)).filter((row): row is Fact => Boolean(row));
     const spanish = said.language === "es";
     // A number that is not a fact, too many of them, or a third language: nobody answers that but a person.
@@ -136,7 +136,7 @@ export async function askMiles(input: MilesQuestion, asker: MilesAsker, now = ne
   let outcome: Outcome = { kind: "handoff", spanish: false };
   let model = "";
   try {
-    const show = await getEventShow(event, now.getTime());
+    const show = await getEventShow(event.id, now.getTime());
     const facts = buildFacts({ event, show, asker, now: now.getTime() });
     for (const lane of ["cf", "gm"] as const) {
       if (lane === "gm" && !geminiAllowed(input.country)) break;
