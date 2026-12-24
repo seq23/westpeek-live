@@ -402,7 +402,7 @@ export class FileRuntimeStore implements RuntimeStore {
   }
 
   async listMilesMemoryClientIds() {
-    return [...new Set((this.read().milesClientMemory || []).map((item) => item.clientId))].sort();
+    return Array.from(new Set((this.read().milesClientMemory || []).map((item) => item.clientId))).sort();
   }
 
   async deleteMilesClientMemory(clientId: string) {

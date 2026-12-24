@@ -60,6 +60,18 @@ jobs:
       - name: Leave a page mid-poll (the request is ours to stop)
         run: npx playwright test tests/e2e/poll-leaving.spec.ts --project=mobile-chromium --reporter=list
 
+      - name: Leftover screens at 320 and 390 px (no sideways scroll, 44 px controls)
+        run: npx playwright test tests/e2e/leftovers-phone.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Upload the leftover screen pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leftovers-phone-${{ github.run_id }}
+          path: artifacts/leftovers-phone/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload the report and traces
         if: failure()
         uses: actions/upload-artifact@v4

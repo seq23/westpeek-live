@@ -38,7 +38,7 @@ export async function EventAnalyticsDashboard({ eventId }: { eventId: string }) 
       <div className="rounded-3xl border border-brand-line bg-white p-4 shadow-sm sm:p-6">
         <p className="text-sm font-medium text-slate-500">Analytics</p>
         <h1 className="mt-2 text-3xl font-semibold">{event?.name || eventId}</h1>
-        <p className="mt-2 text-slate-600">Every number here is a thing that actually happened on this event and was written down.{unsaved ? "" : " A zero is a real zero — nobody has done that yet — never a placeholder."}</p>
+        <p className="mt-2 text-slate-600">Every number here is a thing that actually happened on this event and was written down.{unsaved ? "" : " A zero is a real zero: nobody has done that yet. It is never a placeholder."}</p>
         {unsaved ? <p role="status" className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-950" data-testid="analytics-incomplete">{unsavedNote(unsaved)}</p> : null}
       </div>
 

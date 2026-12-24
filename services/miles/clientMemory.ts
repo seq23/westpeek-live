@@ -27,8 +27,8 @@ export async function forgetClient(clientId: string, actor: { kind: string; id: 
     const store = getRuntimeStore();
     if (!(await store.listMilesClientMemory(clientId, 1)).length) return { status: "nothing" };
     const count = await store.deleteMilesClientMemory(clientId);
-    // The record says who and how many, never the words that were deleted.
-    await store.appendAuditLog({ id: `miles-forget-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, agencyId: "west-peek", actorUserId: actor.id, actorRole: "owner", action: "miles_memory_deleted", resourceType: "client", resourceId: clientId, visibility: "system_only", metadata: { notes: count }, createdAt: new Date().toISOString() }).catch(() => undefined);
+    // The record says who and for which client, never the words that were deleted.
+    await store.appendAuditLog({ id: `miles-forget-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`, agencyId: "west-peek", actorUserId: actor.id, actorRole: "owner", action: "miles_memory_deleted", resourceType: "client", resourceId: clientId, visibility: "system_only", createdAt: new Date().toISOString() }).catch(() => undefined);
     return { status: "forgotten", count };
   } catch {
     return { status: "unavailable" };

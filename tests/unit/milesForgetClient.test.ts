@@ -33,7 +33,7 @@ describe("deleting what Miles remembers about one client", () => {
   it("the owner deletes that client's notes and nobody else's, and it is on the record", async () => {
     expect(await forgetClient("client-acme", OWNER)).toEqual({ status: "forgotten", count: 2 });
     expect(await left()).toEqual([0, 1]);
-    const record = (await store.getPersistenceSnapshot()).auditLogs.find((log) => log.action === "miles_memory_deleted");
+    const record = (JSON.parse(fs.readFileSync(path.join(tempDir, "runtime.json"), "utf8")).auditLogs as Array<{ action: string; resourceId: string }>).find((log) => log.action === "miles_memory_deleted");
     expect(record?.resourceId).toBe("client-acme");
     expect(JSON.stringify(record)).not.toContain("lapel");
   });

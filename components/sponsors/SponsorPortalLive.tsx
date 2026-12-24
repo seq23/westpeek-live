@@ -42,7 +42,7 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
           <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Booth setup and lead report · {event?.name || eventId}</h1>
           <p className="mt-2 text-sm text-brand-muted">{sponsor ? `${sponsor.name}${sponsor.company ? ` · ${sponsor.company}` : ""}` : "You have not told us who you are yet."}{booth?.published ? ` · booth "${booth.boothName}" is in the Expo` : " · no booth in the Expo yet"}</p>
           <nav className="mt-6 flex flex-wrap gap-2" aria-label="Sponsor portal navigation">
-            {nav.map(([label, key, suffix]) => <a key={key} href={suffix ? `/sponsor/events/${eventId}/${suffix}` : `/sponsor/events/${eventId}`} className={`rounded-full px-4 py-2 text-sm font-bold ${surface === key || (key === "booth" && surface === "setup") ? "bg-brand-black text-white" : "border border-brand-line bg-white hover:border-brand-orange hover:text-brand-orange"}`}>{label}</a>)}
+            {nav.map(([label, key, suffix]) => <a key={key} href={suffix ? `/sponsor/events/${eventId}/${suffix}` : `/sponsor/events/${eventId}`} className={`inline-flex min-h-11 items-center rounded-full px-4 py-2 text-sm font-bold ${surface === key || (key === "booth" && surface === "setup") ? "bg-brand-black text-white" : "border border-brand-line bg-white hover:border-brand-orange hover:text-brand-orange"}`}>{label}</a>)}
           </nav>
         </div>
 
