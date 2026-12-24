@@ -146,12 +146,16 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
 
   it("counts typed questions and free model calls in one step each (migration 0014)", async () => {
     const chat = (id: string, askerKey: string, addressKey: string, createdAt = T1) => ({ id, eventId: "evt-typed", askerRole: "speaker" as const, askerKey, addressKey, question: "where do I plug in?", reply: "", outcome: "pending" as const, model: "", ms: 0, createdAt });
-    const limits = { minuteSince: T0, perMinute: 2, daySince: T0, askerPerDay: 2, addressPerDay: 3 };
+    // Each limit is reached alone, so none of the three can hide behind another.
+    const limits = { minuteSince: T0, perMinute: 2, daySince: T0, askerPerDay: 3, addressPerDay: 4 };
+    const nextMinute = { ...limits, minuteSince: "2999-01-01T00:00:00.000Z" };
     expect(await store.claimMilesChat(chat("c1", "a", "ip"), limits)).toBe(true);
     expect(await store.claimMilesChat(chat("c2", "a", "ip"), limits)).toBe(true);
-    expect(await store.claimMilesChat(chat("c3", "a", "ip"), limits)).toBe(false); // the person's limit
+    expect(await store.claimMilesChat(chat("c3", "a", "ip"), limits)).toBe(false); // two this minute
+    expect(await store.claimMilesChat(chat("c3b", "a", "ip"), nextMinute)).toBe(true);
+    expect(await store.claimMilesChat(chat("c3c", "a", "ip"), nextMinute)).toBe(false); // the person's day
     expect(await store.claimMilesChat(chat("c4", "b", "ip"), limits)).toBe(true);
-    expect(await store.claimMilesChat(chat("c5", "c", "ip"), limits)).toBe(false); // the address's limit
+    expect(await store.claimMilesChat(chat("c5", "c", "ip"), limits)).toBe(false); // the address's day
     await store.finishMilesChat({ id: "c1", reply: "Stage left.", outcome: "answered", model: "m", ms: 12 });
     expect((await store.listMilesChats("evt-typed", 10)).find((row) => row.id === "c1")).toEqual({ ...chat("c1", "a", "ip"), reply: "Stage left.", outcome: "answered", model: "m", ms: 12 });
 

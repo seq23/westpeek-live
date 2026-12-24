@@ -331,8 +331,11 @@ is an AI assistant, says so first, and cannot agree to prices, packages, schedul
 VIPs, sponsors, clients, speakers and crew can also type a question of up to 300 characters. Speakers
 and crew get two buttons with it, *When does it start?* and *Talk to a person*. A free AI model only
 picks which of the event's own facts answer the question, a second free call checks the pick, and
-Miles writes the answer from those facts. Anything he is not sure of goes to a person. He never
-quotes a price or gives a legal answer.
+Miles writes the answer from those facts. Anything about the event that he is not sure of goes to a
+person, and the guest reads who was asked and by when, in English or Spanish. A message that is not
+about the event (the weather, a poem, an insult with no question) gets one line saying what Miles can
+help with, and nobody is asked. He never quotes a price or gives a legal answer. If the AI is slow, down or out of its free allowance, the
+guest gets the event's main details, the join link and a person instead.
 
 **Talk to a person** opens an ask with a named owner and a reply-by time:
 
@@ -356,7 +359,8 @@ quotes a price or gives a legal answer.
 - **A returning client** sees what they last asked for, on an earlier event of theirs, when they tap
   *Talk to a person*. Only that client sees it. Legal asks and anything about money are left out.
 - **AI spending:** no paid AI: the cap in force is $0. Typed questions use free AI only, Cloudflare
-  first, then Google's free tier on text with names swapped for labels. **Plans & capacity** and
+  first. Google's free tier is a backup that stays off until the owner adds a key; when on, it gets
+  only text with names swapped for labels. **Plans & capacity** and
   **Settings** show the caps, what was spent this month, and **Stop Miles's AI**. Anyone on shift can
   press stop, and typed answers end with the next question; only the owner or signed-in staff can
   allow it again. The buttons and the show timers keep working either way.

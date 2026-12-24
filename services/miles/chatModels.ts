@@ -46,8 +46,9 @@ export async function callWorkers(prompt: ModelPrompt): Promise<ModelReply> {
  * country is treated as one of them. Without the key the lane does not exist.
  */
 const NO_FREE_GEMINI = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB XX T1".split(" "));
+export const geminiKeySet = (): boolean => Boolean(process.env[GEMINI_KEY]);
 export function geminiAllowed(country: string | undefined): boolean {
-  return Boolean(process.env[GEMINI_KEY]) && /^[A-Z][A-Z0-9]$/.test(country || "") && !NO_FREE_GEMINI.has(country || "");
+  return geminiKeySet() && /^[A-Z][A-Z0-9]$/.test(country || "") && !NO_FREE_GEMINI.has(country || "");
 }
 
 /**

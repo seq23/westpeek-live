@@ -86,7 +86,7 @@ export interface MilesChat {
   addressKey: string;
   question: string;
   reply: string;
-  outcome: "pending" | "answered" | "partial" | "handoff" | "stopped";
+  outcome: "pending" | "answered" | "partial" | "handoff" | "offtopic" | "stopped";
   model: string;
   ms: number;
   createdAt: string;

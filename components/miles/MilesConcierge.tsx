@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { askMilesAction, pressMilesAction } from "@/lib/actions/milesActions";
 import { MilesLabel } from "@/components/miles/MilesLabel";
-import { MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH, MILES_BUTTONS, MILES_FIRST_MESSAGE, MILES_STANDING_LINE, MILES_TOPICS, MILES_TYPED_FIRST_MESSAGE, MILES_TYPED_NOTICE } from "@/services/miles/voice";
+import { MAX_NOTE_LENGTH, MAX_QUESTION_LENGTH, MILES_BUTTONS, MILES_FIRST_MESSAGE, MILES_STANDING_LINE, MILES_TOPICS, MILES_TYPED_FIRST_MESSAGE, milesTypedNotice } from "@/services/miles/voice";
 import type { MilesAskTopic, MilesAskView, MilesButton, MilesSurface } from "@/types/miles";
 
 const POLL_MS = 10_000;
@@ -16,6 +16,7 @@ interface Props {
   collapsed?: boolean;
   /** Typed questions are on for this event (decided on the server, and asked again there). */
   typed?: boolean;
+  googleBackup?: boolean;
   /** Set when nobody on this page can ask: a preview, or staff looking at a guest's page. */
   readOnlyReason?: string;
   /** What this client asked for on an earlier event. */
@@ -29,7 +30,7 @@ type Answer = { reply: string; link?: { label: string; href: string } };
  * in view; answers appear under it. Where typed questions are on, the notice sits above the box, so
  * it is read before anything is typed.
  */
-export function MilesConcierge({ eventId, surface, initialAsks, collapsed = false, typed = false, readOnlyReason, lastAsk }: Props) {
+export function MilesConcierge({ eventId, surface, initialAsks, collapsed = false, typed = false, googleBackup = false, readOnlyReason, lastAsk }: Props) {
   const [open, setOpen] = useState(!collapsed);
   const [asks, setAsks] = useState(initialAsks);
   const [answer, setAnswer] = useState<Answer>();
@@ -143,7 +144,7 @@ export function MilesConcierge({ eventId, surface, initialAsks, collapsed = fals
           <p className="mt-3 text-sm leading-6 text-slate-700" data-testid="miles-standing-line">{MILES_STANDING_LINE}</p>
           {typed ? (
             <form className="mt-4 grid gap-2 border-t border-brand-line pt-4" onSubmit={(event) => { event.preventDefault(); ask(); }} data-testid="miles-ask-form">
-              <p id={`miles-notice-${surface}`} className="text-sm leading-6 text-slate-700" data-testid="miles-notice">{MILES_TYPED_NOTICE} <a href="/privacy" className="font-semibold underline">Privacy</a></p>
+              <p id={`miles-notice-${surface}`} className="text-sm leading-6 text-slate-700" data-testid="miles-notice">{milesTypedNotice(googleBackup)} <a href="/privacy" className="font-semibold underline">Privacy</a></p>
               <label className="grid gap-1 text-sm font-semibold text-slate-800">Ask Miles about this event
                 <textarea value={question} onChange={(event) => { setQuestion(event.target.value); questionKey.current = ""; }} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); if (!disabled) ask(); } }} enterKeyHint="send" aria-describedby={`miles-notice-${surface}`} required maxLength={MAX_QUESTION_LENGTH} rows={2} disabled={Boolean(readOnlyReason)} className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-normal disabled:opacity-50" data-testid="miles-question" />
               </label>
@@ -172,7 +173,7 @@ export function MilesConcierge({ eventId, surface, initialAsks, collapsed = fals
             {error ? <p className="mt-4 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="miles-error">{error}</p> : null}
             {answer && !pending ? (
               <div className="mt-4 rounded-2xl bg-slate-100 p-3 text-sm leading-6 text-slate-900" data-testid="miles-answer">
-                <p>{answer.reply}</p>
+                <p className="whitespace-pre-line break-words">{answer.reply}</p>
                 {answer.link ? <a href={answer.link.href} className="mt-2 inline-flex min-h-11 items-center font-semibold underline" data-testid="miles-answer-link">{answer.link.label}</a> : null}
               </div>
             ) : null}

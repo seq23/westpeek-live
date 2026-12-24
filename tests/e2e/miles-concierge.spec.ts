@@ -368,8 +368,13 @@ test("typed questions on a TEST event: the notice comes before the box, no model
 
   const test_ = await asSponsor(await createEvent(page, `TEST Miles Typed ${Date.now()}`, { daysAhead: 2 }));
   const sponsor = test_.sponsor;
+  const thrown: string[] = [];
+  sponsor.on("pageerror", (error) => thrown.push(error.message));
+  sponsor.on("console", (message) => { if (message.type() === "error") thrown.push(message.text()); });
   await expect(sponsor.getByTestId("miles-notice")).toContainText("Miles is an AI, not a person.");
-  await expect(sponsor.getByTestId("miles-notice")).toContainText("Google");
+  // No Gemini key on this server, so nothing on screen may say Google sees the question.
+  await expect(sponsor.getByTestId("miles-notice")).toContainText("Cloudflare");
+  await expect(sponsor.getByTestId("miles-notice")).not.toContainText("Google");
   const box = sponsor.getByLabel("Ask Miles about this event");
   await expect(box).toBeVisible();
   await noSidewaysScroll(sponsor);
@@ -377,10 +382,13 @@ test("typed questions on a TEST event: the notice comes before the box, no model
   await expect(async () => {
     await box.fill("Is there parking near the venue?");
     await sponsor.getByTestId("miles-ask-send").click();
-    await expect(sponsor.getByTestId("miles-answer")).toContainText("sending this to a person", { timeout: 5_000 });
+    await expect(sponsor.getByTestId("miles-answer")).toContainText("who'll reply here by", { timeout: 5_000 });
   }).toPass({ timeout: 30_000 });
   await expect(sponsor.getByTestId("miles-ask").first()).toContainText("Is there parking near the venue?");
   await expect(sponsor.getByTestId("miles-ask-send")).toHaveText("Ask");
   await noSidewaysScroll(sponsor);
+  await sponsor.setViewportSize({ width: 390, height: 844 });
+  await noSidewaysScroll(sponsor);
+  expect(thrown, "the typed question threw nothing on the page").toEqual([]);
   await test_.context.close();
 });

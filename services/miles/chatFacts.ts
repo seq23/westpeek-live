@@ -15,6 +15,10 @@ export interface Fact {
   /** The same row with every name, company, title and room replaced by a label. Absent: never sent to Gemini. */
   masked?: string;
   link?: MilesLink;
+  /** The asker's own session. */
+  mine?: boolean;
+  /** Set on the rows a guest is shown when no model can answer; lower comes first. */
+  detail?: number;
 }
 
 export interface Facts {
@@ -66,18 +70,20 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
   const over = event.status === "ended" || event.status === "replay_available" || event.status === "archived";
   const tz = zoneName(event.startAt, zone);
   add({
+    detail: 2,
     en: `${name} starts ${dayEn(event.startAt, zone)} at ${timeEn(event.startAt, zone)} and ends ${dayEn(event.endAt, zone)} at ${timeEn(event.endAt, zone)} ${tz}`,
     es: `${name} empieza el ${dayEs(event.startAt, zone)} a las ${timeEs(event.startAt, zone)} y termina el ${dayEs(event.endAt, zone)} a las ${timeEs(event.endAt, zone)} ${tz}`,
     masked: `The event ${eventLabel} starts ${dayEn(event.startAt, zone)} at ${timeEn(event.startAt, zone)} and ends ${dayEn(event.endAt, zone)} at ${timeEn(event.endAt, zone)} ${tz}`,
   });
-  if (over) add({ en: `${name} is over`, es: `${name} ya terminó`, masked: `The event ${eventLabel} is over` });
+  if (over) add({ detail: 2, en: `${name} is over`, es: `${name} ya terminó`, masked: `The event ${eventLabel} is over` });
   else if (show.current && (show.current.decidedBy === "mark" || new Date(event.startAt).getTime() <= now)) {
-    add({ en: `On now: ${clean(show.current.segment.title)}`, es: `Ahora: ${clean(show.current.segment.title)}`, masked: `On now: ${label(show.current.segment.title, "S")}` });
-    if (show.next) add({ en: `Next: ${clean(show.next.segment.title)} at ${timeEn(show.next.segment.startAt, zone)}`, es: `Después: ${clean(show.next.segment.title)} a las ${timeEs(show.next.segment.startAt, zone)}`, masked: `Next: ${label(show.next.segment.title, "S")} at ${timeEn(show.next.segment.startAt, zone)}` });
-    if (show.delay) add({ en: `The show is running about ${show.delay.minutes} minutes behind`, es: `El programa va unos ${show.delay.minutes} minutos tarde`, masked: `The show is running about ${show.delay.minutes} minutes behind` });
+    add({ detail: 3, en: `On now: ${clean(show.current.segment.title)}`, es: `Ahora: ${clean(show.current.segment.title)}`, masked: `On now: ${label(show.current.segment.title, "S")}` });
+    if (show.next) add({ detail: 3, en: `Next: ${clean(show.next.segment.title)} at ${timeEn(show.next.segment.startAt, zone)}`, es: `Después: ${clean(show.next.segment.title)} a las ${timeEs(show.next.segment.startAt, zone)}`, masked: `Next: ${label(show.next.segment.title, "S")} at ${timeEn(show.next.segment.startAt, zone)}` });
+    if (show.delay) add({ detail: 3, en: `The show is running about ${show.delay.minutes} minutes behind`, es: `El programa va unos ${show.delay.minutes} minutos tarde`, masked: `The show is running about ${show.delay.minutes} minutes behind` });
   }
 
   const about: Array<Omit<Fact, "id">> = [];
+  let coming = 0;
   for (const { segment } of show.segments) {
     const title = clean(segment.title);
     if (!title) continue;
@@ -91,11 +97,15 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
       ? [`${mine ? "Tu sesión, " : ""}${values.title}: ${dayEs(from, zone)}, de ${timeEs(from, zone)} a ${timeEs(to, zone)} ${tz}`, values.room && `sala ${values.room}`, values.speakers.length && `ponentes ${values.speakers.join(" y ")}`, values.host && `moderador o anfitrión ${values.host}`].filter(Boolean).join(", ")
       : [`${mine ? "Your session, " : ""}${values.title}: ${dayEn(from, zone)}, ${timeEn(from, zone)} to ${timeEn(to, zone)} ${tz}`, values.room && `room ${values.room}`, values.speakers.length && `speakers ${values.speakers.join(" and ")}`, values.host && `moderator or host ${values.host}`].filter(Boolean).join(", ");
     add({
+      mine,
+      // The asker's own session, then the next few that have not ended.
+      detail: over ? undefined : mine ? 1 : new Date(to).getTime() > now && (coming += 1) <= 4 ? 4 : undefined,
       en: line({ title, room, speakers, host }, false),
       es: line({ title, room, speakers, host }, true),
       masked: line({ title: label(title, "S"), room: label(room, "R"), speakers: speakers.map((person) => label(person, "P")), host: label(host, "P") }, false),
     });
-    for (const sentence of (segment.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter(Boolean).slice(0, 4)) about.push({ en: `About ${title}: ${sentence}`, es: `Sobre ${title}: ${sentence}` });
+    // A session an organizer added has its title as its description: that is not a second fact.
+    for (const sentence of (segment.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter((text) => text && text !== title).slice(0, 4)) about.push({ en: `About ${title}: ${sentence}`, es: `Sobre ${title}: ${sentence}` });
   }
 
   if (asker.role !== "speaker" && asker.role !== "crew") {
@@ -105,7 +115,7 @@ export function buildFacts(input: { event: RuntimeEventRecord; show: EventShow; 
   }
 
   // Free text has names nobody listed, so it goes to Workers AI only, never to Gemini.
-  for (const sentence of (event.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter(Boolean).slice(0, 8)) about.push({ en: `About ${name}: ${sentence}`, es: `Sobre ${name}: ${sentence}` });
+  for (const sentence of (event.description || "").split(/(?<=[.!?])\s+|\n+/).map(clean).filter(Boolean).slice(0, 20)) about.push({ detail: 5, en: sentence, es: sentence });
   for (const row of about) {
     if (rows.length >= 80 || rows.reduce((sum, item) => sum + item.en.length, 0) > 9_000) break;
     add(row);
