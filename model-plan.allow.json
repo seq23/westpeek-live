@@ -1,5 +1,6 @@
 {
   "allow": [
-    { "glob": "services/speed-networking/networkingGoalIntent.ts", "group": "B", "reason": "speed networking (customer product runtime): an attendee's networking goal, personal data, is read into labels by Workers AI on this Cloudflare account only, capped at 50,000 neurons a month with a keyword fallback; the plan's free lanes may train on that text; pending her ruling" }
+    { "glob": "services/speed-networking/networkingGoalIntent.ts", "group": "B", "reason": "speed networking (customer product runtime): an attendee's networking goal, personal data, is read into labels by Workers AI on this Cloudflare account only, capped at 50,000 neurons a month with a keyword fallback; the plan's free lanes may train on that text; pending her ruling" },
+    { "glob": "services/miles/chatModels.ts", "group": "B", "reason": "Miles typed chat (customer product runtime, TEST events only): an attendee's typed question and the event's own facts, so free lanes only by her ruling: Workers AI on this Cloudflare account under a 9,000 neurons a day cap, then Gemini's free tier on masked text only; no paid model is in the chain" }
   ]
 }

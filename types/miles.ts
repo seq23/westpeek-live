@@ -3,9 +3,9 @@
  * every reply is built by code from the event's own rows.
  */
 export type MilesButton = "start_time" | "join" | "package" | "person";
-export type MilesAskerRole = "visitor" | "attendee" | "vip" | "sponsor" | "client";
+export type MilesAskerRole = "visitor" | "attendee" | "vip" | "sponsor" | "client" | "speaker" | "crew";
 /** The page the concierge sits on; it decides which identity counts, never what the identity may see. */
-export type MilesSurface = "venue" | "sponsor" | "client";
+export type MilesSurface = "venue" | "sponsor" | "client" | "speaker" | "crew";
 export type MilesAskOwner = "scooter" | "sequoia" | "host";
 export type MilesAskTopic = "question" | "broken" | "legal";
 
@@ -76,6 +76,42 @@ export interface SponsorPackageState {
 }
 
 /** Migration 0012. Money is whole microdollars: 1,000,000 is one dollar. */
+/** One typed question to Miles (migration 0014) and what came of it. */
+export interface MilesChat {
+  id: string;
+  eventId: string;
+  askerRole: MilesAskerRole;
+  askerKey: string;
+  /** Salted hash of the network address; "" when there is none. */
+  addressKey: string;
+  question: string;
+  reply: string;
+  outcome: "pending" | "answered" | "partial" | "handoff" | "offtopic" | "stopped";
+  model: string;
+  ms: number;
+  createdAt: string;
+}
+
+/** How many typed questions one person, and one address, may ask. Counted in the same step that writes the row. */
+export interface MilesChatLimits {
+  minuteSince: string;
+  perMinute: number;
+  daySince: string;
+  askerPerDay: number;
+  addressPerDay: number;
+}
+
+/** The ceiling on free model calls: this event's, today's, and (Workers AI) today's neurons. */
+export interface MilesFreeLimits {
+  eventCalls: number;
+  daySince: string;
+  dayCalls: number;
+  /** 0 means this lane has no neuron count. */
+  dayNeurons: number;
+  neuronsPerInputToken: number;
+  neuronsPerOutputToken: number;
+}
+
 export interface MilesAiSettings {
   /** False: the cap in force is $0 and no call can happen. Only a migration can make it true. */
   capLive: boolean;

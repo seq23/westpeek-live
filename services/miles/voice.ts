@@ -10,6 +10,9 @@ export const MILES_STANDING_LINE = "Miles is an AI assistant and can't agree to 
 
 export const MILES_FIRST_MESSAGE = "Hi, I'm Miles, West Peek's AI producer. I'm an AI assistant, not a person. I can help with start times, join links and what's in your package. Want a person? Tap Talk to a person.";
 
+/** Where typed questions are on. */
+export const MILES_TYPED_FIRST_MESSAGE = "Hi, I'm Miles, West Peek's AI producer. I'm an AI assistant, not a person. Type a question about this event, or use a button. Want a person? Tap Talk to a person.";
+
 export const MILES_BUTTONS: Array<{ button: MilesButton; label: string }> = [
   { button: "start_time", label: "When does it start?" },
   { button: "join", label: "How do I join?" },
@@ -23,4 +26,16 @@ export const MILES_TOPICS: Array<{ topic: MilesAskTopic; label: string }> = [
   { topic: "legal", label: "Legal, press or recording" },
 ];
 
+/** A typed question that has nothing to do with the event: answered once, and no person is asked. */
+export const milesOffTopic = (spanish: boolean): string => spanish
+  ? "Solo puedo ayudar con este evento: horarios, salas, comida y cómo entrar. ¿Qué necesitas?"
+  : "I can only help with this event: times, rooms, food, getting in. What do you need?";
+
 export const MAX_NOTE_LENGTH = 600;
+export const MAX_QUESTION_LENGTH = 300;
+
+/** Shown above the typed box, before the first keystroke. Google is named only while its key is set. */
+export function milesTypedNotice(googleBackup: boolean): string {
+  const google = googleBackup ? " If that is down, Google's AI may, with names swapped for labels; Google may keep that text, have people review it and use it to improve its products." : "";
+  return `Miles is an AI, not a person. West Peek saves your question and the answer. Cloudflare's AI processes it.${google} Don't type anything private. If Miles isn't sure, a person gets your question.`;
+}

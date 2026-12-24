@@ -16,8 +16,8 @@ export async function MilesAiPanel() {
         {!settings || !month ? <p className="text-sm text-amber-900" data-testid="miles-ai-unreadable">Miles&rsquo;s spending could not be read. While it can&rsquo;t be read, no AI call is made.</p> : (
           <>
             <p className="max-w-[65ch] text-sm leading-6 text-slate-700" data-testid="miles-ai-state">{settings.stopped
-              ? "Stopped. Miles makes no AI calls. His buttons and the show timers keep working."
-              : settings.capLive ? "On, inside the caps below. At a cap, Miles goes back to buttons and timers." : "AI is off: the cap in force is $0. Miles works from buttons and timers, which cost nothing."}</p>
+              ? "Stopped. Miles makes no AI calls. A typed question goes to a person, and his buttons and the show timers keep working."
+              : settings.capLive ? "On, inside the caps below. At a cap, Miles goes back to buttons and timers." : "Paid AI is off: the cap in force is $0. Typed questions (TEST events only) use free AI; his buttons and timers cost nothing."}</p>
             <dl className="mt-4 grid gap-3 sm:grid-cols-3">
               <div><dt className="text-sm text-slate-700">Spent this month</dt><dd className="text-xl font-semibold text-slate-950" data-testid="miles-ai-month">{dollars(month.cost)}</dd></div>
               <div><dt className="text-sm text-slate-700">Cap per event</dt><dd className="text-xl font-semibold text-slate-950" data-testid="miles-ai-event-cap">{dollars(inForce.event)}</dd></div>

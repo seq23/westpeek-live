@@ -4,12 +4,15 @@ import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
+import { hmacSha256Base64Url } from "@/lib/security/portableCrypto";
 import { crewRoleLabels } from "@/lib/auth/crewRolePermissions";
 import { requestIpHash, takeGateAttempt } from "@/services/access/gateAttemptLimiter";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { answerAsk, listEventAsks, pressMiles, type MilesAnswer } from "@/services/miles/concierge";
 import { isMilesSurface, mintVisitor, resolveMilesAsker } from "@/services/miles/asker";
 import { addPhone, getPushKeys, sendAlert, turnOffPhone } from "@/services/miles/alerts";
+import { askMiles } from "@/services/miles/chat";
+import { MAX_QUESTION_LENGTH } from "@/services/miles/voice";
 import { notifyOwner } from "@/services/miles/notifyOwner";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { setRemindersOn } from "@/services/miles/reminders";
@@ -20,6 +23,50 @@ import { saveSponsorPackage } from "@/services/miles/sponsorPackage";
 const DOWN = "I can't answer right now. Please email info@westpeek.ventures and a person will help.";
 
 export type MilesPressResult = Omit<Extract<MilesAnswer, { ok: true }>, "opened"> | { ok: false; error: string };
+
+const SIGN_IN_FIRST = "I can only answer the people this page belongs to. Enter with your own link first.";
+
+/**
+ * What is saved beside a typed question to count one network address: a keyed hash, never the
+ * address. No server secret means nothing is saved (the per-person limits still hold). The variable
+ * is read directly so the public development stand-in can never be the key.
+ */
+async function chatAddressKey(ip: string | undefined) {
+  const secret = process.env.V5_ACCESS_COOKIE_SECRET;
+  return ip && secret ? hmacSha256Base64Url(`miles-chat|${ip}`, secret) : "";
+}
+
+/**
+ * A typed question. Who is asking comes from the signed cookies; the event, the model lane, the
+ * country and every limit are decided on the server, so nothing the page sends can change them.
+ */
+export async function askMilesAction(input: { eventId: string; surface: string; question: string; key: string }): Promise<MilesPressResult> {
+  const eventId = String(input?.eventId || "");
+  const surface = String(input?.surface || "");
+  const question = String(input?.question || "");
+  if (!isMilesSurface(surface)) return { ok: false, error: DOWN };
+  // A huge paste is dropped here, before anything reads or stores it.
+  if (question.length > MAX_QUESTION_LENGTH * 2) return { ok: false, error: `Please keep your question to ${MAX_QUESTION_LENGTH} characters.` };
+  try {
+    const event = eventId.length <= 120 ? await ensureRuntimeEvent(eventId) : undefined;
+    if (!event) return { ok: false, error: "I can't find this event." };
+    let asker = await resolveMilesAsker(eventId, surface);
+    if (!asker && surface !== "venue") return { ok: false, error: SIGN_IN_FIRST };
+    const requestHeaders = await headers();
+    const { ip } = await requestIpHash({ headers: requestHeaders });
+    if (!asker || asker.role === "visitor") {
+      if (!(await takeGateAttempt({ gate: "miles_ask", scope: event.id, ip })).allowed) return { ok: false, error: "That's a lot of questions. Give me a minute, then try again." };
+      asker ||= await mintVisitor();
+    }
+    const answer = await askMiles({ eventId, question, key: String(input.key || ""), addressKey: await chatAddressKey(ip), country: requestHeaders.get("cf-ipcountry") || undefined }, asker);
+    if (!answer.ok) return answer;
+    if (answer.opened) notifyOwner(answer.opened, event);
+    return { ok: true, reply: answer.reply, link: answer.link, ask: answer.ask };
+  } catch (error) {
+    console.error(`[miles] typed question failed: ${error instanceof Error ? error.message : String(error)}`);
+    return { ok: false, error: DOWN };
+  }
+}
 
 /**
  * One tap on a concierge button. Who is asking comes from the signed cookies, never from the page.
@@ -33,7 +80,7 @@ export async function pressMilesAction(input: { eventId: string; surface: string
     const event = eventId.length <= 120 ? await ensureRuntimeEvent(eventId) : undefined;
     if (!event) return { ok: false, error: "I can't find this event." };
     let asker = await resolveMilesAsker(eventId, surface);
-    if (!asker && surface !== "venue") return { ok: false, error: "I can only answer the sponsor or client this page belongs to. Enter with your own link first." };
+    if (!asker && surface !== "venue") return { ok: false, error: SIGN_IN_FIRST };
     if (!asker || asker.role === "visitor") {
       const { ip } = await requestIpHash({ headers: await headers() });
       if (!(await takeGateAttempt({ gate: "miles_ask", scope: event.id, ip })).allowed) return { ok: false, error: "That's a lot of taps. Give me a minute, then try again." };

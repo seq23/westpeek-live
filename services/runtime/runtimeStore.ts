@@ -18,7 +18,7 @@ import type { EventRequestBotCheck, EventRequestRecord } from "@/types/eventRequ
 import type { HowItWorksAudience, HowItWorksPageRecord } from "@/types/howItWorks";
 import type { EventGuestStateRecord, SpecialGuestProfile, SpecialGuestRole } from "@/types/specialGuest";
 import type { SpeedNetworkingMatchRecord, SpeedNetworkingQueueEntry } from "@/types/speedNetworking";
-import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesSpend, MilesTemplateApproval } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesChat, MilesChatLimits, MilesFreeLimits, MilesAlert, MilesAskOwner, MilesAskTopic, MilesAskerRole, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesSpend, MilesTemplateApproval } from "@/types/miles";
 
 export interface V5AccessAttemptRuntimeEvent {
   id: string;
@@ -161,6 +161,7 @@ export interface V6RuntimeSnapshot {
   milesCapAlerts?: string[];
   milesClientMemory?: MilesClientMemory[];
   milesApprovals?: MilesTemplateApproval[];
+  milesChats?: MilesChat[];
   milesSends?: MilesSend[];
   milesCheck?: MilesCheck;
   stageStreamStates: StageStreamState[];
@@ -238,6 +239,8 @@ export interface RuntimeStore {
   setMilesAiStopped(input: { stopped: boolean; changedBy: string; changedAt: string }): Promise<void>;
   /** Write the reservation only if the cap is live, nobody pressed stop, and BOTH caps still hold it. One step, so two calls at once cannot both take the last dollar. */
   reserveMilesAiCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "cost" | "createdAt">): Promise<boolean>;
+  /** A free model call: a $0 ledger row, written only if nobody pressed stop and the event's and the day's limits still hold it. One step. */
+  reserveMilesFreeCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "inputTokens" | "outputTokens" | "createdAt">, limits: MilesFreeLimits): Promise<boolean>;
   settleMilesAiCall(call: Pick<MilesAiCall, "id" | "cost" | "inputTokens" | "outputTokens" | "settledAt"> & { status: "done" | "failed" }): Promise<void>;
   milesAiSpend(scope: { eventId: string } | { month: string }): Promise<MilesSpend>;
   /** True the first time only. */
@@ -246,6 +249,12 @@ export interface RuntimeStore {
   appendMilesClientMemory(memory: MilesClientMemory): Promise<void>;
   /** One client's rows, newest first. */
   listMilesClientMemory(clientId: string, limit: number): Promise<MilesClientMemory[]>;
+  // Miles's typed chat (migration 0014).
+  /** Write the question only if this asker and this address are under their limits. False: over a limit, nothing written. */
+  claimMilesChat(chat: MilesChat, limits: MilesChatLimits): Promise<boolean>;
+  finishMilesChat(chat: Pick<MilesChat, "id" | "reply" | "outcome" | "model" | "ms">): Promise<void>;
+  /** One event's questions, newest first. */
+  listMilesChats(eventId: string, limit: number): Promise<MilesChat[]>;
   // Miles's reminders and morning report (migration 0013).
   listMilesApprovals(): Promise<MilesTemplateApproval[]>;
   setMilesApproval(approval: MilesTemplateApproval): Promise<void>;

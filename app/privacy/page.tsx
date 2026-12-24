@@ -7,6 +7,7 @@ const sections = [
     body: [
       "We collect information you provide directly, including name, email address, company or affiliation, title or role, website or social profile links if provided, event registration details, attendee profile details, planned sessions, sponsor booth interests, networking goals, sponsor lead opt-in choices, help requests, access information, event setup inputs, and communications preferences.",
       "We may collect event participation information, including attendance and check-in status, venue pages visited, session participation, chat messages, networking activity, sponsor booth engagement, help interactions, access attempts, moderation actions, camera or microphone request status, and event analytics.",
+      "Where an event offers typed questions to Miles, our AI assistant (not a person), we save the question you type and the answer you get with that event.",
       "We may automatically collect technical and usage information, including IP address, browser type, device type, operating system, referring page, pages viewed, timestamps, approximate location derived from IP address, cookie/session identifiers, error logs, performance logs, security logs, and event audit logs.",
       "Event organizers, clients, sponsors, speakers, or production teams may provide information so we can configure, operate, support, or report on an event."
     ]
@@ -32,7 +33,8 @@ const sections = [
       "We may share information with vendors that help us operate the platform, including hosting, database, authentication, email, analytics, video, livestreaming, support, and security providers.",
       "We do not automatically provide sponsors or exhibitors with all attendee information merely because someone attends an event. Sponsor lead information should be shared only when an attendee intentionally engages with a sponsor, opts in, requests follow-up, submits a sponsor form, scans into a sponsor experience, or otherwise authorizes the sharing.",
       "We may share limited information with speakers, crew, moderators, operators, and production staff when needed to run the event, provide support, moderate interactions, manage access, or resolve technical problems.",
-      "We may disclose information if we believe it is necessary to comply with law, enforce our terms, protect users, protect event integrity, prevent fraud or abuse, investigate security issues, or respond to lawful requests."
+      "We may disclose information if we believe it is necessary to comply with law, enforce our terms, protect users, protect event integrity, prevent fraud or abuse, investigate security issues, or respond to lawful requests.",
+      "To answer a typed question to Miles, Cloudflare's AI service processes the question and the event's own schedule and venue details. If it is unavailable, Google's Gemini API may be used instead, with names replaced by labels; under Google's terms for that free service, Google may keep the text, have people review it, and use it to improve its products. Google is not used for questions from the European Economic Area, Switzerland, or the United Kingdom. Do not type private or sensitive information."
     ]
   },
   {
@@ -107,7 +109,7 @@ export default function PrivacyPage() {
         <article className="mt-8 rounded-[2rem] border border-brand-line bg-white p-6 shadow-brand sm:p-10">
           <p className="text-xs font-black uppercase tracking-[0.35em] text-brand-orange">Privacy Policy</p>
           <h1 className="mt-3 text-4xl font-black tracking-tight">Privacy Policy</h1>
-          <p className="mt-4 text-sm font-bold text-brand-muted">Effective Date: May 21, 2026</p>
+          <p className="mt-4 text-sm font-bold text-brand-muted">Effective Date: December 24, 2026</p>
           <p className="mt-6 text-sm leading-7 text-brand-muted">
             West Peek Live is an event operating platform produced by West Peek Productions LLC (“West Peek Productions,” “we,” “us,” or “our”). This Privacy Policy explains how we collect, use, disclose, retain, and protect information when you use West Peek Live websites, event registration pages, virtual venue pages, production access pages, operator tools, crew tools, sponsor/speaker/client portals, and related support workflows.
           </p>

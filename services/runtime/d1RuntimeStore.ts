@@ -1,4 +1,4 @@
-import type { MilesAiCall, MilesAiSettings, MilesAlert, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesTemplateApproval } from "@/types/miles";
+import type { MilesAiCall, MilesAiSettings, MilesChat, MilesChatLimits, MilesFreeLimits, MilesAlert, MilesCheck, MilesClientMemory, MilesMessage, MilesPushKeys, MilesPushPhone, MilesSend, MilesTemplateApproval } from "@/types/miles";
 import { withNetworkingGoalIntent } from "@/services/speed-networking/networkingGoalIntent";
 import { getDbClient } from "@/lib/d1/binding";
 import type { DbClient } from "@/lib/d1/query";
@@ -818,6 +818,44 @@ export class D1RuntimeStore implements RuntimeStore {
       .bind(call.id, call.eventId, call.month, call.cost, call.createdAt)
       .all<{ id: string }>();
     return results.length === 1;
+  }
+
+  async reserveMilesFreeCall(call: Pick<MilesAiCall, "id" | "eventId" | "month" | "inputTokens" | "outputTokens" | "createdAt">, limits: MilesFreeLimits) {
+    const { results } = await this.client.db
+      .prepare(`INSERT INTO miles_ai_calls (id, event_id, month, cost, input_tokens, output_tokens, created_at)
+        SELECT ?1, ?2, ?3, 0, ?4, ?5, ?6 FROM miles_ai_settings s
+        WHERE s.id = 'miles' AND s.stopped = 0
+          AND (SELECT COUNT(*) FROM miles_ai_calls WHERE event_id = ?2 AND id LIKE 'miles-free-%') < ?7
+          AND (SELECT COUNT(*) FROM miles_ai_calls WHERE created_at >= ?8 AND id LIKE 'miles-free-%') < ?9
+          AND (?10 = 0 OR (SELECT COALESCE(SUM(input_tokens * ?11 + output_tokens * ?12), 0) FROM miles_ai_calls WHERE created_at >= ?8 AND id LIKE 'miles-free-cf-%') + ?4 * ?11 + ?5 * ?12 <= ?10)
+        RETURNING id`)
+      .bind(call.id, call.eventId, call.month, call.inputTokens, call.outputTokens, call.createdAt, limits.eventCalls, limits.daySince, limits.dayCalls, limits.dayNeurons, limits.neuronsPerInputToken, limits.neuronsPerOutputToken)
+      .all<{ id: string }>();
+    return results.length === 1;
+  }
+
+  async claimMilesChat(chat: MilesChat, limits: MilesChatLimits) {
+    const { results } = await this.client.db
+      .prepare(`INSERT INTO miles_chats (id, event_id, asker_role, asker_key, address_key, question, reply, outcome, model, ms, created_at)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+        WHERE (SELECT COUNT(*) FROM miles_chats WHERE asker_key = ?4 AND created_at >= ?12) < ?13
+          AND (SELECT COUNT(*) FROM miles_chats WHERE asker_key = ?4 AND created_at >= ?14) < ?15
+          AND (?5 = '' OR (SELECT COUNT(*) FROM miles_chats WHERE address_key = ?5 AND created_at >= ?14) < ?16)
+        RETURNING id`)
+      .bind(chat.id, chat.eventId, chat.askerRole, chat.askerKey, chat.addressKey, chat.question, chat.reply, chat.outcome, chat.model, chat.ms, chat.createdAt, limits.minuteSince, limits.perMinute, limits.daySince, limits.askerPerDay, limits.addressPerDay)
+      .all<{ id: string }>();
+    return results.length === 1;
+  }
+
+  async finishMilesChat(chat: Pick<MilesChat, "id" | "reply" | "outcome" | "model" | "ms">) {
+    const { error } = await this.client.from("miles_chats").update({ reply: chat.reply, outcome: chat.outcome, model: chat.model, ms: chat.ms }).eq("id", chat.id);
+    if (error) fail(`miles_chats finish: ${error.message}`);
+  }
+
+  async listMilesChats(eventId: string, limit: number) {
+    const { data, error } = await this.client.from("miles_chats").select("*").eq("event_id", eventId).order("created_at", { ascending: false }).limit(limit);
+    if (error) fail(`miles_chats read: ${error.message}`);
+    return ((data || []) as Array<Record<string, unknown>>).map((row): MilesChat => ({ id: String(row.id), eventId: String(row.event_id), askerRole: String(row.asker_role) as MilesChat["askerRole"], askerKey: String(row.asker_key), addressKey: String(row.address_key || ""), question: String(row.question), reply: String(row.reply || ""), outcome: String(row.outcome) as MilesChat["outcome"], model: String(row.model || ""), ms: Number(row.ms || 0), createdAt: String(row.created_at) }));
   }
 
   async settleMilesAiCall(call: Pick<MilesAiCall, "id" | "cost" | "inputTokens" | "outputTokens" | "settledAt"> & { status: "done" | "failed" }) {

@@ -69,3 +69,13 @@ export function replyByLabel(iso: string, timezone: string, now: number = Date.n
   const day = (value: Date) => new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric" }).format(value);
   return day(at) === day(new Date(now)) ? `${time} today` : `${time} on ${day(at)}`;
 }
+
+/** The same moment in Spanish: "hoy, 15:15 EST" / "viernes, 25 de diciembre, 12:00 EST". */
+export function replyByLabelEs(iso: string, timezone: string, now: number = Date.now()): string {
+  const zone = safeZone(timezone);
+  const at = new Date(iso);
+  const time = new Intl.DateTimeFormat("es-US", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+  const short = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", timeZoneName: "short" }).format(at).split(" ").pop();
+  const day = (value: Date) => new Intl.DateTimeFormat("es-US", { timeZone: zone, weekday: "long", month: "long", day: "numeric" }).format(value);
+  return `${day(at) === day(new Date(now)) ? "hoy" : day(at)}, ${time} ${short}`;
+}

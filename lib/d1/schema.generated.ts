@@ -1437,5 +1437,24 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "failed": "int",
       "note": "text"
     }
+  },
+  "miles_chats": {
+    "file": "migrations-d1/0014_miles_chat.sql",
+    "primaryKey": [
+      "id"
+    ],
+    "columns": {
+      "id": "text",
+      "event_id": "text",
+      "asker_role": "text",
+      "asker_key": "text",
+      "address_key": "text",
+      "question": "text",
+      "reply": "text",
+      "outcome": "text",
+      "model": "text",
+      "ms": "int",
+      "created_at": "text"
+    }
   }
 };
