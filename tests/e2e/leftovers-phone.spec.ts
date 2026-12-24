@@ -69,7 +69,8 @@ test("a sponsor sees their own leads and report screens", async ({ page }) => {
   await page.getByTestId("guest-company").fill("TEST Co");
   await page.getByTestId("guest-identity-submit").click();
   // The name is saved by the form's own round trip; leaving before it lands drops it.
-  await expect(form).toBeHidden();
+  // Saved, the same form stays under the booth editor with the name filled in.
+  await expect(form).toHaveAttribute("data-has-identity", "true");
   await gotoAndAssert(page, `/sponsor/events/${EVENT}/leads`);
   await expect(page.getByRole("heading", { name: /opted in at your booth/ })).toBeVisible();
   await onPhones(page, "sponsor-leads", "main");
