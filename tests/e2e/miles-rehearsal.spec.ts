@@ -104,12 +104,16 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await expect(scope.getByTestId("miles-answer")).toContainText(/reply here by/);
     say(who, `asked for a person: "${note}"`, await scope.getByTestId("miles-answer").innerText());
   };
-  const answerFromCrew = async (crew: Page, note: string, reply: string) => {
-    const row = crew.getByTestId("ask-row").filter({ hasText: note });
+  /** A client's ask sits in the event inbox (with its owner's name); an attendee's sits on the crew's run of show. */
+  const answerAsk = async (who: string, desk: Page, note: string, reply: string, owner: "scooter" | "host", name?: string) => {
+    const row = desk.getByTestId("ask-row").filter({ hasText: note });
     await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(row).toHaveAttribute("data-owner", owner);
+    say(who, `sees the ask "${note}"`, await row.getByTestId("ask-owner").innerText());
     await row.getByTestId("ask-reply").fill(reply);
+    if (name) await row.getByTestId("ask-replied-by").fill(name);
     await row.getByTestId("ask-reply-send").click();
-    say("crew", `answered "${note}"`, reply);
+    say(who, "answered it", reply);
   };
   const text = async (target: Locator) => (await target.innerText()).trim();
 
@@ -271,17 +275,17 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await openMiles(caller);
     await tapButtons("show caller", caller);
 
-    // 10. The hand-off: the client wants a person, the producer's phone rings, the crew answers.
+    // 10. The hand-off: the client wants a person, the producer's phone rings, the team answers in the inbox.
     const note = "TEST: can we add five minutes to the talk?";
     const before = phone.received.length;
     const tapped = Date.now();
     await askAPerson("client", client, note);
     await expect.poll(() => phone!.received.slice(before).some((push) => push.payload.includes("add five minutes")), { timeout: 60_000, intervals: [100] }).toBe(true);
     say("producer phone", `alert arrived ${Math.round((Date.now() - tapped) / 100) / 10} s after the client's tap`, phone.received.slice(before).map((push) => JSON.parse(push.payload).body).join(" / "));
-    await gotoAndAssert(caller, `/crew/events/${eventId}/run-of-show`);
-    await answerFromCrew(caller, note, "TEST reply: yes, take five. This is the crew.");
+    await gotoAndAssert(page, `/app/events/${eventId}/inbox`);
+    await answerAsk("operator inbox", page, note, "TEST reply: yes, take five.", "scooter", "Scooter (TEST)");
     await expect(client.getByTestId("miles-ask-reply").filter({ hasText: "take five" })).toBeVisible({ timeout: 30_000 });
-    say("client", "saw the crew's reply on their page", await text(client.getByTestId("miles-ask-reply").filter({ hasText: "take five" })));
+    say("client", "saw the reply on their page without reloading", await text(client.getByTestId("miles-ask-reply").filter({ hasText: "take five" })));
     await picture(client, "client-reply-320");
 
     // 11. The stop switch, mid-show, with the clock still running.
@@ -296,7 +300,7 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await tapButtons("client", client);
     await askAPerson("attendee", attendee, "TEST: I cannot hear the stage.");
     await gotoAndAssert(caller, `/crew/events/${eventId}/run-of-show`);
-    await answerFromCrew(caller, "I cannot hear the stage", "TEST reply: press the speaker button on the player.");
+    await answerAsk("show caller", caller, "I cannot hear the stage", "TEST reply: press the speaker button on the player.", "host");
     await expect(attendee.getByTestId("miles-ask-reply").filter({ hasText: "speaker button" })).toBeVisible({ timeout: 30_000 });
     say("attendee", "got a person's answer with the AI stopped", "TEST reply: press the speaker button on the player.");
     await picture(attendee, "attendee-after-stop-390");
