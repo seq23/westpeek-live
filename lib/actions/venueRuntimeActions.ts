@@ -20,7 +20,7 @@ async function visitorAskState(eventId: string): Promise<"ok" | "busy" | "failed
     const event = eventId.length <= 120 ? await ensureRuntimeEvent(eventId) : undefined;
     if (!event) return "failed";
     const { ip } = await requestIpHash({ headers: await headers() });
-    if (!(await takeGateAttempt({ gate: "miles_ask", scope: event.id, ip })).allowed) return "busy";
+    if (!(await takeGateAttempt({ gate: "help_form", scope: event.id, ip })).allowed) return "busy";
     const open = (await listEventAsks(eventId)).filter((ticket) => ticket.status !== "resolved" && ticket.askerRole === "visitor");
     return open.length >= OPEN_VISITOR_ASKS_PER_EVENT ? "busy" : "ok";
   } catch (error) {
