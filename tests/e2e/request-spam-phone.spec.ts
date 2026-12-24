@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { gotoAndAssert } from "./helpers/assertNoAppError";
-import { loginAsMasterOperator, loginAsOperator } from "./helpers/roleJourney";
+import { requiredDay1Default } from "./helpers/day1AccessDefaults";
+import { loginAsOperator } from "./helpers/roleJourney";
 
 /**
  * The spam controls on a phone, 320 and 390 px: the request form holds back a link in a name, the
@@ -85,7 +86,11 @@ for (const width of [320, 390]) {
     test("a client can be archived and restored", async ({ page }) => {
       test.setTimeout(90_000);
       // The Clients page opens for the owner (and signed-in team members), not for the launchpad password.
-      await loginAsMasterOperator(page, "/app/clients");
+      await gotoAndAssert(page, "/production-access/owner");
+      await page.getByLabel(/owner master password/i).fill(process.env.E2E_OWNER_PASSWORD || process.env.OWNER_MASTER_ACCESS_PASSWORD || requiredDay1Default("OWNER_MASTER_ACCESS_PASSWORD"));
+      await page.getByRole("button", { name: /enter owner workspace/i }).click();
+      await page.waitForURL(/\/app/, { timeout: 15_000 });
+      await gotoAndAssert(page, "/app/clients");
       const name = `Smoke TEST client with a long name ${width} ${Date.now()}`;
       await page.getByLabel("Client name").fill(name);
       await page.getByTestId("create-client-submit").click();
