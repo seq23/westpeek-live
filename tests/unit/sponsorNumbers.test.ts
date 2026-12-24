@@ -69,7 +69,7 @@ describe("a sponsor's own numbers after the show", () => {
   });
 
   it("says when some actions were not saved, so a low number is not read as the truth", async () => {
-    snapshot.auditLogs = [{ eventId: "evt-1", action: "ANALYTICS_SAVE_FAILED" }, { eventId: "evt-2", action: "ANALYTICS_SAVE_FAILED" }];
+    snapshot.auditLogs = [{ eventId: "evt-1", action: "analytics_save_failed" }, { eventId: "evt-2", action: "analytics_save_failed" }];
     const { unsavedNote } = await import("@/services/reports/eventReport");
     expect(await page("report")).toContain(unsavedNote(1));
   });
