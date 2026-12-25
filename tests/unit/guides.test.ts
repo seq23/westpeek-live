@@ -23,13 +23,13 @@ describe("planning guides", () => {
   });
 
   it("lists exactly the hub and the guides in the sitemap", () => {
-    const locs = [...read("public/sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    const locs = Array.from(read("public/sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)).map((m) => m[1]);
     expect(locs.filter((u) => u.includes("/guides")).sort()).toEqual([...urls].sort());
   });
 
   it("lists exactly the hub and the guides in llms.txt, under each guide's own title", () => {
     const text = read("public/llms.txt");
-    const listed = [...text.matchAll(/\]\((https:\/\/westpeek\.live\/guides[^)]*)\)/g)].map((m) => m[1]);
+    const listed = Array.from(text.matchAll(/\]\((https:\/\/westpeek\.live\/guides[^)]*)\)/g)).map((m) => m[1]);
     expect(listed.sort()).toEqual([...urls].sort());
     for (const g of GUIDES) expect(text).toContain(`[${g.title}](https://westpeek.live/guides/${g.slug})`);
   });
@@ -58,7 +58,7 @@ describe("planning guides", () => {
       expect(html.includes("run-of-show-template.csv")).toBe(
         guide.slug === "run-of-show" || JSON.stringify(guide.body).includes("run-of-show-template.csv"),
       );
-      for (const [, href] of html.matchAll(/href="(\/guides[^"]*)"/g)) {
+      for (const [, href] of Array.from(html.matchAll(/href="(\/guides[^"]*)"/g))) {
         if (href.endsWith(".csv")) expect(existsSync(path.resolve(__dirname, "../../public", `.${href}`)), href).toBe(true);
         else expect(urls, `${guide.slug} -> ${href}`).toContain(`https://westpeek.live${href}`);
       }
