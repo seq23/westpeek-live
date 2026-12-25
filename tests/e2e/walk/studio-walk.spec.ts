@@ -81,6 +81,9 @@ test("the owner console: every section chip opens its section, and a copy button
     await expect(section, `the ${id} chip opens its section`).toHaveAttribute("data-open", "true");
     await noSidewaysScroll(page, `/app/owner with ${id} open`);
     if (id === "access-codes" || id === "replays") await section.screenshot({ path: `test-results/shot-${id}-${test.info().project.name}.png` });
+    const head = await page.getByTestId(`console-section-${id}-toggle`).boundingBox();
+    const words = await page.getByTestId(`console-section-${id}-blurb`).boundingBox();
+    expect(words?.width ?? 0, `${id}: the description is not squeezed beside Collapse`).toBeGreaterThan((head?.width ?? 0) - 60);
   }
 
   await page.goto(`/app/events/${CAMERA_EVENT}/overview`);

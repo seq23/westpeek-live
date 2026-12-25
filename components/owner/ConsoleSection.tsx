@@ -42,7 +42,7 @@ export function ConsoleSection({ id, title, count, blurb, defaultOpen = false, s
           <span className="flex items-center gap-2 text-xl font-black text-brand-black"><span aria-hidden="true" className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}>›</span>{title}{count !== undefined ? <span className="rounded-full bg-brand-ash px-2 py-0.5 text-xs font-black text-brand-muted" data-testid={`console-section-${id}-count`}>{count}</span> : null}</span>
           <span className="shrink-0 text-xs font-black uppercase tracking-wide text-brand-muted">{open ? "Collapse" : "Expand"}</span>
         </span>
-        <span className="mt-1 block text-sm text-brand-muted">{blurb}</span>
+        <span className="mt-1 block text-sm text-brand-muted" data-testid={`console-section-${id}-blurb`}>{blurb}</span>
       </button>
       <div id={`${id}-body`} hidden={!open} className="border-t border-brand-line p-5">{children}</div>
     </section>
