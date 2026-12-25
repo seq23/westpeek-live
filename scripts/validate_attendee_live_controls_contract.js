@@ -11,7 +11,7 @@ assert(read('components/testing/AttendeeLiveControlPanel.tsx').includes('Revoke'
 // microphone / Leave the stage; nothing auto-publishes; a Room allows requests by default with
 // approval required; the state line under the player never goes silent.
 const controls=read('components/video/AttendeeStageControls.tsx');
-for (const token of ['Turn on camera','Turn on microphone','Leave the stage','createLocalVideoTrack','createLocalAudioTrack','permissionHint','stage-local-preview','grant.canPublishVideo && cameraRef.current']) assert(controls.includes(token), `AttendeeStageControls must carry ${token}.`);
+for (const token of ['Turn on camera','Turn on microphone','Leave the stage','createLocalVideoTrack','createLocalAudioTrack','deviceHint(','stage-local-preview','grant.canPublishVideo && cameraRef.current']) assert(controls.includes(token), `AttendeeStageControls must carry ${token}.`);
 const ingressPlayer=read('components/video/LiveKitIngressStagePlayer.tsx');
 assert(ingressPlayer.includes('audio={false} video={false}'), 'The stage player must never auto-publish the attendee\'s devices.');
 assert(!ingressPlayer.includes('audio={true}') && !ingressPlayer.includes('video={true}'), 'The stage player must never auto-publish the attendee\'s devices.');

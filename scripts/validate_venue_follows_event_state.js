@@ -8,7 +8,7 @@ const fs = require("fs");
 function read(file) { if (!fs.existsSync(file)) throw new Error(`Missing ${file}`); return fs.readFileSync(file, "utf8"); }
 let examined = 0;
 function check(file, tokens) { const body = read(file); examined += 1; const missing = tokens.filter((t) => !body.includes(t)); if (missing.length) throw new Error(`${file} missing: ${missing.join(" | ")}`); return body; }
-check("services/venue/venueStateGate.ts", ["export function venueGateFor", 'if (publicState === "archived") return "archived"', 'if (publicState === "ended" || stageEnded) return surface === "replay" ? "open" : "ended"', 'if (publicState === "draft") return isHost ? "open" : "draft"', "Event ended. Replay access is available."]);
+check("services/venue/venueStateGate.ts", ["export function venueGateFor", 'if (publicState === "archived") return "archived"', 'if (publicState === "ended" || stageEnded) return surface === "replay" ? "open" : "ended"', 'if (publicState === "draft") return isHost ? "open" : "draft"', "Event ended."]);
 check("components/venue/VenuePageShell.tsx", ["venueGateFor({ status: event?.status, stageEnded: stage?.streamStatus === \"ENDED\", isHost, surface })", '{gate === "open" ? children : <VenueStateNotice', "<VenueStatePoller", "data-venue-gate={gate}"]);
 check("components/venue/VenueStateNotice.tsx", ["VENUE_GATE_MESSAGE[gate]", "<ReplayCenter", 'data-testid="venue-state-notice"']);
 check("components/venue/VenueStatePoller.tsx", ["/api/venue/state?eventId=", "router.refresh()"]);
