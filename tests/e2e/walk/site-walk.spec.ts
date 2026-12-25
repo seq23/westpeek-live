@@ -150,8 +150,8 @@ test("a registered attendee walks the venue", async ({ browser, baseURL, browser
 test("the owner walks the workspace: launchpad, inbox, settings and the event's screens", async ({ browser, baseURL, browserName }) => {
   const { tools, settings } = await setup(baseURL, browserName);
   const state = await signedIn(browser, ownerSignIn);
-  const starts = [`/app/events/${EVENT}/inbox`, "/app/settings", "/app/events", `/app/events/${EVENT}/overview`, "/production-access/launchpad", "/app/owner"];
-  const walk = await walkPersona({ browser, settings, tools, persona: "owner", storageState: state, starts, cap: CAP + 14 });
+  const starts = [`/app/events/${EVENT}/inbox`, "/app/settings", "/app/events", `/app/events/${EVENT}/overview`, "/production-access/launchpad", "/app/owner", "/app/owner/miles-memory", "/how-miles-works", "/app/events/new", `/app/events/${EVENT}/access`];
+  const walk = await walkPersona({ browser, settings, tools, persona: "owner", storageState: state, starts, cap: CAP + 18 });
   finish(tools, settings, walk, 8);
 });
 
@@ -166,7 +166,7 @@ for (const role of ["speaker", "sponsor", "client"] as const) {
   test(`a ${role} guest walks their portal`, async ({ browser, baseURL, browserName }) => {
     const { tools, settings } = await setup(baseURL, browserName);
     const state = await signedIn(browser, async (page) => { await grantSpecialGuestAccess(page, role, EVENT); if (role !== "client") await giveYourName(page, role); });
-    const starts = role === "client" ? ["/production-access/special-guest/preview", "/production-access/special-guest"] : [`/${role}/events/${EVENT}`, `/${role}`];
+    const starts = role === "client" ? ["/production-access/special-guest/preview", "/production-access/special-guest"] : [`/${role}/events/${EVENT}`, `/${role}`, ...(role === "speaker" ? ["teleprompter", "tech-check", "green-room", "backstage"].map((tab) => `/speaker/events/${EVENT}/${tab}`) : [])];
     const walk = await walkPersona({ browser, settings, tools, persona: role, storageState: state, starts, cap: CAP });
     finish(tools, settings, walk, 1);
   });

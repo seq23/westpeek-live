@@ -22,7 +22,7 @@ export function venueGateFor(input: { status: EventStatus | undefined; stageEnde
 
 /** The join code's own words for each state, so the venue and /join never disagree. */
 export const VENUE_GATE_MESSAGE: Record<Exclude<VenueGate, "open">, string> = {
-  ended: "Event ended. Replay access is available.",
+  ended: "Event ended.",
   archived: "This event is archived and no longer publicly available.",
   draft: "This event is not publicly open yet.",
 };

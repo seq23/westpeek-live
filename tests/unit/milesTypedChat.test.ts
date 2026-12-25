@@ -430,7 +430,7 @@ describe("abuse", () => {
       expect((await ask("where is the founder panel?", { asker: { role: "visitor", key: `visitor-${index}` }, addressKey: "ip-a", at: later(index) })).ok).toBe(true);
     }
     expect((await ask("where is the founder panel?", { asker: { role: "visitor", key: "visitor-new" }, addressKey: "ip-a", at: later(100) })).ok).toBe(false);
-  });
+  }, 30_000); // 200 real asks: a slow CI runner has taken longer than the 5 s default.
 
   describe("the network address beside a question", () => {
     const ADDRESS = "203.0.113.77";
@@ -468,7 +468,7 @@ describe("abuse", () => {
       expect((await typed()).ok).toBe(false);
       incoming.set("cf-connecting-ip", "198.51.100.4");
       expect((await typed()).ok).toBe(true);
-    });
+    }, 30_000); // 200 real asks, as above.
 
     it("saves nothing about the address when the server secret is missing", async () => {
       vi.stubEnv("V5_ACCESS_COOKIE_SECRET", "");
@@ -520,7 +520,7 @@ describe("a direct call for a venue that is not open", () => {
 
   it.each([
     ["draft", "This event is not publicly open yet."],
-    ["ended", "Event ended. Replay access is available."],
+    ["ended", "Event ended."],
     ["archived", "This event is archived and no longer publicly available."],
   ] as const)("refuses a %s event and saves nothing", async (status, words) => {
     await store.upsertRuntimeEvent(event({ status }));
@@ -529,7 +529,7 @@ describe("a direct call for a venue that is not open", () => {
 
   it("refuses once the team has marked the show ended, whatever the event row says", async () => {
     await applyStageStreamSignal({ eventId: "test-winter", signal: "operator_mark_show_ended" });
-    await refused("Event ended. Replay access is available.");
+    await refused("Event ended.");
   });
 
   it("still answers an open test event", async () => {

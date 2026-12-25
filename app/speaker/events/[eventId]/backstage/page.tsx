@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 import { GuestRoomVideo } from "@/components/video/GuestRoomVideo";
 
 /** "On stage": the main-stage LiveKit room with the speaker's publish grant, once the crew brought them up. */
-export default async function SpeakerOnStagePage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ viewAs?: string }> }) {
+export default async function SpeakerOnStagePage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ viewAs?: string; error?: string }> }) {
   const { eventId } = await params;
   const query = searchParams ? await searchParams : undefined;
   await ensureRuntimeEvent(eventId);
@@ -18,7 +18,7 @@ export default async function SpeakerOnStagePage({ params, searchParams }: { par
   const stage = speaker ? await getSpeakerStageState(eventId, speaker.guestId) : undefined;
   return (
     <SpeakerPortalShell eventId={eventId} active="backstage" speaker={speaker} stage={stage} viewAs={viewAs}>
-      {!speaker ? <GuestIdentityForm eventId={eventId} role="speaker" returnTo={`/speaker/events/${eventId}/backstage`} /> : stage?.status === "backstage" ? (
+      {!speaker ? <GuestIdentityForm eventId={eventId} role="speaker" returnTo={`/speaker/events/${eventId}/backstage`} error={query?.error} /> : stage?.status === "backstage" ? (
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="speaker-on-stage" data-stage-grant="backstage">
           <p className="text-xs font-black uppercase tracking-[0.3em] text-brand-orange">Backstage</p>
           <h2 className="mt-2 text-2xl font-black text-slate-950">You are not on the stage yet.</h2>

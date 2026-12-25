@@ -1,20 +1,13 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConnectionState, createLocalAudioTrack, createLocalVideoTrack, Room, RoomEvent, Track, type LocalAudioTrack, type LocalVideoTrack } from "livekit-client";
+import { deviceHint } from "@/lib/media/deviceHint";
 
 export interface AttendeePublishGrant {
   canPublishAudio: boolean;
   canPublishVideo: boolean;
   status: string;
   reason?: string;
-}
-
-function permissionHint(error: unknown, device: "camera" | "microphone") {
-  const name = error instanceof Error ? error.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") return `Your browser blocked the ${device}. On iPhone Safari: tap aA in the address bar → Website Settings → ${device === "camera" ? "Camera" : "Microphone"} → Allow, then reload. On Android Chrome: tap the lock icon → Permissions.`;
-  if (name === "NotFoundError" || name === "OverconstrainedError") return `No ${device} was found on this device.`;
-  if (name === "NotReadableError") return `Another app is using the ${device}. Close it and try again.`;
-  return error instanceof Error ? error.message : `The ${device} could not be started.`;
 }
 
 /**
@@ -121,7 +114,7 @@ export function AttendeeStageControls({ room, grant, className = "", goLive, goL
       const ok = await publish(track, Track.Source.Camera);
       setPublished((value) => ({ ...value, camera: ok }));
     } catch (deviceError) {
-      setError(permissionHint(deviceError, "camera"));
+      setError(deviceHint(deviceError, "camera"));
     } finally { setBusy(undefined); }
   }
 
@@ -135,7 +128,7 @@ export function AttendeeStageControls({ room, grant, className = "", goLive, goL
       const ok = await publish(track, Track.Source.Microphone);
       setPublished((value) => ({ ...value, mic: ok }));
     } catch (deviceError) {
-      setError(permissionHint(deviceError, "microphone"));
+      setError(deviceHint(deviceError, "microphone"));
     } finally { setBusy(undefined); }
   }
 
@@ -153,13 +146,13 @@ export function AttendeeStageControls({ room, grant, className = "", goLive, goL
     try {
       video = video || await createLocalVideoTrack({ facingMode: "user", resolution: { width: 640, height: 480, frameRate: 24 } });
     } catch (deviceError) {
-      setError(`${permissionHint(deviceError, "camera")} Nothing went live.`); setBusy(undefined); return;
+      setError(`${deviceHint(deviceError, "camera")} Nothing went live.`); setBusy(undefined); return;
     }
     try {
       audio = audio || await createLocalAudioTrack({ echoCancellation: true, noiseSuppression: true });
     } catch (deviceError) {
       if (madeVideo) video.stop();
-      setError(`${permissionHint(deviceError, "microphone")} Nothing went live.`); setBusy(undefined); return;
+      setError(`${deviceHint(deviceError, "microphone")} Nothing went live.`); setBusy(undefined); return;
     }
     const result = await goLive();
     if (!result.ok) {

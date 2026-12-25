@@ -15,11 +15,14 @@ function safeReturnTo(value: string, fallback: string) {
   return safeLocalPath(value, fallback);
 }
 
-/** The special-guest cookie must carry this event and role; the person is then recorded once. */
-async function requireGuestRole(eventId: string, role: SpecialGuestRole) {
+/**
+ * The special-guest cookie must carry this event and role. Without it nothing is written, and the
+ * person is sent back to the page they were on with a plain sentence: the team looking at a guest
+ * page with the master key reaches these forms too, and a thrown error was a blank crash page.
+ */
+async function requireGuestRole(eventId: string, role: SpecialGuestRole, returnTo: string) {
   const access = await getCurrentSpecialGuestAccess(eventId);
-  if (!access || access.role !== role) throw new Error(`A ${role} access code for this event is required.`);
-  return access;
+  if (!access || access.role !== role) redirect(`${returnTo}?error=${encodeURIComponent(`Nothing was saved. This browser has no ${role} code for this event. Open your ${role} link, enter the code, then try again.`)}`);
 }
 
 function revalidateGuestSurfaces(eventId: string) {
@@ -32,7 +35,7 @@ export async function registerGuestIdentityAction(formData: FormData): Promise<v
   const role = field(formData, "role") as SpecialGuestRole;
   const returnTo = safeReturnTo(field(formData, "returnTo"), `/${role}/events/${eventId}`);
   if (!eventId || !["speaker", "sponsor", "vip", "client"].includes(role)) return;
-  await requireGuestRole(eventId, role);
+  await requireGuestRole(eventId, role, returnTo.split("?")[0]);
   const existing = await getCurrentGuestIdentity(eventId, role);
   let error = "";
   try {
@@ -48,7 +51,7 @@ export async function registerGuestIdentityAction(formData: FormData): Promise<v
 export async function recordSpeakerTechCheckAction(formData: FormData): Promise<void> {
   const eventId = field(formData, "eventId");
   if (!eventId) return;
-  await requireGuestRole(eventId, "speaker");
+  await requireGuestRole(eventId, "speaker", `/speaker/events/${eventId}/tech-check`);
   const speaker = await getCurrentGuestIdentity(eventId, "speaker");
   if (!speaker) return;
   let parsed: { status?: string; score?: number; checks?: Array<{ kind: string; status: string; summary?: string }> } = {};
@@ -63,7 +66,7 @@ export async function recordSpeakerTechCheckAction(formData: FormData): Promise<
 export async function goOnStageAction(formData: FormData): Promise<void> {
   const eventId = field(formData, "eventId");
   if (!eventId) return;
-  await requireGuestRole(eventId, "speaker");
+  await requireGuestRole(eventId, "speaker", `/speaker/events/${eventId}/green-room`);
   const speaker = await getCurrentGuestIdentity(eventId, "speaker");
   if (!speaker) return;
   const state = await markSpeakerOnStage(eventId, speaker.guestId);
@@ -79,7 +82,7 @@ export async function goOnStageAction(formData: FormData): Promise<void> {
 export async function submitSpeakerCueDeckAction(formData: FormData): Promise<void> {
   const eventId = field(formData, "eventId");
   if (!eventId) return;
-  await requireGuestRole(eventId, "speaker");
+  await requireGuestRole(eventId, "speaker", `/speaker/events/${eventId}/teleprompter`);
   let speaker = await getCurrentGuestIdentity(eventId, "speaker");
   if (!speaker) speaker = await registerGuestIdentity({ eventId, role: "speaker", name: field(formData, "speakerName") || "Unnamed speaker" });
   const title = field(formData, "title");
@@ -99,7 +102,7 @@ export async function submitSpeakerCueDeckAction(formData: FormData): Promise<vo
 export async function saveSponsorBoothAction(formData: FormData): Promise<void> {
   const eventId = field(formData, "eventId");
   if (!eventId) return;
-  await requireGuestRole(eventId, "sponsor");
+  await requireGuestRole(eventId, "sponsor", `/sponsor/events/${eventId}/booth`);
   const sponsor = await getCurrentGuestIdentity(eventId, "sponsor");
   if (!sponsor) return;
   await saveSponsorBooth(eventId, sponsor.guestId, { boothName: field(formData, "boothName"), blurb: field(formData, "blurb"), link: field(formData, "link") });

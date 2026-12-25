@@ -67,9 +67,11 @@ test("End the show reaches an open attendee stage tab within 15s; every venue pa
 
   // The attendee's open tab flips on its own.
   await expect(attendee.getByTestId("venue-state-notice")).toHaveAttribute("data-gate", "ended", { timeout: 15_000 });
-  await expect(attendee.getByTestId("venue-state-headline")).toHaveText("Event ended. Replay access is available.");
+  await expect(attendee.getByTestId("venue-state-headline")).toHaveText("Event ended.");
   await expect(attendee.getByTestId("stage-player")).toHaveCount(0);
-  await expect(attendee.getByTestId("venue-state-replay-link")).toHaveAttribute("href", `/venue/${eventId}/replay`);
+  // Nothing was recorded, so no button promises a replay; the notice says so.
+  await expect(attendee.getByTestId("venue-state-replay-link")).toHaveCount(0);
+  await expect(attendee.getByTestId("venue-state-notice")).toContainText("No replay is posted for this event");
 
   // A refresh, and every other venue page, says the same; the replay page still renders.
   for (const surface of SURFACES) {
@@ -79,9 +81,9 @@ test("End the show reaches an open attendee stage tab within 15s; every venue pa
   }
   await gotoAndAssert(attendee, `/venue/${eventId}/replay`);
   await expect(attendee.locator("main")).toHaveAttribute("data-venue-gate", "open");
-  // The replay page (one venue design system, 16 Sep 2026): "Watch it again", with this show's recording.
+  // The replay page (one venue design system, 16 Sep 2026): "Watch it again", saying plainly there is none.
   await expect(attendee.getByRole("heading", { name: "Watch it again" })).toBeVisible();
-  await expect(attendee.locator("body")).toContainText("Recordings appear here after the show, once they have finished processing.");
+  await expect(attendee.locator("body")).toContainText("No replay is posted for this event.");
   // The host sees the same ended state, with a way back to the command center.
   await gotoAndAssert(page, `/venue/${eventId}/stage`);
   await expect(page.getByTestId("venue-state-notice")).toHaveAttribute("data-gate", "ended");

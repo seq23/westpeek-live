@@ -13,6 +13,7 @@ import {
   summarizeBrowserReadiness,
 } from "@/services/testing";
 import { DiagnosticStatusBadge } from "./DiagnosticStatusBadge";
+import { deviceHint } from "@/lib/media/deviceHint";
 
 function mapBrowserStatus(status: BrowserDiagnosticResult["status"]) {
   if (status === "pass") return "pass";
@@ -24,7 +25,6 @@ function mapBrowserStatus(status: BrowserDiagnosticResult["status"]) {
 
 export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId: string; onResultsChange?: (summary: BrowserReadinessSummary, results: BrowserDiagnosticResult[]) => void }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const [results, setResults] = useState<BrowserDiagnosticResult[]>([]);
@@ -48,6 +48,14 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
   function upsertResult(next: BrowserDiagnosticResult) {
     setResults((current) => [next, ...current.filter((result) => result.kind !== next.kind)]);
   }
+
+  // A check that just failed must not sit beside an older "it works" for the same device.
+  function dropResult(kind: BrowserDiagnosticResult["kind"]) {
+    setResults((current) => current.filter((result) => result.kind !== kind));
+  }
+
+  // Leaving the page turns the camera and microphone off.
+  useEffect(() => () => { stopMediaStream(cameraStreamRef.current); stopMediaStream(micStreamRef.current); }, []);
 
   function runCompatibilityAndNetworkChecks() {
     upsertResult(getBrowserCompatibilityResult());
@@ -90,12 +98,14 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
         recommendedAction: "Keep this device selected for the live room unless the producer requests a change.",
       }));
     } catch (error) {
+      if (videoRef.current) videoRef.current.srcObject = null;
+      dropResult("camera_preview");
       upsertResult(createBrowserDiagnosticResult({
         kind: "camera_permission",
         label: "Camera permission",
         status: "blocked",
         severity: "critical",
-        summary: error instanceof Error ? error.message : "Camera permission was blocked.",
+        summary: deviceHint(error, "camera"),
         recommendedAction: "Enable camera permission in browser settings, refresh, and rerun diagnostics before joining live production.",
       }));
     }
@@ -116,7 +126,7 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
       const stream = await requestMicrophoneStream();
       micStreamRef.current = stream;
       const audioContext = new AudioContext();
-      audioContextRef.current = audioContext;
+      void audioContext.resume().catch(() => undefined);
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
       audioContext.createMediaStreamSource(stream).connect(analyser);
@@ -132,6 +142,9 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
       const interval = window.setInterval(sample, 100);
       await new Promise((resolve) => window.setTimeout(resolve, 1500));
       window.clearInterval(interval);
+      // The meter is done: the microphone and its audio engine go off, so nothing keeps listening.
+      stopMediaStream(stream);
+      void audioContext.close().catch(() => undefined);
 
       upsertResult(createBrowserDiagnosticResult({
         kind: "microphone_permission",
@@ -152,12 +165,14 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
         metadata: { peakInputPercent: peak },
       }));
     } catch (error) {
+      dropResult("microphone_level");
+      setMicLevel(0);
       upsertResult(createBrowserDiagnosticResult({
         kind: "microphone_permission",
         label: "Microphone permission",
         status: "blocked",
         severity: "critical",
-        summary: error instanceof Error ? error.message : "Microphone permission was blocked.",
+        summary: deviceHint(error, "microphone"),
         recommendedAction: "Enable microphone permission in browser settings, refresh, and rerun diagnostics before joining live production.",
       }));
     }
@@ -176,6 +191,7 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
       oscillator.start();
       await new Promise((resolve) => window.setTimeout(resolve, 800));
       oscillator.stop();
+      void audioContext.close().catch(() => undefined);
       setSpeakerToneActive(false);
       upsertResult(createBrowserDiagnosticResult({
         kind: "speaker_tone",
@@ -205,7 +221,7 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-slate-500">Real browser diagnostics</p>
           <h2 className="mt-2 text-2xl font-semibold text-slate-950">Camera, mic, speaker, browser, and network checks</h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-600">
-            These checks run in the operator or participant browser. They do not join a real video provider yet; they prove the device/browser layer before Phase 7 room integration.
+            These checks run in this browser, on this device. They do not join the show and nobody can see or hear you.
           </p>
         </div>
         <div className="wpl-as-authored rounded-2xl bg-slate-950 px-4 py-3 text-white">
@@ -262,8 +278,8 @@ export function BrowserDiagnosticsPanel({ eventId, onResultsChange }: { eventId:
 
       {incidentDrafts.length > 0 && (
         <div className="mt-5 rounded-2xl bg-slate-50 p-4">
-          <p className="font-semibold text-slate-950">Testing incident handoff preview</p>
-          <p className="mt-1 text-sm text-slate-600">Failures and warnings are shaped as incident drafts for the Phase 5 testing console incident table.</p>
+          <p className="font-semibold text-slate-950">What needs a look</p>
+          <p className="mt-1 text-sm text-slate-600">Each check that failed or was shaky, in one line.</p>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             {incidentDrafts.map((incident) => (
               <div key={`${incident.diagnosticType}-${incident.title}`} className="rounded-xl bg-white p-3 text-sm text-slate-700">

@@ -96,13 +96,14 @@ function useDeadlineCountdown(secondsFromServer: number, receivedKey: string) {
 }
 
 /** The local camera, with no LiveKit room behind it: the setup beat is a mirror, not a meeting. */
-function CameraPreview({ testId }: { testId: string }) {
+export function CameraPreview({ testId }: { testId: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [denied, setDenied] = useState(false);
   useEffect(() => {
     let stream: MediaStream | undefined;
     let cancelled = false;
-    navigator.mediaDevices?.getUserMedia({ video: true, audio: false })
+    if (!navigator.mediaDevices?.getUserMedia) { setDenied(true); return; }
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false })
       .then((granted) => {
         if (cancelled) { granted.getTracks().forEach((track) => track.stop()); return; }
         stream = granted;

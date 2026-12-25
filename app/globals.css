@@ -55,6 +55,14 @@ textarea {
     min-height: 2.75rem;
   }
 
+  /* A masked code is a long run of dots, which WebKit will not split under break-all: on an iPhone the
+     whole owner page scrolled sideways. normal plus anywhere splits it. Not in :where, so that it
+     outranks the .break-all utility. */
+  code.break-all {
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+
   :where(input[type="file"])::file-selector-button {
     min-height: 2.75rem;
     margin-right: 0.75rem;

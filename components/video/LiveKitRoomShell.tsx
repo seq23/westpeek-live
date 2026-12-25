@@ -29,6 +29,7 @@ export async function LiveKitRoomShell({ eventId, roomId, roomType, role, title,
     });
   } catch (error) {
     setupError = error instanceof Error ? error.message : "LiveKit token setup failed.";
+    console.error("video room setup failed:", setupError);
   }
 
   return (
@@ -59,7 +60,7 @@ export async function LiveKitRoomShell({ eventId, roomId, roomType, role, title,
             <div className="rounded-3xl border border-amber-300/30 bg-amber-950/30 p-6">
               <p className="text-lg font-semibold text-amber-100">Video room is not ready.</p>
               <p className="mt-2 text-sm text-amber-50/80">
-                {setupError ?? "Missing provider URL or token. Check LiveKit and Daily fallback configuration."}
+                {setupError ? "The video room could not start. Reload this page to try again." : "No video connection is set up on this server, so no room can open here."}
               </p>
             </div>
           )}
