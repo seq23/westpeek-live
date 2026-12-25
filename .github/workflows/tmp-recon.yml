@@ -1,0 +1,37 @@
+name: Temporary recon (studio pages)
+on:
+  push:
+    branches: [tmp-wpl-owner-recon]
+permissions:
+  contents: read
+jobs:
+  recon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        viewport: [phone, desktop]
+    env:
+      CI: true
+      WALK_RUN: "1"
+      WALK_VIEWPORT: ${{ matrix.viewport }}
+      WALK_OUT: ${{ github.workspace }}/walk-out
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+      PLAYWRIGHT_RETRIES: "0"
+      WPL_WALK_HTTP_COOKIES: ${{ matrix.browser == 'webkit' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test tests/e2e/walk/recon.spec.ts --project=walk-${{ matrix.browser }} --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recon-${{ matrix.browser }}-${{ matrix.viewport }}
+          path: walk-out/
