@@ -1,0 +1,22 @@
+name: Proof (end-time mutations)
+
+# PROOF ONLY, on a branch that is never merged.
+on:
+  push:
+    branches: [proof/end-time-mutations]
+
+permissions:
+  contents: read
+
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: python3 -I proof/mutate_end.py
