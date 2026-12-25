@@ -325,6 +325,22 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await picture(crew, "crew-ended-390");
     await gotoAndAssert(client, `/client/${slug}/events/${eventId}/reports`);
     await picture(client, "client-report-320");
+    // Nothing still says the show is on: the run had segments left on the clock when the crew ended it.
+    await expect(client.getByTestId("show-now")).toContainText("The show is over");
+    await expect(client.getByTestId("show-next")).toContainText("Nothing after this");
+    await expect(client.getByTestId("show-now-next")).not.toContainText("Live now");
+    await expect(client.getByTestId("client-ros-now")).toHaveCount(0);
+    await gotoAndAssert(speaker, `/speaker/events/${eventId}`);
+    await expect(speaker.getByTestId("speaker-your-slot")).not.toContainText("You're on now");
+    await gotoAndAssert(speaker, `/speaker/events/${eventId}/teleprompter`);
+    await expect(speaker.getByTestId("show-clock")).toHaveAttribute("data-status", "ended");
+    await gotoAndAssert(attendee, `/venue/${eventId}/run-of-show`);
+    await expect(attendee.locator("body")).toContainText("The show is over");
+    await expect(attendee.locator('[data-run-of-show-state="now"]')).toHaveCount(0);
+    await gotoAndAssert(crew, `/crew/events/${eventId}/run-of-show`);
+    await expect(crew.getByTestId("show-clock")).toHaveAttribute("data-status", "ended");
+    await expect(crew.locator("body")).not.toContainText("On now");
+    say("everyone", "after the end, no window says the show is on", "client, speaker, attendee, crew");
 
     // 12b. The owner reads what Miles kept from the client's note, then deletes it (this run's TEST client only).
     const owner = await windowFor("owner", 320);
@@ -333,6 +349,8 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await owner.getByRole("button", { name: /enter owner workspace/i }).click();
     await owner.waitForURL(/\/app/);
     await gotoAndAssert(owner, "/app/owner/miles-memory");
+    // The header button shows its whole label on the narrowest phone.
+    expect(await owner.getByTestId("sidebar-menu").evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(true);
     const kept = owner.locator('[data-testid^="miles-memory-client-"]').filter({ hasText: name });
     await expect(kept).toContainText(note);
     say("owner", "read what Miles kept", await text(kept));

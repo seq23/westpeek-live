@@ -2,7 +2,7 @@ import { getEvent, getRunOfShowForEvent, getSpeakersForEvent } from "@/lib/runti
 import { ensureRuntimeEvent, peekOverlayEvent } from "@/services/events/runtimeEventOverlay";
 import { listGuestProfiles } from "@/services/guests/guestIdentityService";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
-import { computeShowProgress, type ShowMark, type ShowProgress } from "@/services/run-of-show/showProgress";
+import { computeShowProgress, endedShowProgress, isEndedStatus, type ShowMark, type ShowProgress } from "@/services/run-of-show/showProgress";
 import type { RuntimeEventSession } from "@/types/runtimeEvent";
 
 /**
@@ -130,9 +130,11 @@ export async function listShowMarks(eventId: string): Promise<ShowMark[]> {
 
 export async function getEventShow(eventId: string, at: number = Date.now()): Promise<EventShow> {
   // An instance that has not read this event yet would answer "no segments". A failed read throws.
-  await ensureRuntimeEvent(eventId);
+  const event = await ensureRuntimeEvent(eventId);
   const [names, marks] = await Promise.all([speakerNamesFor(eventId), listShowMarks(eventId)]);
-  return computeShowProgress(showSegmentsFor(eventId, names), marks, at);
+  const progress = computeShowProgress(showSegmentsFor(eventId, names), marks, at);
+  if (!event || event.source === "seed" || !isEndedStatus(event.status)) return progress;
+  return endedShowProgress(progress, Math.min(at, Date.parse(event.updatedAt)));
 }
 
 /** "Jordan Ellis, Dr. Amara Okafor · host Priya" — the people line every surface prints. */

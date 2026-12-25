@@ -37,7 +37,7 @@ export function WorkspaceNavList() {
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-controls="workspace-nav-links"
-          className="ml-auto min-h-11 min-w-0 truncate rounded-full border border-white/20 px-3 py-2 text-sm font-bold text-white lg:hidden"
+          className="ml-auto min-h-11 min-w-0 rounded-3xl border border-white/20 px-3 py-2 text-sm font-bold leading-5 text-white lg:hidden"
           data-testid="sidebar-menu"
         >
           {open ? "Close menu" : `Menu${current ? ` · ${current.label}` : ""}`}

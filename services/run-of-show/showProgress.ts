@@ -77,6 +77,8 @@ export interface ShowProgress<T extends ClockSegment = ClockSegment> {
   position: number;
   started: boolean;
   finished: boolean;
+  /** True when the event itself is over: nothing is on, whatever the clock says. */
+  ended?: boolean;
   /** Present only when the show is actually behind. */
   delay?: ShowDelay;
 }
@@ -197,6 +199,41 @@ export function computeShowProgress<T extends ClockSegment>(input: T[], marks: S
   };
 }
 
+/** The event statuses that mean the show is over. */
+export function isEndedStatus(status: string | undefined) {
+  return status === "ended" || status === "replay_available" || status === "archived";
+}
+
+/**
+ * The show after the event ended. "End the show" sets the event's status and touches neither the
+ * clock nor the producer's marks, so the client page went on saying "Live now" (rehearsal, 24 Dec
+ * 2026). Nothing is on and nothing is next. What had started by `endedAt` is done; what had not is
+ * skipped, so it is never listed as done or still to come, however long ago the show was.
+ */
+export function endedShowProgress<T extends ClockSegment>(progress: ShowProgress<T>, endedAt: number): ShowProgress<T> {
+  const segments = progress.segments.map((run): SegmentRun<T> => {
+    if (run.decidedBy === "mark" && run.state !== "current") return run;
+    const ran = Boolean(run.actualStartAt) || time(run.segment.startAt) <= endedAt;
+    if (!ran) return { ...run, state: "skipped", decidedBy: "clock", overranMinutes: 0 };
+    return { ...run, state: "done", overranMinutes: 0 };
+  });
+  const completedCount = segments.filter((run) => run.state === "done").length;
+  return {
+    ...progress,
+    segments,
+    current: undefined,
+    next: undefined,
+    previous: [...segments].reverse().find((run) => run.state === "done"),
+    completedCount,
+    skippedCount: segments.length - completedCount,
+    position: segments.length,
+    started: completedCount > 0,
+    finished: true,
+    ended: true,
+    delay: undefined,
+  };
+}
+
 /**
  * How one finished segment ran, for the report. Only a segment the producer marked live can be
  * called on time or late; one the clock alone moved through is "not timed", because nobody wrote
@@ -205,7 +242,7 @@ export function computeShowProgress<T extends ClockSegment>(input: T[], marks: S
 export type SegmentTiming = "on_time" | "late" | "skipped" | "not_timed" | "not_run";
 
 export function segmentTiming(run: SegmentRun): SegmentTiming {
-  if (run.state === "skipped") return "skipped";
+  if (run.state === "skipped") return run.decidedBy === "mark" ? "skipped" : "not_run";
   if (run.state === "upcoming") return "not_run";
   if (!run.actualStartAt) return "not_timed";
   return run.startedLateMinutes || run.overranMinutes ? "late" : "on_time";

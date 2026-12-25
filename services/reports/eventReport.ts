@@ -76,7 +76,7 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
     figure("sponsor-clicks", "Sponsor link clicks", kind("sponsor_cta_clicked"), "clicks on a sponsor's call to action"),
     figure("networking", "Networking joins", kind("networking_joined"), "times someone joined speed networking"),
     figure("replays", "Replay views", kind("replay_watched"), "replays watched"),
-    figure("support", "Help requests", mine(snapshot.supportRequests).length, "requests for help from attendees"),
+    figure("support", "Help requests", mine(snapshot.supportRequests).length, whoAsked(mine(snapshot.supportRequests))),
     figure("analytics", "Recorded moments", analytics.length, "every attendee action the app wrote down"),
   ];
   const show_: ReportFigure[] = [
@@ -99,6 +99,23 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
   ];
   const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run");
   return { eventId, sections, segments, hasData, unsaved };
+}
+
+/** Who sent the help requests. A row with no role came from the venue's help form: an attendee. */
+const ASKERS: Array<[string, Array<string | undefined>]> = [
+  ["attendees", [undefined, "attendee", "vip"]],
+  ["visitors", ["visitor"]],
+  ["speakers", ["speaker"]],
+  ["the client", ["client"]],
+  ["sponsors", ["sponsor"]],
+  ["the crew", ["crew"]],
+];
+
+function whoAsked(requests: Array<{ askerRole?: string }>) {
+  const parts = ASKERS.map(([label, roles]) => [requests.filter((request) => roles.includes(request.askerRole)).length, label] as const)
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${count} from ${label}`);
+  return parts.length ? `requests for a person's help: ${parts.join(", ")}` : "requests for a person's help";
 }
 
 export async function getEventReport(eventId: string): Promise<EventReport> {

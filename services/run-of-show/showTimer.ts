@@ -171,9 +171,9 @@ function walk(segments: TimerSegment[], presses: TimerPress[], at: number): { cl
  */
 export function pressRefusal(clock: ShowClock, action: ShowTimerAction, segmentId: string, segments: TimerSegment[]): string | null {
   if (!segments.some((segment) => segment.id === segmentId)) return "That segment is not in this show.";
+  if (clock.status === "ended") return "The show is over.";
   if (action === "start") return clock.status === "idle" ? null : "The show clock has already started.";
   if (clock.status === "idle") return "Start the show clock first.";
-  if (clock.status === "ended") return "The show is over.";
   if (clock.segment?.id !== segmentId) return "The show has moved on. Refresh and look again.";
   if (action === "pause") return clock.status === "running" ? null : "The clock is already paused.";
   if (action === "resume") return clock.status === "paused" ? null : "The clock is already running.";
