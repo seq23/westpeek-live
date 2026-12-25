@@ -35,7 +35,7 @@ test("recon studio pages", async ({ browser, browserName, baseURL }) => {
       row.url = page.url().replace(baseURL || "", "");
       row.overflow = await page.evaluate(() => {
         const w = document.documentElement.clientWidth;
-        const wide = [...document.querySelectorAll("body *")].filter((el) => {
+        const wide = Array.from(document.querySelectorAll("body *")).filter((el) => {
           const r = el.getBoundingClientRect();
           if (!r.width || r.right <= w + 1) return false;
           let p = el.parentElement;
@@ -44,7 +44,7 @@ test("recon studio pages", async ({ browser, browserName, baseURL }) => {
         });
         return { client: w, scroll: document.documentElement.scrollWidth, wide: wide.slice(0, 6).map((el) => `${el.tagName} ${el.getAttribute("data-testid") || ""} ${(el.textContent || "").trim().slice(0, 40)}`) };
       });
-      row.controls = await page.evaluate(() => [...document.querySelectorAll("a[href],button,summary,input:not([type=hidden]),select,textarea")].filter((el) => (el as HTMLElement).offsetParent !== null || getComputedStyle(el).position === "fixed").map((el) => {
+      row.controls = await page.evaluate(() => Array.from(document.querySelectorAll("a[href],button,summary,input:not([type=hidden]),select,textarea")).filter((el) => (el as HTMLElement).offsetParent !== null || getComputedStyle(el).position === "fixed").map((el) => {
         const r = el.getBoundingClientRect();
         const label = ((el.textContent || "").trim() || el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.getAttribute("name") || "").replace(/\s+/g, " ").slice(0, 40);
         return `${el.tagName.toLowerCase()}|${label}|${el.getAttribute("href") || ""}|${el.getAttribute("data-testid") || ""}|${Math.round(r.width)}x${Math.round(r.height)}${(el as HTMLButtonElement).disabled ? "|DISABLED" : ""}`;
@@ -54,7 +54,7 @@ test("recon studio pages", async ({ browser, browserName, baseURL }) => {
     } catch (error) {
       row.failed = String(error).slice(0, 400);
     }
-    row.errors = [...new Set(errors)].slice(0, 12);
+    row.errors = Array.from(new Set(errors)).slice(0, 12);
     report.push(row);
     save();
   }
