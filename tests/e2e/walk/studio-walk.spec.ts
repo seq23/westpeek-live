@@ -1,7 +1,7 @@
-import { expect, test, type Browser, type BrowserContext, type Page } from "../fixtures";
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "../fixtures";
 import { approvedOnStage, CAMERA_EVENT } from "../helpers/cameraFlow";
 import { requiredDay1Default } from "../helpers/day1AccessDefaults";
-import { grantCrewAccess, grantSpecialGuestAccess, isDeployedBrowserRun } from "../helpers/roleJourney";
+import { grantCrewAccess, grantSpecialGuestAccess, isDeployedBrowserRun, openStageChat } from "../helpers/roleJourney";
 
 /**
  * The owner's studio pages, control by control, with the outcome of each checked: the console, the
@@ -292,5 +292,202 @@ test("an ended show with no replay says so everywhere and offers no replay butto
   await page.getByTestId("console-toc-replays").click();
   await expect(replays).toContainText(name);
   await expect(replays).toContainText("No replay is posted. Recording is not connected.");
+  await context.close();
+});
+
+// Miles. Nothing leaves this server: it has no mail key, so an email is recorded and not sent, and no
+// Workers AI binding or model key, so a typed question goes to a person and nothing is paid for.
+
+async function press(page: Page, testId: string) {
+  await (await insideTheScreen(page, testId)).click();
+}
+
+async function openConcierge(miles: Locator) {
+  await expect(miles).toBeVisible();
+  // A tap before the page has hydrated does nothing, so the tap is repeated until it opens.
+  await expect(async () => {
+    if ((await miles.getAttribute("data-open")) !== "true") await miles.getByTestId("miles-toggle").click();
+    await expect(miles).toHaveAttribute("data-open", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+test("Miles's ask box: every button, a typed question, a person, both reply desks and the stop switch", async ({ browser }) => {
+  const { context: desk, page: owner } = await ownerPage(browser);
+  // A name that starts TEST turns typed questions on.
+  const name = `TEST Miles walk ${Date.now()}`;
+  const eventId = await makeRoom(owner, name);
+
+  const guest = await newContext(browser);
+  const attendee = await guest.newPage();
+  await attendee.goto(`/events/${eventId}/register`);
+  await attendee.locator('[name="name"]').fill("TEST Walk Attendee");
+  await attendee.getByTestId("registration-form").locator('[name="email"]').fill(`walk-${Date.now()}@example.com`);
+  await attendee.locator('[name="company"]').fill("TEST");
+  await attendee.getByRole("button", { name: /submit registration/i }).click();
+  await attendee.waitForURL(/\/lobby\?registered=1/);
+
+  // On the stage he sits closed in the chat, and the one control opens and closes him.
+  await attendee.goto(`/venue/${eventId}/stage`);
+  await openStageChat(attendee);
+  const onStage = attendee.getByTestId("miles-concierge").filter({ visible: true });
+  await openConcierge(onStage);
+  await onStage.getByTestId("miles-toggle").click();
+  await expect(onStage).toHaveAttribute("data-open", "false");
+
+  await attendee.goto(`/venue/${eventId}/help`);
+  const miles = attendee.getByTestId("miles-concierge");
+  const answer = attendee.getByTestId("miles-answer");
+  const asks = attendee.getByTestId("miles-ask");
+  await openConcierge(miles);
+  await noSidewaysScroll(attendee, "Miles on the help page");
+
+  await press(attendee, "miles-button-start_time");
+  await expect(answer).toContainText(name);
+  await expect(answer).toContainText(/has started|starts|scheduled/);
+  await press(attendee, "miles-button-package");
+  await expect(answer).toContainText("Packages are for this event's sponsors and its client.");
+  await press(attendee, "miles-button-join");
+  await expect(answer).toContainText("Open the stage.");
+  await expect(attendee.getByTestId("miles-answer-link")).toHaveAttribute("href", `/venue/${eventId}/stage`);
+  await press(attendee, "miles-answer-link");
+  await attendee.waitForURL(new RegExp(`/venue/${eventId}/stage`));
+  await attendee.goBack();
+  await openConcierge(miles);
+
+  await attendee.getByTestId("miles-notice").getByRole("link", { name: "Privacy" }).click();
+  await attendee.waitForURL(/\/privacy/);
+  await attendee.goBack();
+  await openConcierge(miles);
+
+  // Typed, sent with the Enter key. No model can answer here, so it says so and a person gets it.
+  const box = await insideTheScreen(attendee, "miles-question");
+  await box.fill("TEST is there parking at the venue?");
+  await box.press("Enter");
+  await expect(answer).toContainText("Sorry, I can't work out an answer right now.");
+  await expect(answer).toContainText(/reply here by/);
+  await expect(box).toHaveValue("");
+  await expect(asks).toHaveCount(1);
+  await expect(attendee.getByTestId("miles-ask-owner")).toContainText("Reply by");
+
+  await press(attendee, "miles-button-person");
+  // Nothing written: the form stays and nothing is sent.
+  await press(attendee, "miles-send");
+  await expect(attendee.getByTestId("miles-person-form")).toBeVisible();
+  await expect(asks).toHaveCount(1);
+  await (await insideTheScreen(attendee, "miles-topic")).selectOption("broken");
+  await (await insideTheScreen(attendee, "miles-note")).fill("TEST the stage has no sound");
+  await press(attendee, "miles-send");
+  await expect(answer).toContainText(/who will reply here by/);
+  await expect(attendee.getByTestId("miles-person-form")).toHaveCount(0);
+  await expect(asks).toHaveCount(2);
+
+  // The stop switch, pressed in Settings: the next typed question is not answered by any model.
+  await owner.goto("/app/settings");
+  const panel = owner.getByTestId("miles-ai-panel");
+  await press(owner, "miles-stop-button");
+  await expect(panel).toHaveAttribute("data-stopped", "true");
+  await expect(owner.getByTestId("miles-ai-state")).toContainText("Stopped. Miles makes no AI calls.");
+  await expect(owner.getByTestId("miles-stop-button")).toHaveText("Allow Miles's AI again");
+  await noSidewaysScroll(owner, "Settings, Miles stopped");
+
+  await box.fill("TEST what should I bring?");
+  await press(attendee, "miles-ask-send");
+  await expect(answer).toContainText("Typed answers are paused right now.");
+  await expect(asks).toHaveCount(3);
+
+  // Allowed again from the other page that carries the switch.
+  await owner.goto("/app/capacity");
+  await expect(panel).toHaveAttribute("data-stopped", "true");
+  await press(owner, "miles-stop-button");
+  await expect(panel).toHaveAttribute("data-stopped", "false");
+  await expect(owner.getByTestId("miles-ai-changed")).toContainText("Allowed again by");
+  await expect(owner.getByTestId("miles-stop-button")).toHaveText("Stop Miles's AI");
+
+  // The crew page: its own Miles box, and a reply to the asker.
+  const booth = await newContext(browser);
+  const crew = await booth.newPage();
+  await grantCrewAccess(crew, "show_caller", eventId);
+  await crew.goto(`/crew/events/${eventId}/run-of-show`);
+  const crewMiles = crew.getByTestId("miles-concierge");
+  await openConcierge(crewMiles);
+  await press(crew, "miles-button-start_time");
+  await expect(crew.getByTestId("miles-answer")).toContainText(name);
+  const atBooth = crew.getByTestId("ask-row").filter({ hasText: "is there parking" });
+  await atBooth.getByTestId("ask-reply").fill("TEST reply: the garage next door.");
+  await atBooth.getByTestId("ask-reply-send").click();
+  await noSidewaysScroll(crew, "the crew page with asks waiting");
+  await expect(attendee.getByTestId("miles-ask-reply")).toContainText("TEST reply: the garage next door.", { timeout: 25_000 });
+
+  // The event inbox: a reply under a name, the answered list and the log of everything Miles said.
+  await owner.goto(`/app/events/${eventId}/inbox`);
+  const atDesk = owner.getByTestId("ask-row").filter({ hasText: "no sound" });
+  await atDesk.getByTestId("ask-reply").fill("TEST reply: sound is back.");
+  await atDesk.getByTestId("ask-replied-by").fill("Sequoia");
+  await atDesk.getByTestId("ask-reply-send").click();
+  await expect(attendee.getByTestId("miles-ask-reply").filter({ hasText: "sound is back" })).toContainText("Sequoia replied: TEST reply: sound is back.", { timeout: 25_000 });
+  await owner.reload();
+  await owner.getByTestId("asks-panel").getByText(/^Answered \(2\)/).click();
+  await expect(owner.getByTestId("ask-answered").filter({ hasText: "sound is back" })).toBeVisible();
+  await owner.getByTestId("miles-log").locator("summary").click();
+  await expect(owner.getByTestId("miles-log-row").filter({ hasText: "TEST the stage has no sound" }).first()).toBeVisible();
+  await noSidewaysScroll(owner, "the event inbox with the log open");
+
+  for (const each of [desk, guest, booth]) await each.close();
+});
+
+const MILES_EMAILS = ["speaker_tech_check", "speaker_call", "sponsor_package", "attendee_start", "morning_report"];
+
+test("Miles's emails: approve and stop each wording, send each TEST, and switch an event's reminders", async ({ browser }) => {
+  const { context, page } = await ownerPage(browser);
+  await page.goto("/app/settings");
+  await expect(page.getByTestId("miles-templates-panel")).toBeVisible();
+  await noSidewaysScroll(page, "Settings with Miles's emails");
+
+  for (const id of MILES_EMAILS) {
+    const wording = page.getByTestId(`miles-template-${id}`);
+    await expect(wording).toHaveAttribute("data-approved", "false");
+    await press(page, `miles-approve-${id}-button`);
+    await expect(wording).toHaveAttribute("data-approved", "true");
+    await expect(page.getByTestId(`miles-template-state-${id}`)).toContainText("Approved by");
+    await expect(page.getByTestId(`miles-approve-${id}-button`)).toHaveText("Stop this email");
+    await press(page, `miles-approve-${id}-button`);
+    await expect(wording).toHaveAttribute("data-approved", "false");
+  }
+
+  // No address on the team list yet, so a test says it has nowhere to go.
+  await press(page, `miles-test-${MILES_EMAILS[0]}-button`);
+  await expect(page.getByTestId(`miles-test-${MILES_EMAILS[0]}-result`)).toContainText("nowhere to send the test");
+
+  const address = page.getByLabel("Member 1 email");
+  await address.fill("test-walk@example.com");
+  await press(page, "settings-save");
+  await expect(page.getByTestId("settings-saved")).toBeVisible();
+  await page.goto("/app/settings");
+  for (const id of MILES_EMAILS) {
+    await press(page, `miles-test-${id}-button`);
+    await expect(page.getByTestId(`miles-test-${id}-result`)).toHaveText("TEST recorded, but nothing left: email is not set up on this deployment.");
+  }
+  await noSidewaysScroll(page, "Settings after the test sends");
+  await address.fill("");
+  await press(page, "settings-save");
+  await expect(page.getByTestId("settings-saved")).toBeVisible();
+
+  const eventId = await makeRoom(page, `Miles reminders walk ${Date.now()}`);
+  await page.goto(`/app/events/${eventId}/communications`);
+  const reminders = page.getByTestId("miles-reminders-panel");
+  await expect(reminders).toHaveAttribute("data-on", "false");
+  await noSidewaysScroll(page, "Communications with Miles's reminders");
+  await press(page, "miles-reminders-switch-button");
+  await expect(reminders).toHaveAttribute("data-on", "true");
+  await expect(page.getByTestId("miles-reminders-state")).toContainText("On for this event.");
+  await expect(page.getByTestId("miles-reminders-switch-button")).toHaveText("Switch reminders off");
+  await noSidewaysScroll(page, "Communications with reminders on");
+  await press(page, "miles-reminders-switch-button");
+  await expect(reminders).toHaveAttribute("data-on", "false");
+  await expect(page.getByTestId("miles-reminders-state")).toContainText("Off for this event.");
+
+  await reminders.getByRole("link", { name: "Settings" }).click();
+  await page.waitForURL(/\/app\/settings#miles-emails$/);
+  await expect(page.getByTestId("miles-templates-panel")).toBeInViewport();
   await context.close();
 });
