@@ -39,6 +39,17 @@ function seedWaitingRequest(id: string, company: string) {
   writeFileSync(STORE, JSON.stringify(snapshot, null, 2));
 }
 
+/** The row a marked submission leaves in the database, put in by hand for the same reason. */
+function seedCheckRow(id: string, company: string, eventId: string) {
+  const snapshot = JSON.parse(readFileSync(STORE, "utf8"));
+  const at = new Date().toISOString();
+  snapshot.eventRequests = [
+    ...(snapshot.eventRequests || []),
+    { id, name: "Smoke TEST site check", email: "smoke-test@example.com", company, eventType: "Summit", budgetRange: "under_5k", state: "declined", declineReason: "site check (automatic) smoke-run-0001", declinedAt: at, eventId, botCheck: "unchecked", createdAt: at, updatedAt: at },
+  ];
+  writeFileSync(STORE, JSON.stringify(snapshot, null, 2));
+}
+
 async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
@@ -185,6 +196,58 @@ for (const width of [320, 390]) {
       await gotoAndAssert(page, "/app/requests");
       expect(await counted(), "once declined").toBe(before);
       await look("declined");
+    });
+
+    test("a form marked as a site check is stored put away, behind one line the owner can open", async ({ page }) => {
+      test.setTimeout(120_000);
+      const company = `Smoke TEST check ${width} ${Date.now()}`;
+      await gotoAndAssert(page, "/request-event");
+      await page.locator("#name").fill("Smoke TEST site check");
+      await page.locator("#email").fill("smoke-test@example.com");
+      await page.locator("#company").fill(company);
+      await page.locator("#eventType").fill("Summit");
+      await page.locator("#eventDate").fill(new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10));
+      await page.getByTestId("request-event-budget").selectOption({ index: 1 });
+      // What post-land-check adds to the live form: no page renders this field.
+      await page.getByTestId("request-event-budget").evaluate((select) => {
+        const mark = document.createElement("input");
+        mark.type = "hidden";
+        mark.name = "siteCheck";
+        mark.value = "smoke-run-0001";
+        (select as HTMLSelectElement).form!.appendChild(mark);
+      });
+      await page.getByRole("button", { name: /submit event request/i }).click();
+      // The same answer anyone gets here: a local server has no database to keep the row.
+      await expect(page).toHaveURL(/status=failed/);
+      const snapshot = JSON.parse(readFileSync(STORE, "utf8"));
+      const draft = (snapshot.runtimeEvents || []).find((event: { name?: string }) => event.name?.includes(company));
+      expect(draft?.status, "the mark reached the server with the form").toBe("archived");
+
+      const id = `request-smoke-check-${width}-${Date.now()}`;
+      await loginAsOperator(page, "/app/requests");
+      seedCheckRow(id, company, draft.id);
+      await gotoAndAssert(page, "/app/requests");
+      const row = page.getByTestId(`request-check-row-${id}`);
+      await expect(row).toBeHidden();
+      await expect(page.getByTestId(`request-row-${id}`)).toHaveCount(0);
+      const summary = page.getByTestId("request-check-fold").locator("summary");
+      await expect(summary).toHaveText(/^\d+ checks? hidden$/);
+      await tappable(summary);
+      await summary.click();
+      await expect(row).toContainText(company);
+      await fits(page);
+      await page.screenshot({ path: test.info().outputPath(`check-fold-${width}.png`), fullPage: true });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.screenshot({ path: test.info().outputPath(`check-fold-${width}-dark.png`), fullPage: true });
+      await page.emulateMedia({ colorScheme: "light" });
+
+      const back = row.getByRole("button", { name: "Not a test, bring it back" });
+      await tappable(back);
+      await back.click();
+      await expect(page.getByTestId("request-restored")).toBeVisible();
+      await expect(page.getByTestId(`request-row-${id}`)).toHaveAttribute("data-state", "requested");
+      await expect(row).toHaveCount(0);
+      await fits(page);
     });
 
     test("a client can be archived and restored", async ({ page }) => {

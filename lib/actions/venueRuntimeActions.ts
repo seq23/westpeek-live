@@ -9,6 +9,7 @@ import { listEventAsks, OPEN_VISITOR_ASKS_PER_EVENT } from "@/services/miles/con
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { recordAnalyticsEvent } from "@/services/analytics/analyticsEventService";
 import { getCurrentAttendeeIdentity, getCurrentAttendeeProfile } from "@/services/attendees/attendeeSessionService";
+import { siteCheckRun } from "@/lib/forms/siteCheckMark";
 
 /**
  * The help form lands on the same crew list and morning report as Miles' buttons, so someone who
@@ -21,7 +22,9 @@ async function visitorAskState(eventId: string): Promise<"ok" | "busy" | "failed
     if (!event) return "failed";
     const { ip } = await requestIpHash({ headers: await headers() });
     if (!(await takeGateAttempt({ gate: "help_form", scope: event.id, ip })).allowed) return "busy";
-    const open = (await listEventAsks(eventId)).filter((ticket) => ticket.status !== "resolved" && ticket.askerRole === "visitor");
+    // A marked test is born answered, so it is counted here for a day: marking is not a way round the cap.
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const open = (await listEventAsks(eventId, { withSiteChecks: true })).filter((ticket) => ticket.askerRole === "visitor" && (ticket.status !== "resolved" || (ticket.source === "site_check" && ticket.createdAt > dayAgo)));
     return open.length >= OPEN_VISITOR_ASKS_PER_EVENT ? "busy" : "ok";
   } catch (error) {
     console.error("[help-request] could not check the limits:", error instanceof Error ? error.message : error);
@@ -41,13 +44,16 @@ export async function submitHelpRequestAction(formData: FormData) {
     const state = await visitorAskState(eventId);
     if (state !== "ok") redirect(`${page}?help=${state}`);
   }
+  // Marked as a test by its sender: stored like any other, already closed, and off the crew's list.
+  const check = siteCheckRun(formData);
   let saved = false;
   try {
     await getRuntimeStore().appendSupportRequest({
       id: `support-${eventId}-${identity?.attendeeId || "guest"}-${Date.now()}`,
       eventId,
       subject: `${topic}: ${subject}`,
-      status: "open",
+      status: check ? "resolved" : "open",
+      source: check ? "site_check" : "form",
       createdAt: new Date().toISOString(),
       attendeeId: identity?.attendeeId,
       // What they wrote used to be dropped here: the crew got a subject line and nothing else.
@@ -58,7 +64,7 @@ export async function submitHelpRequestAction(formData: FormData) {
       owner: "host",
     });
     saved = true;
-    await recordAnalyticsEvent({ eventId, kind: "support_requested", subjectId: identity?.attendeeId, metadata: { topic, subjectLength: subject.length, attendeeId: identity?.attendeeId || "guest", attendeeDisplayName: identity?.displayName || "Guest" } }).catch(() => undefined);
+    if (!check) await recordAnalyticsEvent({ eventId, kind: "support_requested", subjectId: identity?.attendeeId, metadata: { topic, subjectLength: subject.length, attendeeId: identity?.attendeeId || "guest", attendeeDisplayName: identity?.displayName || "Guest" } }).catch(() => undefined);
   } catch (error) {
     // No error page: the person is told it did not send, and how to reach us instead.
     console.error("[help-request] not saved:", error instanceof Error ? error.message : error);

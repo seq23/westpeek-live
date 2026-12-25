@@ -2,6 +2,7 @@ import { sha256Hex, randomId } from "@/lib/security/portableCrypto";
 import { refusePreviewWrite } from "@/lib/auth/previewIdentity";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { maskEmail, upsertContactFromProfile } from "@/services/attendees/contactsService";
+import { isSiteCheckProfile, SITE_CHECK_ANSWER } from "@/lib/forms/siteCheckMark";
 import { admitInvitedVip } from "@/services/guests/vipGrantService";
 import type { AttendeeProfile, AttendeeRegistrationInput, AttendeeRegistrationResult } from "@/types/attendeeRegistration";
 
@@ -20,7 +21,15 @@ export async function registerOrUpdateAttendee(input: AttendeeRegistrationInput)
   const store = getRuntimeStore();
   const now = new Date().toISOString();
   const emailHash = await sha256Hex(input.email.trim().toLowerCase());
-  const existing = await store.getAttendeeProfileByEmailHash(input.eventId, emailHash).catch(() => undefined);
+  const lookup = store.getAttendeeProfileByEmailHash(input.eventId, emailHash);
+  // With a mark, "is this a person already here?" has to be answered, never guessed: a failed read stops it.
+  const existing = await (input.siteCheckRun ? lookup : lookup.catch(() => undefined));
+  // The mark counts only for an address nobody holds here. A person's profile is registered as ever.
+  const wasCheck = existing ? isSiteCheckProfile(existing) : false;
+  const siteCheck = Boolean(input.siteCheckRun) && (!existing || wasCheck);
+  const answers = { ...(existing?.extraAnswers || {}) };
+  if (wasCheck) delete answers[SITE_CHECK_ANSWER];
+  if (siteCheck) answers[SITE_CHECK_ANSWER] = input.siteCheckRun as string;
   const profile: AttendeeProfile = {
     attendeeId: existing?.attendeeId || randomId("attendee"),
     eventId: input.eventId,
@@ -38,19 +47,22 @@ export async function registerOrUpdateAttendee(input: AttendeeRegistrationInput)
     networkingGoals: input.networkingGoals?.trim() || undefined,
     networkingOptIn: input.networkingOptIn ?? existing?.networkingOptIn ?? true,
     hiddenFromDirectory: existing?.hiddenFromDirectory ?? false,
-    extraAnswers: existing?.extraAnswers || {},
+    extraAnswers: answers,
     role: "attendee",
-    status: existing?.status || "active",
+    status: siteCheck ? "revoked" : wasCheck ? "active" : existing?.status || "active",
     createdAt: existing?.createdAt || now,
     updatedAt: now,
   };
   await store.upsertAttendeeProfile(profile);
+  // A marked check joins no invite list, no contacts and no count of people.
+  if (siteCheck) return { profile, duplicateBehavior: existing ? "updated_existing_email" : "created", siteCheck };
   // The VIP invite list is a pre-authorisation of the VIP CODE, never a bypass: an invited address
   // is issued the code under the version in force today, and a rotation takes it away again.
   await admitInvitedVip(input.eventId, { attendeeId: profile.attendeeId, name: profile.name, email: profile.email }).catch(() => undefined);
   // One person across events: the contact row keyed by email grows its events list instead of duplicating.
   await upsertContactFromProfile(profile);
-  return { profile, duplicateBehavior: existing ? "updated_existing_email" : "created" };
+  // Somebody signing up over a check's row is new: they count as new.
+  return { profile, duplicateBehavior: existing && !wasCheck ? "updated_existing_email" : "created" };
 }
 
 /** "mysite.com" is a website; nobody should have to type the scheme. Empty stays empty. */

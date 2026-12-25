@@ -586,6 +586,7 @@ These pages are editable by West Peek from the workspace, so an instruction fix 
 - **A request without the bot check is read by Cloudflare's AI** (ad blockers often stop the check). If the AI calls it spam it is stored as declined, reason "spam (automatic)": no owner email, no draft event, no client. If it calls it real, is unsure or does not answer, the request goes through as usual. A real person with an ad blocker is never refused for that. Every request the bot check did not run on is marked **Not checked** in Requests, and when the AI did not call it real the owner email says **(not checked)** in its subject.
 - **One unchecked request a minute** from one address; a second gets the "busy" line.
 - **Spam fold.** On `/app/requests`, set-aside rows sit under a closed **Spam** fold. **Not spam, bring it back** returns the request and then makes the draft event and sends the email.
+- **Checks hidden.** After each deploy a script sends a test through the forms and marks it as a test. Those rows are stored already closed: not in the list, not in the waiting count, their draft event archived. A closed line, **N checks hidden**, opens them on `/app/requests`; **Not a test, bring it back** returns one. The mark hides only the sender's own row and skips no limit. A test registration is not admitted and is on no people list; a test help ask arrives already resolved.
 
 ### Putting a client away
 

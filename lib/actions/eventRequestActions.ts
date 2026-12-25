@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireOperatorAccessForRequest } from "@/lib/auth/operatorRequestGuard";
 import { appBaseUrl } from "@/lib/runtime/appBaseUrl";
 import { createAuditLog } from "@/services/audit/createAuditLog";
-import { findEventRecord } from "@/services/events/eventRepository";
+import { findEventRecord, restoreEventRecord } from "@/services/events/eventRepository";
 import {
   approveEventRequest,
   bringRequestBack,
@@ -24,6 +24,7 @@ import {
   type InstructionRecipients,
 } from "@/services/event-intake/eventRequestEmails";
 import { draftEventForRequest, emailOwnerAboutRequest } from "@/services/events/requestEventFollowUp";
+import { isSiteCheck } from "@/types/eventRequest";
 
 /**
  * Moving a request along. Four actions, each of them something a person pressed.
@@ -171,9 +172,15 @@ export async function bringRequestBackAction(formData: FormData) {
   const actorRole = await requireWestPeek();
   const id = clean(formData.get("requestId"));
   if (!id) return;
+  // Read first: once it is back, nothing on the row says it was a marked check.
+  const before = await getEventRequest(id);
   const restored = await bringRequestBack(id);
   if (!restored.ok) back(`requestError=${encodeURIComponent(restored.reason)}`);
 
+  // A marked check already has a draft, put away with it: it comes back too.
+  if (before && isSiteCheck(before) && before.eventId) {
+    await restoreEventRecord(before.eventId, { kind: "operator", id: "operator", label: "Owner", role: actorRole }).catch(() => undefined);
+  }
   const draftEventId = restored.request.eventId || (await draftEventForRequest(restored.request));
   const emailed = await emailOwnerAboutRequest(restored.request, { unchecked: true, draftEventId });
   await createAuditLog({

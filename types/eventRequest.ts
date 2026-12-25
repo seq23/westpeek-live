@@ -103,3 +103,13 @@ export function formatPrice(amountCents: number | undefined, currency = "USD") {
 export const SPAM_REASON = "spam (automatic)";
 
 export const isSetAsideAsSpam = (request: Pick<EventRequestRecord, "state" | "declineReason">) => request.state === "declined" && request.declineReason === SPAM_REASON;
+
+/** How the decline reason of a marked check begins (lib/forms/siteCheckMark.ts). */
+export const SITE_CHECK_REASON = "site check (automatic)";
+
+/**
+ * A request that was closed from birth because its sender marked it as a check. `declinedAt` equals
+ * `createdAt` only then, so an owner who types the same words as a reason hides nothing.
+ */
+export const isSiteCheck = (request: Pick<EventRequestRecord, "state" | "declineReason" | "declinedAt" | "createdAt">) =>
+  request.state === "declined" && request.declinedAt === request.createdAt && Boolean(request.declineReason?.startsWith(SITE_CHECK_REASON));

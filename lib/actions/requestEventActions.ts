@@ -7,6 +7,7 @@ import { createAuditLog } from "@/services/audit/createAuditLog";
 import { markRequestAsSpam } from "@/services/event-intake/eventRequestPipeline";
 import { draftEventForRequest, emailOwnerAboutRequest } from "@/services/events/requestEventFollowUp";
 import { judgeEventRequest } from "@/services/events/requestSpamCheck";
+import { siteCheckRun } from "@/lib/forms/siteCheckMark";
 import { firstLinkField } from "@/lib/forms/linkFreeField";
 import { isBudgetRange } from "@/types/eventRequest";
 import { admitEventRequest } from "@/services/events/requestEventAdmission";
@@ -60,7 +61,10 @@ export async function requestEventProduction(formData: FormData) {
   }
 
   // Built here and used below, so what is drafted and mailed never depends on what the store hands back.
+  // A marked check runs the whole path below; it is only stored, drafted and titled as put away.
+  const checkRun = siteCheckRun(formData);
   const record = {
+    siteCheckRun: checkRun,
     id: `request-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     name,
     email,
@@ -85,7 +89,8 @@ export async function requestEventProduction(formData: FormData) {
   // Without the bot check the words are read before anybody is mailed. Set aside only when the row is
   // stored and the model plainly says spam; anything else takes the same path as every request.
   const verdict = unchecked && persisted.ok ? await judgeEventRequest(record) : undefined;
-  if (verdict === "spam" && (await markRequestAsSpam(record.id)).ok) {
+  // (A marked check is already put away, so there is no row to move; it is still not mailed or drafted.)
+  if (verdict === "spam" && (checkRun || (await markRequestAsSpam(record.id)).ok)) {
     await createAuditLog({
       agencyId: "west-peek-productions",
       actorUserId: "system",

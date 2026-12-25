@@ -10,6 +10,7 @@ import { findEventRecord } from "@/services/events/eventRepository";
 import { registerOrUpdateAttendee } from "@/services/attendees/attendeeRegistrationService";
 import { createAttendeeSession } from "@/services/attendees/attendeeSessionService";
 import { upsertAttendeeAgendaIntent } from "@/services/attendees/attendeeAgendaIntentService";
+import { siteCheckRun } from "@/lib/forms/siteCheckMark";
 
 function clean(value: FormDataEntryValue | null) {
   return String(value || "").trim();
@@ -60,15 +61,15 @@ export async function submitEventRegistration(formData: FormData) {
   if (!event) throw new Error(`Cannot register for unconfigured event ${eventId}.`);
 
   const createdAt = new Date().toISOString();
-  const result = await registerOrUpdateAttendee({ eventId, email, name, company, title, personalWebsite, socialLinks, reasonForAttending, interestingFact, topicsOfInterest, networkingGoals, networkingOptIn });
+  const result = await registerOrUpdateAttendee({ eventId, email, name, company, title, personalWebsite, socialLinks, reasonForAttending, interestingFact, topicsOfInterest, networkingGoals, networkingOptIn, siteCheckRun: siteCheckRun(formData) });
   await createAttendeeSession(result.profile);
-  await upsertAttendeeAgendaIntent({ eventId, attendeeId: result.profile.attendeeId, plannedSessionIds, plannedBreakoutIds, plannedSponsorBoothIds, wantsSessionReminders });
+  if (!result.siteCheck) await upsertAttendeeAgendaIntent({ eventId, attendeeId: result.profile.attendeeId, plannedSessionIds, plannedBreakoutIds, plannedSponsorBoothIds, wantsSessionReminders });
 
   await getRuntimeStore().appendRegistration({
     id: `registration-${eventId}-${result.profile.attendeeId}-${Date.now()}`,
     eventId,
     attendeeEmailHash: result.profile.emailHash,
-    status: "submitted",
+    status: result.siteCheck ? "cancelled" : "submitted",
     displayName: name,
     company,
     title,
@@ -81,7 +82,7 @@ export async function submitEventRegistration(formData: FormData) {
 
   // A new sign-up can push the audience past a plan (Resend Free's 100 a day, LiveKit Build's 100
   // connections): log the NOTICE once, on the sign-up that crossed it.
-  if (result.duplicateBehavior === "created") {
+  if (!result.siteCheck && result.duplicateBehavior === "created") {
     await import("@/services/capacity/livekitPlanFitService")
       .then(async (mod) => {
         const record = await findEventRecord(eventId);
@@ -92,7 +93,7 @@ export async function submitEventRegistration(formData: FormData) {
       .catch(() => undefined);
   }
 
-  await recordAnalyticsEvent({
+  if (!result.siteCheck) await recordAnalyticsEvent({
     eventId,
     kind: "registration_submitted",
     subjectId: result.profile.attendeeId,

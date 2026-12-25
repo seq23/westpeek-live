@@ -71,8 +71,8 @@ export interface V6SupportRequestRuntimeEvent {
   subject: string;
   status: "open" | "triaged" | "resolved";
   createdAt: string;
-  /** Migration 0011. Rows before it read as "form" with nothing below set. */
-  source?: "form" | "miles";
+  /** Migration 0011. Rows before it read as "form" with nothing below set. "site_check": the form, marked as a test by its sender. */
+  source?: "form" | "miles" | "site_check";
   askerRole?: MilesAskerRole;
   /** Who may read the answer back. Never shown on a screen. */
   askerKey?: string;
