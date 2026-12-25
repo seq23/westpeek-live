@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "../fixtures";
+import { GUIDES } from "../../../lib/guides/content";
 import { approvedOnStage, resetAttendee, turnCameraOn } from "../helpers/cameraFlow";
 import { requiredDay1Default } from "../helpers/day1AccessDefaults";
 import { asRegisteredAttendee } from "../helpers/persona";
@@ -33,6 +34,7 @@ test.setTimeout(15 * 60_000);
 
 const EVENT = "event-summit";
 const CAP = Number(process.env.WALK_CAP || 18);
+const GUIDE_PAGES = ["/guides", ...GUIDES.map((g) => `/guides/${g.slug}`)];
 
 async function setup(baseURL: string | undefined, browserName: string) {
   const tools = await loadTools();
@@ -92,9 +94,9 @@ const GATES: Array<{ path: string; fields: Array<[RegExp, string]>; button: RegE
 
 test("a visitor with no sign-in walks the public site, is refused at every gate and registers", async ({ browser, baseURL, browserName }) => {
   const { tools, settings } = await setup(baseURL, browserName);
-  const starts = ["/", "/pricing", "/how-it-works", "/start", "/request-event", "/join", "/login", "/signup", "/forgot-password", "/terms", "/privacy", "/manual", `/events/demo`, "/production-access"];
+  const starts = ["/", "/pricing", "/how-it-works", "/start", "/request-event", "/join", "/login", "/signup", "/forgot-password", "/terms", "/privacy", "/manual", `/events/demo`, "/production-access", ...GUIDE_PAGES];
   const walk = await walkPersona({
-    browser, settings, tools, persona: "public", storageState: undefined, starts, cap: CAP + 8,
+    browser, settings, tools, persona: "public", storageState: undefined, starts, cap: CAP + 24,
     extra: async (page, note) => {
       for (const gate of GATES) {
         await page.goto(gate.path, { waitUntil: "load" });
@@ -119,6 +121,23 @@ test("a visitor with no sign-in walks the public site, is refused at every gate 
     },
   });
   finish(tools, settings, walk, 8);
+  expect(GUIDE_PAGES.filter((path) => !walk.pages.includes(path)), "every guide page was walked").toEqual([]);
+});
+
+// The walk's own widths are 390, 820, 1440 and 320; guides are also read on a 360 px phone.
+test("guides fit a 360 px phone, a tablet and a desktop", async ({ page }) => {
+  test.skip((process.env.WALK_VIEWPORT || "phone") !== "phone", "one job per browser sets these widths itself");
+  for (const [width, height] of [[360, 780], [768, 1024], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of GUIDE_PAGES) {
+      const response = await page.goto(path, { waitUntil: "load" });
+      expect(response?.status(), `${path} at ${width}`).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 }), `${path} at ${width}`).toBeVisible();
+      await expect(page.locator('link[rel="canonical"]'), path).toHaveAttribute("href", `https://westpeek.live${path}`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} scrolls sideways at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("a registered attendee walks the venue", async ({ browser, baseURL, browserName }) => {
