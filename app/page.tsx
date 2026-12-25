@@ -27,6 +27,7 @@ export default function HomePage() {
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
           <Link href="/how-it-works" className="inline-flex text-sm font-bold text-brand-muted underline-offset-4 hover:text-brand-orange hover:underline">How production works →</Link>
           <Link href="/pricing" className="inline-flex text-sm font-bold text-brand-muted underline-offset-4 hover:text-brand-orange hover:underline">What it costs →</Link>
+          <Link href="/guides" className="inline-flex text-sm font-bold text-brand-muted underline-offset-4 hover:text-brand-orange hover:underline">Planning guides →</Link>
           <Link href="/venue/demo/lobby" className="inline-flex text-sm font-bold text-brand-muted underline-offset-4 hover:text-brand-orange hover:underline">Preview demo venue →</Link>
         </div>
       </section>
