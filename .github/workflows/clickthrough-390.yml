@@ -20,6 +20,7 @@ on:
       - "tests/e2e/poll-leaving.spec.ts"
       - "tests/e2e/unknown-event-404.spec.ts"
       - "services/events/requirePublicEvent.ts"
+      - "lib/events/canonicalEventRoute.ts"
       - "lib/ui/**"
       - "playwright.config.ts"
       - ".github/workflows/clickthrough-390.yml"
