@@ -287,6 +287,7 @@ test("an ended show with no replay says so everywhere and offers no replay butto
   await expect(page.getByTestId("replay-recording-status")).toContainText("This app is not recording the show");
   await expect(page.getByTestId("replay-recording-status")).toContainText("a copy may be on Cloudflare Stream");
   await noSidewaysScroll(page, "ended replay page");
+  await page.getByTestId("replay-recording-status").screenshot({ path: "test-results/dark-panel-ended-replay.png" });
 
   await page.goto("/app/owner");
   const replays = page.getByTestId("console-section-replays");
