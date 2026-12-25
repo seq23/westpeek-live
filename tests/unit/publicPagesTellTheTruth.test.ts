@@ -16,6 +16,12 @@ vi.mock("next/navigation", async (original) => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),
 }));
+// A registered guest, when a test sets one: the stage gives them a grant with both switches off.
+const guest = vi.hoisted(() => ({ identity: undefined as { attendeeId: string; displayName: string } | undefined }));
+vi.mock("@/services/attendees/attendeeSessionService", async (original) => {
+  const real = await original<typeof import("@/services/attendees/attendeeSessionService")>();
+  return { ...real, getCurrentAttendeeIdentity: async (eventId: string) => guest.identity ?? real.getCurrentAttendeeIdentity(eventId) };
+});
 // No cookie of any kind: a person holding a link and nothing more.
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => undefined }), headers: async () => new Headers() }));
 // The welcome shows only once the browser has looked for a dismissal, so a server render has
@@ -138,6 +144,20 @@ describe("F2 and F8 the sample venue says it is a sample", () => {
     expect(real).toContain("If the picture refreshes");
     expect(real).not.toContain("On a real show day");
     expect(real).toContain('data-testid="stage-sound-toggle"');
+  });
+
+  it("tells a registered guest on the sample stage the same, with no sound button", async () => {
+    guest.identity = { attendeeId: "attendee-truth-guest", displayName: "TEST Guest" };
+    try {
+      const sample = await markup(MainStageExperience({ model: buildVirtualVenueModel("event-summit") }));
+      expect(sample).not.toContain('data-testid="stage-sound-toggle"');
+      expect(sample).toContain('data-sample="true"');
+      const real = await markup(MainStageExperience({ model: buildVirtualVenueModel(realEventId) }));
+      expect(real).toContain('data-testid="stage-sound-toggle"');
+      expect(real).toContain('data-sample="false"');
+    } finally {
+      guest.identity = undefined;
+    }
   });
 
   it("promises no show in the sample lobby, and still does in a real one", async () => {

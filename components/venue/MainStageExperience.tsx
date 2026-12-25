@@ -76,7 +76,7 @@ export async function MainStageExperience({ model, saved = false, preview = fals
         </div>
       </div>
       <NetworkingOpenNow eventId={model.eventId} activity={activity} />
-      <VenueWelcome eventId={model.eventId} live={activity.stageLive} networkingOpen={activity.networkingOpen} />
+      <VenueWelcome eventId={model.eventId} live={activity.stageLive} networkingOpen={activity.networkingOpen} sample={isSampleEvent(model.eventId)} />
       <SafeSection label="Tell us more" render={() => EditAttendeeProfilePanel({ eventId: model.eventId, returnTo: `/venue/${model.eventId}/stage`, saved })} />
       <SafeSection label="My agenda" render={() => MyAgendaPanel({ model: model })} />
       <MainStageAgendaStrip sessions={model.sessions} eventId={model.eventId} />
