@@ -10,7 +10,7 @@ import EventRoute from "@/app/events/[slug]/page";
 import RegisterRoute from "@/app/events/[slug]/register/page";
 import SpeakersRoute from "@/app/events/[slug]/speakers/page";
 import SponsorsRoute from "@/app/events/[slug]/sponsors/page";
-import { createDbClient, type D1Like } from "@/lib/d1/query";
+import { createDbClient, type D1DatabaseLike } from "@/lib/d1/query";
 import type { WorkspaceActor } from "@/lib/auth/workspaceActor";
 import { archiveEventRecord, createEventRecord, findEventRecord, setEventStatus } from "@/services/events/eventRepository";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
@@ -35,7 +35,7 @@ async function open(route: keyof typeof routes, slug: string) {
 
 /** The real D1 store over a database whose every statement fails the way D1 reports it. */
 function brokenD1(message: string) {
-  const db = { prepare: () => { throw new Error(message); }, batch: async () => { throw new Error(message); } } as unknown as D1Like;
+  const db = { prepare: () => { throw new Error(message); }, batch: async () => { throw new Error(message); } } as unknown as D1DatabaseLike;
   return new D1RuntimeStore(createDbClient(db));
 }
 
