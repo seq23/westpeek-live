@@ -1,0 +1,31 @@
+name: tmp narrow phone check (never merge)
+on:
+  push:
+    branches: [tmp-wpl-owner-narrow]
+permissions:
+  contents: read
+jobs:
+  narrow:
+    name: narrow ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    env:
+      CI: true
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+      WALK_RUN: "1"
+      WALK_VIEWPORT: small
+      WALK_OUT: ${{ github.workspace }}/walk-out
+      WPL_WALK_HTTP_COOKIES: ${{ matrix.browser == 'webkit' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test tests/e2e/walk/studio-walk.spec.ts --project=walk-${{ matrix.browser }} --reporter=list -g "owner console|teleprompter|tech check|on stage|ended show|speaker page"
