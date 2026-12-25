@@ -400,7 +400,7 @@ Miles can email people on a timer. **He sends nothing until two people have said
   next check sends it, if there is still time.
 - Miles checks every five minutes. A reminder that is too late to be useful is not sent. Each email is
   tried three times. If the day's email allowance cannot hold everyone, nobody is sent that one.
-- Recordings are not connected yet, so the report links the replay page and says none is ready.
+- This app does not record the show, so the report links the replay page and says none is ready. No replay will appear there on its own. If the show ran on the backup video input, a copy may be on Cloudflare Stream.
 
 ## 7. If you are a SPECIAL GUEST — speaker, sponsor, VIP, client
 
@@ -463,7 +463,7 @@ A read-only overview: approvals, assets, reports, run of show, timeline. Clients
 
 **Networking** pairs you with one other person for four minutes, someone you have not met. When the timer ends there is a short pause — you see who is next and your own camera preview — and then the next conversation opens. **Next match** skips ahead; **End networking** leaves.
 
-**When the show ends** the stage says so, and the replay appears once production publishes it.
+**When the show ends** the stage says so. This app does not record the show, so no replay appears on its own.
 
 ---
 
@@ -647,7 +647,7 @@ Both are saved per event and both are optional. If what you type is not a meetin
 | T-0 | **Go live** from the command bar, wherever you are. Confirm from a second device on a different network |
 | During | Moderate. Approve raised hands. Watch the health dot. Open networking when you want the room talking to each other |
 | End | **End the show** from the card. The stream key is released; restarting later needs one press of **Get stream credentials** |
-| After | Replay appears when published. Export contacts from `/app/people` |
+| After | No replay appears on its own (this app does not record the show). Export contacts from `/app/people` |
 
 ---
 

@@ -282,7 +282,8 @@ test("an ended show with no replay says so everywhere and offers no replay butto
   await expect(page.getByTestId("venue-state-replay-link")).toHaveCount(0);
   await page.goto(`/venue/${id}/replay`);
   await expect(page.getByText("No replay is posted for this event").first()).toBeVisible();
-  await expect(page.getByTestId("replay-recording-status")).toContainText("Recording is not connected");
+  await expect(page.getByTestId("replay-recording-status")).toContainText("This app is not recording the show");
+  await expect(page.getByTestId("replay-recording-status")).toContainText("a copy may be on Cloudflare Stream");
   await noSidewaysScroll(page, "ended replay page");
 
   await page.goto("/app/owner");
