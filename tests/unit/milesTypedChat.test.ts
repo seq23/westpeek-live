@@ -430,7 +430,7 @@ describe("abuse", () => {
       expect((await ask("where is the founder panel?", { asker: { role: "visitor", key: `visitor-${index}` }, addressKey: "ip-a", at: later(index) })).ok).toBe(true);
     }
     expect((await ask("where is the founder panel?", { asker: { role: "visitor", key: "visitor-new" }, addressKey: "ip-a", at: later(100) })).ok).toBe(false);
-  });
+  }, 30_000); // 200 real asks: a slow CI runner has taken longer than the 5 s default.
 
   describe("the network address beside a question", () => {
     const ADDRESS = "203.0.113.77";
@@ -468,7 +468,7 @@ describe("abuse", () => {
       expect((await typed()).ok).toBe(false);
       incoming.set("cf-connecting-ip", "198.51.100.4");
       expect((await typed()).ok).toBe(true);
-    });
+    }, 30_000); // 200 real asks, as above.
 
     it("saves nothing about the address when the server secret is missing", async () => {
       vi.stubEnv("V5_ACCESS_COOKIE_SECRET", "");

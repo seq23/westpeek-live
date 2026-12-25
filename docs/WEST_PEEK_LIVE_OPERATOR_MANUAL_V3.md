@@ -463,7 +463,7 @@ A read-only overview: approvals, assets, reports, run of show, timeline. Clients
 
 **Networking** pairs you with one other person for four minutes, someone you have not met. When the timer ends there is a short pause — you see who is next and your own camera preview — and then the next conversation opens. **Next match** skips ahead; **End networking** leaves.
 
-**When the show ends** the stage says so. This app does not record the show, so no replay appears on its own.
+**When the show ends** the stage says so. No replay appears on its own.
 
 ---
 
