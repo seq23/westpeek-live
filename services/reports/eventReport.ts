@@ -92,12 +92,15 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
   // Engagement lists only what happened: a booth-visit zero on an event with no sponsors is noise.
   // The audience and the show's core lines always show, because their zero is itself the answer.
   const optionalShow = new Set(["skipped", "not-timed", "incidents-serious", "incidents-open"]);
+  // Parts nothing is known about are not counted: "Ran on time 0" would be a claim about them.
+  const unknownParts = segments.some((segment) => segment.timing === "unknown");
+  const timed = new Set(["on-time", "late", "skipped", "not-timed"]);
   const sections: ReportSection[] = [
     { id: "audience", title: "Audience", figures: audience },
     { id: "engagement", title: "Engagement", figures: engagement.filter((item) => item.value > 0) },
-    { id: "show", title: "The show", figures: show_.filter((item) => !optionalShow.has(item.id) || item.value > 0) },
+    { id: "show", title: "The show", figures: show_.filter((item) => (!optionalShow.has(item.id) || item.value > 0) && !(unknownParts && timed.has(item.id))) },
   ];
-  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run");
+  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run" && segment.timing !== "unknown");
   return { eventId, sections, segments, hasData, unsaved };
 }
 

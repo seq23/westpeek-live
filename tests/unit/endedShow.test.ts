@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/app/owner/miles-memory"
 import { FileRuntimeStore } from "@/services/runtime/fileRuntimeStore";
 import { getRuntimeStore, setRuntimeStoreForTests } from "@/services/runtime/runtimeStoreFactory";
 import { resetOverlayForTests } from "@/services/events/runtimeEventOverlay";
-import { createEventRecord, setEventStatus } from "@/services/events/eventRepository";
+import { archiveEventRecord, createEventRecord, restoreEventRecord, setEventStatus } from "@/services/events/eventRepository";
 import { getEventShow } from "@/services/run-of-show/eventShow";
 import { getShowClockSnapshot, pressShowClock } from "@/services/run-of-show/showClockService";
 import { attendeeRunOfShowFromShow } from "@/services/run-of-show/attendeeRunOfShow";
@@ -24,6 +24,7 @@ import { computeShowProgress, endedShowProgress, segmentTiming, type ShowMark } 
 import { getEventReport } from "@/services/reports/eventReport";
 import { venueGateFor } from "@/services/venue/venueStateGate";
 import { WorkspaceNavList } from "@/components/navigation/WorkspaceNavList";
+import { LiveRunOfShowDashboard } from "@/components/run-of-show/LiveRunOfShowDashboard";
 import type { ShowSegment } from "@/services/run-of-show/eventShow";
 import type { WorkspaceActor } from "@/lib/auth/workspaceActor";
 
@@ -37,7 +38,7 @@ const SEGMENTS = [
 ];
 const live: ShowMark[] = [{ segmentId: "b", action: "mark_live", createdAt: "2026-09-16T14:31:00.000Z" }];
 const endedAt = Date.parse("2026-09-16T14:50:00.000Z");
-const ended = (at: string, marks: ShowMark[] = live) => endedShowProgress(computeShowProgress(SEGMENTS, marks, Date.parse(at)), endedAt);
+const ended = (at: string, marks: ShowMark[] = live) => endedShowProgress(computeShowProgress(SEGMENTS, marks, Date.parse(at)), endedAt, new Set<string>());
 
 describe("the show after the event ended", () => {
   it("has nothing on, nothing next and no delay", () => {
@@ -46,12 +47,13 @@ describe("the show after the event ended", () => {
     expect(show.next).toBeUndefined();
     expect(show.delay).toBeUndefined();
     expect(show.finished).toBe(true);
-    expect(show.segments.map((run) => run.state)).toEqual(["done", "done", "skipped"]);
+    expect(show.segments.map((run) => run.state)).toEqual(["done", "done", "not_run"]);
   });
 
   it("never turns a segment that did not run into done, however long afterwards", () => {
     const show = ended("2026-09-20T09:00:00.000Z");
-    expect(show.segments[2].state).toBe("skipped");
+    expect(show.segments[2].state).toBe("not_run");
+    expect(show.skippedCount).toBe(0);
     expect(show.segments.map(segmentTiming)).toEqual(["not_timed", "on_time", "not_run"]);
     expect(attendeeRunOfShowFromShow(show).segments.map((item) => item.title)).toEqual(["Doors", "Main talk"]);
   });
@@ -114,6 +116,101 @@ describe("a real event that the crew ended", () => {
     const figures = JSON.stringify(report);
     expect(figures).toContain("requests for a person's help: 1 from attendees, 2 from speakers, 1 from the client");
     expect(figures).not.toContain("help from attendees");
+  });
+});
+
+describe("when the show ended", () => {
+  let tempDir: string;
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "wpl-ended-at-"));
+    process.env.AGENCY_EVENT_OS_RUNTIME_STORE = "file";
+    setRuntimeStoreForTests(new FileRuntimeStore(path.join(tempDir, "runtime.json")));
+    resetOverlayForTests();
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    setRuntimeStoreForTests(undefined);
+    resetOverlayForTests();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  const DAY = 24 * 60 * 60 * 1000;
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+  /** A show starting now with its usual parts, so every part after the first is due later. */
+  const newShow = async () => {
+    vi.setSystemTime(new Date("2026-12-23T20:00:00.000Z"));
+    const event = await createEventRecord({ name: `Early ${Math.random()}`, when: "now" }, owner);
+    await setEventStatus(event.id, "live", owner);
+    const show = await getEventShow(event.id);
+    expect(show.segments.length).toBeGreaterThan(1);
+    return { id: event.id, first: show.segments[0].segment.id };
+  };
+  const states = async (id: string) => (await getEventShow(id)).segments.map((run) => run.state);
+  const onlyFirstRan = (list: string[]) => ["done", ...list.slice(1).map(() => "not_run")];
+
+  it("stays at the first end through the replay, the archive and a restore", async () => {
+    const { id } = await newShow();
+    later(60_000);
+    await setEventStatus(id, "ended", owner);
+    const atEnd = await states(id);
+    expect(atEnd).toEqual(onlyFirstRan(atEnd));
+
+    later(DAY);
+    await setEventStatus(id, "replay_available", owner);
+    expect(await states(id)).toEqual(atEnd);
+
+    later(DAY);
+    await archiveEventRecord(id, owner);
+    expect(await states(id)).toEqual(atEnd);
+
+    later(DAY);
+    await restoreEventRecord(id, owner);
+    expect(await states(id)).toEqual(atEnd);
+  });
+
+  it("takes the new end after the show is reopened and ended again", async () => {
+    const { id } = await newShow();
+    later(60_000);
+    await setEventStatus(id, "ended", owner);
+    await setEventStatus(id, "live", owner);
+    expect((await getRuntimeStore().getRuntimeEvent(id))?.endedAt).toBeUndefined();
+    later(DAY);
+    await setEventStatus(id, "ended", owner);
+    const list = await states(id);
+    expect(list).toEqual(list.map(() => "done"));
+  });
+
+  it("does not guess an end time for an event ended before it was recorded", async () => {
+    const { id, first } = await newShow();
+    expect((await pressShowClock({ eventId: id, segmentId: first, action: "start", key: "press-key-0003", actorRole: "producer" })).ok).toBe(true);
+    await setEventStatus(id, "ended", owner);
+    const stored = (await getRuntimeStore().getRuntimeEvent(id))!;
+    await getRuntimeStore().upsertRuntimeEvent({ ...stored, endedAt: undefined });
+    resetOverlayForTests();
+    later(DAY);
+    await setEventStatus(id, "replay_available", owner);
+    const list = await states(id);
+    expect(list).toEqual(onlyFirstRan(list));
+  });
+
+  it("says nothing about the parts of an old event with no mark and no press", async () => {
+    const { id } = await newShow();
+    await setEventStatus(id, "ended", owner);
+    const stored = (await getRuntimeStore().getRuntimeEvent(id))!;
+    await getRuntimeStore().upsertRuntimeEvent({ ...stored, endedAt: undefined });
+    resetOverlayForTests();
+    later(DAY);
+    await setEventStatus(id, "replay_available", owner);
+    const show = await getEventShow(id);
+    expect(show.segments.map((run) => run.state)).toEqual(show.segments.map(() => "unknown"));
+    expect(attendeeRunOfShowFromShow(show).segments.map((item) => item.state)).toEqual(show.segments.map(() => "planned"));
+    const report = await getEventReport(id);
+    const figures = report.sections.flatMap((section) => section.figures).map((figure) => figure.id);
+    expect(figures).not.toContain("on-time");
+    expect(figures).not.toContain("late");
+    const markup = renderToStaticMarkup(await LiveRunOfShowDashboard({ eventId: id, show }));
+    expect(markup).not.toMatch(/ of \d+ done|Not run|Skipped|by the clock|Following the clock/);
   });
 });
 

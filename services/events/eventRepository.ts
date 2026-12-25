@@ -9,6 +9,7 @@ import { getHouseDefaults } from "@/services/agencies/houseDefaultsService";
 import { RUNTIME_EVENTS_MIGRATION_FILE, RUNTIME_TABLE_MIGRATIONS, RuntimeSchemaMissingError, type RuntimeAccessCodes, type RuntimeClientRecord, type RuntimeEventFormat, type RuntimeEventRecord, type RuntimeEventSession } from "@/types/runtimeEvent";
 import type { EventStatus } from "@/types/core";
 import type { WorkspaceActor } from "@/lib/auth/workspaceActor";
+import { isEndedStatus } from "@/services/run-of-show/showProgress";
 
 /**
  * The one event source every surface reads.
@@ -393,9 +394,21 @@ export async function updateEventRecord(id: string, patch: EventPatch, actor: Wo
   return updated;
 }
 
+/**
+ * When the show FIRST became ended. `updatedAt` moves on every later change (replay published,
+ * archive, an edit, a new host code), so it cannot say when the show stopped. Set once, when the
+ * event turns to ended or a live one is put away; kept through replay and archive; cleared when the
+ * event is taken out of the ended statuses. An event already ended without it stays without it.
+ */
+function endedAtAfter(event: RuntimeEventRecord, next: EventStatus) {
+  if (!isEndedStatus(next)) return undefined;
+  if (event.endedAt) return event.endedAt;
+  return !isEndedStatus(event.status) && (next === "ended" || event.status === "live") ? new Date().toISOString() : undefined;
+}
+
 export async function setEventStatus(id: string, status: EventStatus, actor: WorkspaceActor) {
   const event = await requireRuntimeEvent(id);
-  const updated: RuntimeEventRecord = { ...event, status, updatedAt: new Date().toISOString() };
+  const updated: RuntimeEventRecord = { ...event, status, endedAt: endedAtAfter(event, status), updatedAt: new Date().toISOString() };
   if (status === "live" && new Date(event.startAt).getTime() > Date.now()) updated.startAt = new Date().toISOString();
   await getRuntimeStore().upsertRuntimeEvent(updated);
   // TAKING AN ENDED EVENT LIVE AGAIN RESETS ITS STAGE. The venue follows the stage state, and an
@@ -417,7 +430,7 @@ export async function setEventStatus(id: string, status: EventStatus, actor: Wor
 export async function archiveEventRecord(id: string, actor: WorkspaceActor) {
   const event = await requireRuntimeEvent(id);
   if (event.status === "archived") return event;
-  const updated: RuntimeEventRecord = { ...event, status: "archived", statusBeforeArchive: event.status, archivedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const updated: RuntimeEventRecord = { ...event, status: "archived", endedAt: endedAtAfter(event, "archived"), statusBeforeArchive: event.status, archivedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
   await getRuntimeStore().upsertRuntimeEvent(updated);
   // A put-away event gives its LiveKit ingress back; Restore mints a fresh one on demand.
   await releaseIngressForEvent(updated.id).catch(() => undefined);
@@ -432,7 +445,7 @@ export async function restoreEventRecord(id: string, actor: WorkspaceActor) {
   const client = event.clientId ? await findClientRecord(event.clientId) : undefined;
   if (client) await backInUse(client, actor);
   const restoredStatus: EventStatus = event.statusBeforeArchive && event.statusBeforeArchive !== "archived" ? event.statusBeforeArchive : "draft";
-  const updated: RuntimeEventRecord = { ...event, status: restoredStatus, statusBeforeArchive: undefined, archivedAt: undefined, updatedAt: new Date().toISOString() };
+  const updated: RuntimeEventRecord = { ...event, status: restoredStatus, endedAt: endedAtAfter(event, restoredStatus), statusBeforeArchive: undefined, archivedAt: undefined, updatedAt: new Date().toISOString() };
   await getRuntimeStore().upsertRuntimeEvent(updated);
   await createAuditLog({ agencyId: "west-peek", clientId: updated.clientId, eventId: updated.id, actorUserId: actor.id, actorRole: actor.role, action: "event_restored", resourceType: "event", resourceId: updated.id, visibility: "internal_agency" }).catch(() => undefined);
   await noticePlanFit(updated);

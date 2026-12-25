@@ -39,7 +39,8 @@ export interface ClockSegment {
   endAt: string;
 }
 
-export type SegmentRunState = "done" | "current" | "upcoming" | "skipped";
+/** "skipped" is the producer's own; an ended show also has "not_run", and "unknown" when nothing says. */
+export type SegmentRunState = "done" | "current" | "upcoming" | "skipped" | "not_run" | "unknown";
 
 export interface SegmentRun<T extends ClockSegment = ClockSegment> {
   segment: T;
@@ -207,15 +208,19 @@ export function isEndedStatus(status: string | undefined) {
 /**
  * The show after the event ended. "End the show" sets the event's status and touches neither the
  * clock nor the producer's marks, so the client page went on saying "Live now" (rehearsal, 24 Dec
- * 2026). Nothing is on and nothing is next. What had started by `endedAt` is done; what had not is
- * skipped, so it is never listed as done or still to come, however long ago the show was.
+ * 2026). Nothing is on and nothing is next. A part is done if it was marked, started on the show
+ * clock (`clockStarted`; undefined when the clock could not be read) or was due by `endedAt`.
+ * Anything else is "not run", never done or still to come. An event ended before `endedAt` was
+ * recorded, with no mark and no press at all, says nothing about its parts.
  */
-export function endedShowProgress<T extends ClockSegment>(progress: ShowProgress<T>, endedAt: number): ShowProgress<T> {
+export function endedShowProgress<T extends ClockSegment>(progress: ShowProgress<T>, endedAt: number | undefined, clockStarted: ReadonlySet<string> | undefined): ShowProgress<T> {
+  const started = (run: SegmentRun<T>) => Boolean(run.actualStartAt) || Boolean(clockStarted?.has(run.segment.id));
+  const noRecord = endedAt === undefined && !progress.segments.some((run) => run.decidedBy === "mark" || started(run));
   const segments = progress.segments.map((run): SegmentRun<T> => {
     if (run.decidedBy === "mark" && run.state !== "current") return run;
-    const ran = Boolean(run.actualStartAt) || time(run.segment.startAt) <= endedAt;
-    if (!ran) return { ...run, state: "skipped", decidedBy: "clock", overranMinutes: 0 };
-    return { ...run, state: "done", overranMinutes: 0 };
+    const ran = started(run) || (endedAt !== undefined && time(run.segment.startAt) <= endedAt);
+    if (ran) return { ...run, state: "done", overranMinutes: 0 };
+    return { ...run, state: noRecord || !clockStarted ? "unknown" : "not_run", decidedBy: "clock", overranMinutes: 0 };
   });
   const completedCount = segments.filter((run) => run.state === "done").length;
   return {
@@ -225,7 +230,7 @@ export function endedShowProgress<T extends ClockSegment>(progress: ShowProgress
     next: undefined,
     previous: [...segments].reverse().find((run) => run.state === "done"),
     completedCount,
-    skippedCount: segments.length - completedCount,
+    skippedCount: segments.filter((run) => run.state === "skipped").length,
     position: segments.length,
     started: completedCount > 0,
     finished: true,
@@ -239,11 +244,11 @@ export function endedShowProgress<T extends ClockSegment>(progress: ShowProgress
  * called on time or late; one the clock alone moved through is "not timed", because nobody wrote
  * down when it really started.
  */
-export type SegmentTiming = "on_time" | "late" | "skipped" | "not_timed" | "not_run";
+export type SegmentTiming = "on_time" | "late" | "skipped" | "not_timed" | "not_run" | "unknown";
 
 export function segmentTiming(run: SegmentRun): SegmentTiming {
-  if (run.state === "skipped") return run.decidedBy === "mark" ? "skipped" : "not_run";
-  if (run.state === "upcoming") return "not_run";
+  if (run.state === "skipped" || run.state === "unknown") return run.state;
+  if (run.state === "upcoming" || run.state === "not_run") return "not_run";
   if (!run.actualStartAt) return "not_timed";
   return run.startedLateMinutes || run.overranMinutes ? "late" : "on_time";
 }

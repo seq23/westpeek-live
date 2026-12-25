@@ -3,6 +3,7 @@ import { ensureRuntimeEvent, peekOverlayEvent } from "@/services/events/runtimeE
 import { listGuestProfiles } from "@/services/guests/guestIdentityService";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { computeShowProgress, endedShowProgress, isEndedStatus, type ShowMark, type ShowProgress } from "@/services/run-of-show/showProgress";
+import { replaySegmentRuns } from "@/services/run-of-show/showTimer";
 import type { RuntimeEventSession } from "@/types/runtimeEvent";
 
 /**
@@ -132,9 +133,19 @@ export async function getEventShow(eventId: string, at: number = Date.now()): Pr
   // An instance that has not read this event yet would answer "no segments". A failed read throws.
   const event = await ensureRuntimeEvent(eventId);
   const [names, marks] = await Promise.all([speakerNamesFor(eventId), listShowMarks(eventId)]);
-  const progress = computeShowProgress(showSegmentsFor(eventId, names), marks, at);
+  const segments = showSegmentsFor(eventId, names);
+  const progress = computeShowProgress(segments, marks, at);
   if (!event || event.source === "seed" || !isEndedStatus(event.status)) return progress;
-  return endedShowProgress(progress, Math.min(at, Date.parse(event.updatedAt)));
+  const endedAt = event.endedAt ? Math.min(at, Date.parse(event.endedAt)) : undefined;
+  return endedShowProgress(progress, endedAt, await clockStartedParts(eventId, segments, at));
+}
+
+/** The parts the show clock was started on. Undefined when the clock cannot be read. */
+async function clockStartedParts(eventId: string, segments: ShowSegment[], at: number) {
+  const store = getRuntimeStore();
+  const lists = await Promise.all(markEventIds(eventId).map((id) => store.listShowTimerEvents(id))).catch(() => undefined);
+  if (!lists) return undefined;
+  return new Set(replaySegmentRuns(segments, lists.flat(), at).map((run) => run.segmentId));
 }
 
 /** "Jordan Ellis, Dr. Amara Okafor · host Priya" — the people line every surface prints. */
