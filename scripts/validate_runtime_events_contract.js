@@ -49,7 +49,10 @@ requireTokens("services/runtime/fileRuntimeStore.ts", ["upsertRuntimeEvent", "li
 requireTokens("services/events/eventStateResolver.ts", ["await ensureRuntimeEvent("]);
 requireTokens("services/access/eventAccessResolver.ts", ["await ensureRuntimeEvent(", "accessCodes.crew", "getGeneratedEventRoleCode"]);
 requireTokens("app/join/page.tsx", ["await resolveEventJoinCode("]);
-for (const page of ["app/venue/[eventId]/lobby/page.tsx", "app/events/[slug]/page.tsx", "app/app/events/[eventId]/page.tsx", "app/app/events/[eventId]/access/page.tsx", "app/app/events/[eventId]/publish/page.tsx", "app/venue/[eventId]/run-of-show/page.tsx", "app/crew/events/[eventId]/page.tsx"]) {
+// The five public event pages resolve through one shared check, which does the runtime lookup.
+requireTokens("services/events/requirePublicEvent.ts", ["await ensureRuntimeEvent("]);
+for (const child of ["", "agenda/", "register/", "speakers/", "sponsors/"]) requireTokens(`app/events/[slug]/${child}page.tsx`, ["await requirePublicEvent("]);
+for (const page of ["app/venue/[eventId]/lobby/page.tsx", "app/app/events/[eventId]/page.tsx", "app/app/events/[eventId]/access/page.tsx", "app/app/events/[eventId]/publish/page.tsx", "app/venue/[eventId]/run-of-show/page.tsx", "app/crew/events/[eventId]/page.tsx"]) {
   requireTokens(page, ["ensureRuntimeEvent("]);
 }
 
