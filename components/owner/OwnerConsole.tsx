@@ -12,6 +12,7 @@ import { EventArchiveControl } from "@/components/owner/EventArchiveControl";
 import { EnterTheRoomMenu } from "@/components/preview/EnterTheRoomMenu";
 import { GoLiveCard } from "@/components/stage/GoLiveCard";
 import { VipRow } from "@/components/owner/VipRow";
+import { replayIsWatchable } from "@/components/venue/ReplayCard";
 import { CopyButton } from "@/components/shared/CopyButton";
 import { displayCode, guestGatePath } from "@/lib/access/accessCodes";
 import { CURRENT_BUILD_ID } from "@/lib/runtime/buildVersion";
@@ -190,7 +191,7 @@ export async function OwnerConsole() {
   const keyLabel = consoleActor?.kind === "owner" ? ownerKeyLabel(consoleActor.ownerKey) : undefined;
   const newestLive = live[0] || active[0];
   const stage = newestLive ? await getOperatorStageStreamState(newestLive.id, "main-stage").catch(() => undefined) : undefined;
-  const replays = ended.map((event) => ({ event, count: buildVirtualVenueModel(event.id).replays.length }));
+  const replays = ended.map((event) => ({ event, count: buildVirtualVenueModel(event.id).replays.filter(replayIsWatchable).length }));
   const toc = SECTIONS.map((section) => ({ ...section, count: section.id === "live-now" ? live.length : section.id === "events" ? events.length : section.id === "crews" ? active.length : section.id === "operators" ? operatorSessions : section.id === "guests" ? active.length : section.id === "networking" ? active.length : section.id === "replays" ? ended.length : section.id === "access-codes" ? events.length : section.id === "vips" ? active.length : undefined }));
 
   return (
@@ -249,7 +250,7 @@ export async function OwnerConsole() {
       </ConsoleSection>
 
       <ConsoleSection id="replays" title="Recordings & replays" count={ended.length} blurb="Per ended event: whether a replay is ready.">
-        {replays.length ? <ul className="space-y-2">{replays.map(({ event, count }) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-line p-3 text-sm"><span className="font-black">{event.name}</span><span className="text-brand-muted">{count ? `${count} replay${count === 1 ? "" : "s"} listed` : "no replay yet — production publishes it when processing completes"}</span><Link href={`/venue/${event.id}/replay`} className="rounded-full border border-brand-black px-3 py-1 text-xs font-black">Replay center</Link></li>)}</ul> : <p className="text-sm text-brand-muted">No ended events yet.</p>}
+        {replays.length ? <ul className="space-y-2">{replays.map(({ event, count }) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-line p-3 text-sm"><span className="font-black">{event.name}</span><span className="text-brand-muted">{count ? `${count} replay${count === 1 ? "" : "s"} ready to watch` : "No replay is posted. Recording is not connected."}</span><Link href={`/venue/${event.id}/replay`} className="rounded-full border border-brand-black px-3 py-1 text-xs font-black">Replay center</Link></li>)}</ul> : <p className="text-sm text-brand-muted">No ended events yet.</p>}
       </ConsoleSection>
 
       <ConsoleSection id="settings" title="Settings & integrations" blurb="Agency settings, LiveKit webhook, email, database health, the build that is live.">
