@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getEnv } from "@/lib/env";
+import { emailLinkOrigin } from "@/lib/runtime/appBaseUrl";
 import { sha256Hex } from "@/lib/security/portableCrypto";
 import { ownerSignInRedirect } from "@/lib/auth/ownerAtEveryDoor";
 import { gateRefusalQuery, requestIpHash, takeGateAttempt } from "@/services/access/gateAttemptLimiter";
@@ -88,7 +88,7 @@ export async function requestPasswordReset(formData: FormData) {
   // nothing is sent and the answer below stays the same.
   const reset = await new PasswordAuth().createPasswordReset(email).catch(() => undefined);
   if (reset) {
-    const link = `${getEnv().NEXT_PUBLIC_APP_URL || "https://westpeek.live"}/reset-password?token=${reset.token}`;
+    const link = `${emailLinkOrigin()}/reset-password?token=${reset.token}`;
     await sendEmail({
       to: email.toLowerCase(),
       subject: "Reset your West Peek Live password",

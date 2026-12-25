@@ -27,6 +27,20 @@ export async function appBaseUrl() {
   return "https://westpeek.live";
 }
 
+/**
+ * The origin for a link that leaves in an email. It never reads the request's host, so a forged
+ * header cannot point a password-reset or return link somewhere else. On the live Worker a missing or
+ * localhost NEXT_PUBLIC_APP_URL means the production domain: on 24 Dec 2026 the reset and return
+ * emails went out pointing at http://localhost:3000, which nobody could open.
+ */
+export function emailLinkOrigin(env: Record<string, string | undefined> = process.env): string {
+  const configured = (env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
+  if (configured && !/localhost|127\.0\.0\.1/i.test(configured)) return configured;
+  // Only dev and tests may link to localhost; anything else, including no NODE_ENV, is the live site.
+  if (env.NODE_ENV === "development" || env.NODE_ENV === "test") return configured || "http://localhost:3000";
+  return "https://westpeek.live";
+}
+
 export const LIVEKIT_WEBHOOK_PATH = "/api/video/livekit-webhook";
 
 export async function livekitWebhookUrl() {
