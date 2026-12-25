@@ -57,11 +57,15 @@ export interface AttendeeRegistrationInput {
    * attendee id to refuse on, so the identity it is browsing as is what the service refuses.
    */
   previewAs?: string;
+  /** The sender marked this as a check of the site (lib/forms/siteCheckMark.ts). */
+  siteCheckRun?: string;
 }
 
 export interface AttendeeRegistrationResult {
   profile: AttendeeProfile;
   duplicateBehavior: "created" | "updated_existing_email";
+  /** This registration is a marked check: stored, and on no list of people. */
+  siteCheck?: boolean;
 }
 
 /** One person across events, keyed by lowercased email; upserted on every registration. */

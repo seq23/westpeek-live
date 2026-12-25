@@ -1,5 +1,5 @@
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
-import { BUDGET_RANGES, budgetRangeLabel, formatPrice, isSetAsideAsSpam, SPAM_REASON, type EventRequestBotCheck, type EventRequestRecord, type EventRequestState, type SettlementMethod } from "@/types/eventRequest";
+import { BUDGET_RANGES, budgetRangeLabel, formatPrice, isSetAsideAsSpam, isSiteCheck, SITE_CHECK_REASON, SPAM_REASON, type EventRequestBotCheck, type EventRequestRecord, type EventRequestState, type SettlementMethod } from "@/types/eventRequest";
 
 /**
  * Plan an event, end to end.
@@ -51,6 +51,8 @@ export interface EventRequestInput {
   requesterIpHash?: string;
   botCheck?: EventRequestBotCheck;
   createdAt?: string;
+  /** The sender marked their own request as a check of the site: it is closed from birth. */
+  siteCheckRun?: string;
 }
 
 export type EventRequestWriteResult =
@@ -78,7 +80,9 @@ function newRequestRecord(input: EventRequestInput): EventRequestRecord {
     budgetRange: input.budgetRange || undefined,
     requesterIpHash: input.requesterIpHash || undefined,
     botCheck: input.botCheck,
-    state: "requested",
+    ...(input.siteCheckRun
+      ? { state: "declined" as const, declinedAt: now, declineReason: `${SITE_CHECK_REASON} ${input.siteCheckRun}` }
+      : { state: "requested" as const }),
     createdAt: now,
     updatedAt: now,
   };
@@ -195,11 +199,11 @@ export async function markRequestAsSpam(id: string): Promise<PipelineResult> {
   return save({ ...request, state: "declined", declinedAt: now, declineReason: SPAM_REASON, updatedAt: now });
 }
 
-/** It was a real person after all: back to waiting for a price. Only what the spam check set aside. */
+/** It was a real person after all: back to waiting for a price. Only what was put away automatically. */
 export async function bringRequestBack(id: string): Promise<PipelineResult> {
   const request = await getEventRequest(id);
   if (!request) return { ok: false, reason: "That request no longer exists." };
-  if (!isSetAsideAsSpam(request)) return { ok: false, reason: "That request is not in the spam fold, so there was nothing to bring back." };
+  if (!isSetAsideAsSpam(request) && !isSiteCheck(request)) return { ok: false, reason: "That request is not put away, so there was nothing to bring back." };
   return save({ ...request, state: "requested", declinedAt: undefined, declineReason: undefined, updatedAt: new Date().toISOString() });
 }
 

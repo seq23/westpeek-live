@@ -161,6 +161,8 @@ export interface CreateEventInput {
   timezone?: string;
   description?: string;
   source?: "runtime" | "request";
+  /** Made already put away (a draft for a marked check): Restore gives the ordinary draft. */
+  bornArchived?: boolean;
   /** The "Tell us more" questions; undefined keeps the default four. */
   registrationQuestions?: RegistrationQuestion[];
   /** From a template: how long the event runs and the sessions it opens with. */
@@ -339,6 +341,7 @@ export async function createEventRecord(input: CreateEventInput, actor: Workspac
     createdByLabel: actor.label,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
+    ...(input.bornArchived ? { status: "archived" as const, statusBeforeArchive: "draft" as const, archivedAt: now.toISOString() } : {}),
   };
   await getRuntimeStore().upsertRuntimeEvent(record);
   // Networking settings are a row per event, not a field on the event, so the house match length is

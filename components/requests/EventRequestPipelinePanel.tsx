@@ -6,7 +6,7 @@ import { SubmitOnce } from "@/components/forms/SubmitOnce";
 import { approveEventRequestAction, bringRequestBackAction, declineEventRequestAction, markRequestPaidAction } from "@/lib/actions/eventRequestActions";
 import { INSTRUCTION_AUDIENCES } from "@/services/event-intake/eventRequestEmails";
 import { listEventRequests, sortRequestsByAttention } from "@/services/event-intake/eventRequestPipeline";
-import { budgetRangeLabel, EVENT_REQUEST_STATE_LABELS, formatPrice, isSetAsideAsSpam, type EventRequestRecord } from "@/types/eventRequest";
+import { budgetRangeLabel, EVENT_REQUEST_STATE_LABELS, formatPrice, isSetAsideAsSpam, isSiteCheck, type EventRequestRecord } from "@/types/eventRequest";
 
 /**
  * Every request that has come in, and the one thing each of them is waiting for.
@@ -50,9 +50,11 @@ function RequestFacts({ request }: { request: EventRequestRecord }) {
 
 export async function EventRequestPipelinePanel({ query }: { query?: Record<string, string | undefined> }) {
   const all = sortRequestsByAttention(await listEventRequests());
-  // What the spam check set aside is not a request anybody is waiting on: its own closed fold, below.
-  const requests = all.filter((request) => !isSetAsideAsSpam(request));
+  // What the spam check set aside, and what arrived marked as a test, is not a request anybody is
+  // waiting on: each has its own closed fold, below.
   const spam = all.filter(isSetAsideAsSpam);
+  const checks = all.filter(isSiteCheck);
+  const requests = all.filter((request) => !isSetAsideAsSpam(request) && !isSiteCheck(request));
   const waiting = requests.filter((request) => request.state === "requested" || request.state === "confirmed").length;
 
   return (
@@ -159,7 +161,7 @@ export async function EventRequestPipelinePanel({ query }: { query?: Record<stri
           </div>
         ) : (
           <div className="mt-4">
-            <EmptyState title={spam.length ? "No requests waiting" : "No requests yet"} body="Anything submitted at westpeek.live/request-event lands here with its budget range, and is priced from this page." />
+            <EmptyState title={spam.length || checks.length ? "No requests waiting" : "No requests yet"} body="Anything submitted at westpeek.live/request-event lands here with its budget range, and is priced from this page." />
           </div>
         )}
 
@@ -177,6 +179,27 @@ export async function EventRequestPipelinePanel({ query }: { query?: Record<stri
                   <form action={bringRequestBackAction} className="mt-3">
                     <input type="hidden" name="requestId" value={request.id} />
                     <SubmitOnce className="min-h-11 rounded-full border border-brand-line bg-white px-4 text-xs font-black">Not spam, bring it back</SubmitOnce>
+                  </form>
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
+
+        {checks.length ? (
+          <details className="mt-4 rounded-3xl border border-brand-line px-4" data-testid="request-check-fold">
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-black">{checks.length} {checks.length === 1 ? "check" : "checks"} hidden</summary>
+            <p className="text-xs text-brand-muted">Their sender marked these as tests, so they never joined the list or the waiting count. A real person in here? Bring it back.</p>
+            <div className="my-4 space-y-3">
+              {checks.map((request) => (
+                <div key={request.id} className="rounded-2xl bg-brand-ash p-3 [overflow-wrap:anywhere]" data-testid={`request-check-row-${request.id}`}>
+                  <p className="text-sm font-black text-brand-black">{request.company || request.name}</p>
+                  <p className="text-xs text-brand-muted">{request.name} · {request.email} · came in <LocalTime iso={request.createdAt} mode="datetime" /></p>
+                  <RequestFacts request={request} />
+                  {request.notes ? <p className="mt-2 text-xs">{request.notes}</p> : null}
+                  <form action={bringRequestBackAction} className="mt-3">
+                    <input type="hidden" name="requestId" value={request.id} />
+                    <SubmitOnce className="min-h-11 rounded-full border border-brand-line bg-white px-4 text-xs font-black">Not a test, bring it back</SubmitOnce>
                   </form>
                 </div>
               ))}

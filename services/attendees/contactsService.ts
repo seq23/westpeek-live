@@ -1,5 +1,6 @@
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { AttendeeProfile, ContactRecord } from "@/types/attendeeRegistration";
+import { isSiteCheckProfile } from "@/lib/forms/siteCheckMark";
 
 /**
  * One person across events. Upserted on every registration and profile save: a person who
@@ -46,7 +47,9 @@ export async function upsertContactFromProfile(profile: AttendeeProfile) {
   const email = (profile.email || "").trim().toLowerCase();
   if (!email) return undefined;
   const store = getRuntimeStore();
-  const siblings = profile.emailHash ? await store.listAttendeeProfilesByEmailHash(profile.emailHash).catch(() => [] as AttendeeProfile[]) : [];
+  const sameAddress = profile.emailHash ? await store.listAttendeeProfilesByEmailHash(profile.emailHash).catch(() => [] as AttendeeProfile[]) : [];
+  // A marked check's row is not an event this person attended.
+  const siblings = sameAddress.filter((row) => !isSiteCheckProfile(row));
   const healed: AttendeeProfile[] = [];
   for (const row of siblings) {
     if (row.email || (row.eventId === profile.eventId && row.attendeeId === profile.attendeeId)) continue;

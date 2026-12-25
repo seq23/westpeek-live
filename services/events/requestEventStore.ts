@@ -60,6 +60,8 @@ export interface RequestEventRecord {
   requesterIpHash?: string;
   botCheck?: EventRequestBotCheck;
   createdAt: string;
+  /** The sender marked their own request as a check of the site (lib/forms/siteCheckMark.ts). */
+  siteCheckRun?: string;
 }
 
 /**

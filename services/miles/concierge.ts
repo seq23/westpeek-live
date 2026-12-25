@@ -124,10 +124,14 @@ export function toAskView(ticket: V6SupportRequestRuntimeEvent, timezone: string
   };
 }
 
-/** Every ticket of one event, newest first (the demo is stored under both of its names). Throws when unreadable. */
-export async function listEventAsks(eventId: string): Promise<V6SupportRequestRuntimeEvent[]> {
+/**
+ * Every ticket of one event, newest first (the demo is stored under both of its names). Throws when unreadable.
+ * A form sent marked as a test is on no list anybody works from; only the limit counter asks for it.
+ */
+export async function listEventAsks(eventId: string, options: { withSiteChecks?: boolean } = {}): Promise<V6SupportRequestRuntimeEvent[]> {
   const store = getRuntimeStore();
-  return (await Promise.all(markEventIds(eventId).map((id) => store.listSupportRequests(id)))).flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const all = (await Promise.all(markEventIds(eventId).map((id) => store.listSupportRequests(id)))).flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return options.withSiteChecks ? all : all.filter((ticket) => ticket.source !== "site_check");
 }
 
 /** One asker's own asks on one event: role AND key must match, so a key from another role opens nothing. */

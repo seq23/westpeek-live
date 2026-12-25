@@ -220,7 +220,7 @@ function mapSupportRequest(row: Record<string, unknown>): V6SupportRequestRuntim
     subject: String(row.subject || ""),
     status: (row.status as V6SupportRequestRuntimeEvent["status"]) || "open",
     createdAt: String(row.created_at || ""),
-    source: row.source === "miles" ? "miles" : "form",
+    source: row.source === "miles" || row.source === "site_check" ? row.source : "form",
     emailNotSent: row.email_not_sent ? true : undefined,
     askerRole: text("asker_role") as V6SupportRequestRuntimeEvent["askerRole"],
     askerKey: text("asker_key"),

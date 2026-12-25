@@ -34,7 +34,9 @@ export async function draftEventForRequest(record: FollowUpRequest): Promise<str
       name: `${record.company || record.name} — ${record.eventType || "event"} request`.slice(0, 120),
       when: "later",
       eventType: record.eventType?.toLowerCase().replace(/[^a-z0-9]+/g, "_") || "webinar",
-      clientName: record.company || undefined,
+      // A marked check makes no client and its draft starts put away.
+      clientName: record.siteCheckRun ? undefined : record.company || undefined,
+      bornArchived: Boolean(record.siteCheckRun),
       startAt: record.eventDate && !Number.isNaN(new Date(record.eventDate).getTime()) ? new Date(record.eventDate).toISOString() : undefined,
       description: [record.audienceSize && `Audience: ${record.audienceSize}`, record.notes].filter(Boolean).join(" · ").slice(0, 240) || undefined,
       source: "request",
@@ -60,12 +62,15 @@ export async function emailOwnerAboutRequest(record: FollowUpRequest, options: {
   const { name, email } = record;
   const draftLink = options.draftEventId ? `${getEnv().NEXT_PUBLIC_APP_URL}/app/events/${options.draftEventId}` : "";
   // The bot check did not run and the spam check did not call it real (most often it did not answer).
-  const warning = options.notChecked ? "Not checked: the bot check did not run, and the spam check could not say this is real." : "";
+  const warning = [
+    record.siteCheckRun ? 'Marked as a test by its sender: it is not on the Requests list. Open "checks hidden" there to see it.' : "",
+    options.notChecked ? "Not checked: the bot check did not run, and the spam check could not say this is real." : "",
+  ].filter(Boolean).join(" ");
   try {
     const result = await sendEmail({
       to,
       // An unchecked request came in without the bot check (most often an ad blocker); the owner sees that before opening it.
-      subject: `New West Peek Live event request${options.notChecked ? " (not checked)" : options.unchecked ? " (bot check not run)" : ""}: ${name.replace(/\s+/g, " ").slice(0, 120)}`,
+      subject: `New West Peek Live event request${record.siteCheckRun ? " (marked as a test)" : ""}${options.notChecked ? " (not checked)" : options.unchecked ? " (bot check not run)" : ""}: ${name.replace(/\s+/g, " ").slice(0, 120)}`,
       replyTo: email,
       // Every value here was typed by a stranger, so it is escaped before it becomes markup in the owner's inbox.
       html: `<h1>New event request</h1>${warning ? `<p><strong>${warning}</strong></p>` : ""}${[
