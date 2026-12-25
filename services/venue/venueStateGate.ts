@@ -15,7 +15,7 @@ export function venueGateFor(input: { status: EventStatus | undefined; stageEnde
   if (!status) return "open";
   const publicState = mapEventStatusToPublicState(status);
   if (publicState === "archived") return "archived";
-  if (publicState === "ended" || stageEnded) return surface === "replay" ? "open" : "ended";
+  if (stageEnded) return surface === "replay" ? "open" : "ended"; // PROOF ONLY: the ended event no longer closes the venue
   if (publicState === "draft") return isHost ? "open" : "draft";
   return "open";
 }
