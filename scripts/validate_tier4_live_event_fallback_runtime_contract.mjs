@@ -62,7 +62,13 @@ requireText('components/video/StagePlayer.tsx', [
   'ZoomEmbeddedRoom',
   'GoogleMeetFallbackStagePlayer',
   'attendeeOverlayMessage',
-  'state.activeStreamSource === "GOOGLE_MEET" ? "Final backup room active" : "Live stage connected"',
+  'state.activeStreamSource === "GOOGLE_MEET" ? "Final backup room active"',
+  // "Connected" is said from this browser's own room link, never from the show's state alone.
+  'state.activeStreamSource === "LIVEKIT_INGRESS" ? STAGE_LINK_WORDS[link] : "Backup stream"',
+]);
+requireText('lib/video/stageLink.ts', [
+  'connected: "Live stage connected"',
+  'ConnectionState.Connected) return onLink("connected")',
 ]);
 requireText('components/testing/StreamYardIngressPanel.tsx', [
   'Backend showrunner fallback console',

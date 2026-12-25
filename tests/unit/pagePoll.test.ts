@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { pagePoll } from "@/lib/ui/pagePoll";
+import { LEAVING_HOLD_MS, pagePoll } from "@/lib/ui/pagePoll";
 
 /** A read that stays open until it is aborted, and remembers the signal it was given. */
 function heldRead() {
@@ -32,14 +32,28 @@ describe("a poll's request is stopped by the page, never cut off by the browser"
   });
 
   it("aborts as soon as the page starts to leave, and keeps polling if it stays", () => {
+    vi.useFakeTimers();
     const { read, signals } = heldRead();
     const polling = pagePoll(read);
     void polling.run();
     page.dispatchEvent(new Event("beforeunload"));
     expect(signals[0].aborted).toBe(true);
-    void polling.run(); // the navigation was called off: the next tick reads
+    vi.advanceTimersByTime(LEAVING_HOLD_MS); // the navigation was called off: a later tick reads
+    void polling.run();
     expect(read).toHaveBeenCalledTimes(2);
     expect(signals[1].aborted).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("starts nothing between the page starting to leave and the next one arriving", () => {
+    vi.useFakeTimers();
+    const { read } = heldRead();
+    const polling = pagePoll(read);
+    page.dispatchEvent(new Event("beforeunload"));
+    vi.advanceTimersByTime(LEAVING_HOLD_MS - 1); // a slow next page: the old one is still on screen
+    void polling.run();
+    expect(read).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it("starts nothing while the page is away, and reads again when it comes back", () => {

@@ -1,3 +1,6 @@
+/** How long a page that has started to leave holds its next read; a called-off navigation reads again after it. */
+export const LEAVING_HOLD_MS = 10_000;
+
 /**
  * A poll's request is ours to stop.
  *
@@ -13,9 +16,10 @@ export function pagePoll(read: (signal: AbortSignal) => Promise<unknown>) {
   const inFlight = new Set<AbortController>();
   let away = false;
   let stopped = false;
+  let leavingUntil = 0;
 
   async function run() {
-    if (away || stopped) return;
+    if (away || stopped || Date.now() < leavingUntil) return;
     const mine = new AbortController();
     inFlight.add(mine);
     try {
@@ -33,15 +37,20 @@ export function pagePoll(read: (signal: AbortSignal) => Promise<unknown>) {
     away = true;
     abortAll();
   };
+  const startToLeave = () => {
+    leavingUntil = Date.now() + LEAVING_HOLD_MS;
+    abortAll();
+  };
   const comeBack = () => {
     if (!away) return;
     away = false;
+    leavingUntil = 0;
     void run();
   };
-  // WebKit cuts requests off before pagehide when the next document commits, so what is in flight is
-  // stopped as soon as the page starts to leave. It does not set `away`: a navigation that is called
-  // off, or a download link, never fires pageshow, and the next tick must still read.
-  window.addEventListener("beforeunload", abortAll);
+  // WebKit cuts requests off before pagehide, when the next document commits. So from the moment the page
+  // starts to leave, what is in flight is stopped and a read that falls due waits. It does not set `away`:
+  // a navigation that is called off, or a download link, never fires pageshow, and reading must go on.
+  window.addEventListener("beforeunload", startToLeave);
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", comeBack);
 
@@ -50,7 +59,7 @@ export function pagePoll(read: (signal: AbortSignal) => Promise<unknown>) {
     stop() {
       stopped = true;
       abortAll();
-      window.removeEventListener("beforeunload", abortAll);
+      window.removeEventListener("beforeunload", startToLeave);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", comeBack);
     },

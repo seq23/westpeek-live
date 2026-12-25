@@ -18,6 +18,7 @@ import { stageHidesProductionFeed, stageIsLive, stageShowEnded, stageShowsPreStr
 import { switchStageSourceAction } from "@/lib/actions/goLiveActions";
 import { TAKES_STREAMYARD_OFF } from "@/components/stage/StageSourceSwitch";
 import { pagePoll } from "@/lib/ui/pagePoll";
+import { STAGE_LINK_WORDS, type StageLink } from "@/lib/video/stageLink";
 
 interface StagePlayerProps {
   /** A sample event: nothing is waiting to go live, so the waiting screen says so. */
@@ -73,6 +74,8 @@ export function StagePlayer({ initialState, eventId, eventName, stageId = "main-
     return () => { attendeeRoom.off(RoomEvent.AudioPlaybackStatusChanged, sync); };
   }, [attendeeRoom]);
   const [isPending, startTransition] = useTransition();
+  // What this browser's own connection is doing, told by the LiveKit player. Not the show's state.
+  const [link, setLink] = useState<StageLink>("connecting");
   const backendViewer = isBackendViewer(viewerRole);
   const defaultMuted = backendViewer;
   const { preferences, setMuted, setVolume, rememberSource } = useStagePlayerPreferences(defaultMuted);
@@ -155,7 +158,7 @@ export function StagePlayer({ initialState, eventId, eventName, stageId = "main-
     : state.activeStreamSource === "DAILY" ? <DailyFallbackStagePlayer eventId={eventId} roomId={stageId} displayName={displayName} muted={preferences.muted} volume={preferences.volume} />
     : state.activeStreamSource === "ZOOM" ? <ZoomEmbeddedRoom config={{ providerMode: "zoom_embedded", roomKind: "stage", roomLabel: eventName || "West Peek Live! Backup Room", displayName, zoomMeetingNumber: state.zoomMeetingNumber, zoomMeetingPassword: state.zoomMeetingPasscode, attendeeSafeStatus: "opening" }} eventId={eventId} userName={displayName} />
     : state.activeStreamSource === "GOOGLE_MEET" ? <GoogleMeetFallbackStagePlayer fallbackUrl={state.googleMeetFallbackUrl} eventName={eventName} />
-    : <LiveKitIngressStagePlayer eventId={eventId} roomId={stageId} displayName={displayName} muted={preferences.muted} volume={preferences.volume} publishGrant={publishGrant} room={attendeeRoom} tokenRole={host ? "host" : "attendee"} hideFeed={stageHidesProductionFeed(state)} cameraShow={stageSourceChoice(state) === "CAMERAS" || cameraLive} onIngressDropAfterLive={(reason) => requestServerFallback("attendee_livekit_disconnect_after_started", reason)} />;
+    : <LiveKitIngressStagePlayer eventId={eventId} roomId={stageId} displayName={displayName} muted={preferences.muted} volume={preferences.volume} publishGrant={publishGrant} room={attendeeRoom} tokenRole={host ? "host" : "attendee"} onLinkChange={setLink} hideFeed={stageHidesProductionFeed(state)} cameraShow={stageSourceChoice(state) === "CAMERAS" || cameraLive} onIngressDropAfterLive={(reason) => requestServerFallback("attendee_livekit_disconnect_after_started", reason)} />;
 
   return (
     <div className="wpl-as-authored relative rounded-3xl bg-slate-950" data-testid="stage-player" data-active-stream-source={state.activeStreamSource} data-stream-status={state.streamStatus}>
@@ -168,7 +171,7 @@ export function StagePlayer({ initialState, eventId, eventName, stageId = "main-
       </div>
       {publishGrant && !ended ? <div className="px-3 pt-3"><AttendeeStageControls room={attendeeRoom} grant={publishGrant} goLive={host && !cameraLive ? hostGoLive : undefined} goLiveNote={host && streamYardLive ? TAKES_STREAMYARD_OFF : undefined} /></div> : null}
       <div className="flex items-center justify-between gap-3 rounded-b-3xl border-t border-white/10 bg-slate-950 px-4 py-3 text-xs text-slate-300">
-        <span>{backendViewer || host ? `Source: ${stageSourceLabel(state)} · Status: ${state.streamStatus}` : ended ? "Show ended" : shouldShowPreStream ? (sample ? "Sample event · no live video" : "Starts soon") : state.activeStreamSource === "GOOGLE_MEET" ? "Final backup room active" : "Live stage connected"}</span>
+        <span data-testid="stage-footer" aria-live="polite">{backendViewer || host ? `Source: ${stageSourceLabel(state)} · Status: ${state.streamStatus}` : ended ? "Show ended" : shouldShowPreStream ? (sample ? "Sample event · no live video" : "Starts soon") : state.activeStreamSource === "GOOGLE_MEET" ? "Final backup room active" : state.activeStreamSource === "LIVEKIT_INGRESS" ? STAGE_LINK_WORDS[link] : "Backup stream"}</span>
         {/* Secondary. On a phone the OS volume is what people actually use, so this is desktop only
             and the mute icon on the picture is the control that matters. */}
         <input aria-label="Stage player volume" type="range" min="0" max="1" step="0.05" value={preferences.volume} onChange={(e) => setVolume(Number(e.target.value))} className="hidden w-24 sm:block" />
