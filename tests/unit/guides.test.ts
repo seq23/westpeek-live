@@ -77,18 +77,26 @@ describe("planning guides", () => {
     expect(await generateMetadata(params("no-such-guide"))).toEqual({});
   });
 
-  it("states no price that the pricing page does not publish", () => {
+  /** Every word a visitor or crawler gets: the rendered pages (shared parts included), the metadata and llms.txt. */
+  const visible = async () => {
+    const pages: [string, string][] = [["hub", renderToStaticMarkup(createElement(GuidesHubPage))]];
+    for (const slug of slugs) pages.push([slug, renderToStaticMarkup(await GuidePage(params(slug)))]);
+    const meta = await Promise.all(slugs.map((s) => generateMetadata(params(s))));
+    pages.push(["metadata", JSON.stringify([hubMetadata, ...meta])], ["llms.txt", read("public/llms.txt")]);
+    return pages.map(([name, html]) => [name, html.replace(/<[^>]*>/g, " ")] as const);
+  };
+
+  it("states no price that the pricing page does not publish", async () => {
     const published = new Set(read("app/pricing/page.tsx").match(/\$[\d,]*\d/g));
     expect(published.size).toBeGreaterThan(0);
-    for (const file of ["lib/guides/content.ts", "app/guides/page.tsx", "public/llms.txt"]) {
-      for (const price of read(file).match(/\$[\d,]*\d/g) ?? []) expect(published, `${file} ${price}`).toContain(price);
+    for (const [name, text] of await visible()) {
+      for (const price of text.match(/\$[\d,]*\d/g) ?? []) expect(published, `${name} ${price}`).toContain(price);
     }
   });
 
-  it("carries none of the unconfirmed claims left behind on the old pages", () => {
+  it("carries none of the unconfirmed claims left behind on the old pages", async () => {
     const unconfirmed = [/\b400\b/, /since 20\d\d/i, /from our own shows/i, /\brecheck/i, /\bfounder\b/i, /checked (january|december) 20\d\d/i];
-    const pages = [content, read("app/guides/page.tsx"), read("app/guides/[slug]/page.tsx"), read("public/llms.txt")];
-    for (const text of pages) for (const claim of unconfirmed) expect(text).not.toMatch(claim);
+    for (const [name, text] of await visible()) for (const claim of unconfirmed) expect(text, name).not.toMatch(claim);
     expect(content).not.toMatch(/@|mailto:/);
   });
 
