@@ -1,5 +1,5 @@
 import { PublicEventPage } from "@/components/venue/PublicEventPage";
-import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
+import { requirePublicEvent } from "@/services/events/requirePublicEvent";
 export default async function SponsorsRoute({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = await params;
-  await ensureRuntimeEvent(resolvedParams.slug); return <PublicEventPage slug={resolvedParams.slug} />; }
+  return <PublicEventPage slug={await requirePublicEvent(resolvedParams.slug)} />; }

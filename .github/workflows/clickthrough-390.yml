@@ -18,6 +18,8 @@ on:
       - "tests/e2e/request-spam-phone.spec.ts"
       - "tests/e2e/helpers/**"
       - "tests/e2e/poll-leaving.spec.ts"
+      - "tests/e2e/unknown-event-404.spec.ts"
+      - "services/events/requirePublicEvent.ts"
       - "lib/ui/**"
       - "playwright.config.ts"
       - ".github/workflows/clickthrough-390.yml"
@@ -73,6 +75,18 @@ jobs:
         with:
           name: leftovers-phone-${{ github.run_id }}
           path: artifacts/leftovers-phone/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: An unknown event link answers 404, at 320 and 390 px, light and dark
+        run: npx playwright test tests/e2e/unknown-event-404.spec.ts --project=mobile-chromium --reporter=list
+
+      - name: Keep the pictures of the not-found page
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unknown-event-404-${{ github.run_id }}
+          path: artifacts/unknown-event-404/
           if-no-files-found: warn
           retention-days: 14
 
