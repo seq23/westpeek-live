@@ -31,6 +31,17 @@ describe("a poll's request is stopped by the page, never cut off by the browser"
     expect(signals.map((s) => s.aborted)).toEqual([true, true]);
   });
 
+  it("aborts as soon as the page starts to leave, and keeps polling if it stays", () => {
+    const { read, signals } = heldRead();
+    const polling = pagePoll(read);
+    void polling.run();
+    page.dispatchEvent(new Event("beforeunload"));
+    expect(signals[0].aborted).toBe(true);
+    void polling.run(); // the navigation was called off: the next tick reads
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(signals[1].aborted).toBe(false);
+  });
+
   it("starts nothing while the page is away, and reads again when it comes back", () => {
     const { read, signals } = heldRead();
     const polling = pagePoll(read);
