@@ -18,6 +18,12 @@ vi.mock("next/navigation", async (original) => ({
 }));
 // No cookie of any kind: a person holding a link and nothing more.
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => undefined }), headers: async () => new Headers() }));
+// The welcome shows only once the browser has looked for a dismissal, so a server render has
+// nothing of it. A marker stands in its place, so that the order around it can be read.
+vi.mock("@/components/venue/VenueWelcome", async () => {
+  const react = await import("react");
+  return { VenueWelcome: () => react.createElement("aside", { "data-testid": "venue-welcome" }) };
+});
 
 import * as AgendaPage from "@/app/events/[slug]/agenda/page";
 import * as EventPage from "@/app/events/[slug]/page";
@@ -144,13 +150,13 @@ describe("F3 and F4 one demo clock and one demo schedule", () => {
 
   it("gives the event page and the venue the same sessions at the same times", () => {
     const sessions = demoSummitSessions();
-    const zero = (rows: Array<{ id: string; startsAt?: string }>) => Date.parse(rows.find((row) => row.id === "session-doors")?.startsAt || "");
-    const pageZero = zero(demoAgenda.sessions);
-    const venueZero = zero(sessions);
+    const pageZero = Date.parse(demoAgenda.sessions.find((row) => row.id === "session-doors")?.startsAt || "");
+    const venueZero = Date.parse(sessions.find((row) => row.id === "session-doors")?.startAt || "");
+    expect(Number.isFinite(pageZero) && Number.isFinite(venueZero)).toBe(true);
     for (const listed of demoAgenda.sessions) {
       const shown = sessions.find((session) => session.id === listed.id);
       expect(shown?.name, listed.id).toBe(listed.title);
-      expect(Date.parse(shown?.startsAt || "") - venueZero, listed.id).toBe(Date.parse(listed.startsAt) - pageZero);
+      expect(Date.parse(shown?.startAt || "") - venueZero, listed.id).toBe(Date.parse(listed.startsAt) - pageZero);
     }
     expect(demoAgenda.sessions.map((session) => session.id)).toContain("session-opening");
   });
@@ -166,9 +172,10 @@ describe("F5 the owner's own gate does not send a person in a circle", () => {
 
 describe("F6 and F7 a finished sample event takes nobody and offers no replay it lacks", () => {
   it("reads as ended once its last session is over, and not a moment before", () => {
-    const lastEnd = Date.parse("2026-06-12T23:59:59Z");
-    expect(publicEventState("leadership-reset-webinar", lastEnd)).toBe("ended");
-    expect(publicEventState("leadership-reset-webinar", Date.parse("2026-06-12T00:00:00Z"))).not.toBe("ended");
+    // Its one session starts at 15:00 on 12 June and names no end, so it is over a day later.
+    const over = Date.parse("2026-06-13T15:00:00Z");
+    expect(publicEventState("leadership-reset-webinar", over)).toBe("ended");
+    expect(publicEventState("leadership-reset-webinar", over - 1)).not.toBe("ended");
     expect(publicEventState("demo", Date.parse("2099-01-01T00:00:00Z"))).not.toBe("ended");
   });
 
@@ -226,8 +233,8 @@ describe("F12 the lobby greets before it asks", () => {
     expect(welcome).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="vip-code-card"')).toBeGreaterThan(welcome);
     expect(html.indexOf("Mobile note:")).toBeGreaterThan(welcome);
-    expect(html).not.toContain("You&#x27;re in");
-    expect(html).not.toContain("You’re in");
+    // The real welcome greets; it does not tell a person with no registration that they are in.
+    expect(fs.readFileSync("components/venue/VenueWelcome.tsx", "utf8")).not.toMatch(/You(&rsquo;|’|')re in/);
   });
 
   it("answers a tried code at the top, once", async () => {
