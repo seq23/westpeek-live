@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { emailLinkOrigin } from "@/lib/runtime/appBaseUrl";
 import { createAuditLog } from "@/services/audit/createAuditLog";
 import { sendEmail } from "@/services/email/emailService";
 import { escapeHtml } from "@/services/email/emailWorkflowTemplates";
@@ -60,7 +61,7 @@ export async function emailOwnerAboutRequest(record: FollowUpRequest, options: {
   const to = notificationRecipient();
   if (!to) return false;
   const { name, email } = record;
-  const draftLink = options.draftEventId ? `${getEnv().NEXT_PUBLIC_APP_URL}/app/events/${options.draftEventId}` : "";
+  const draftLink = options.draftEventId ? `${emailLinkOrigin()}/app/events/${options.draftEventId}` : "";
   // The bot check did not run and the spam check did not call it real (most often it did not answer).
   const warning = [
     record.siteCheckRun ? 'Marked as a test by its sender: it is not on the Requests list. Open "checks hidden" there to see it.' : "",

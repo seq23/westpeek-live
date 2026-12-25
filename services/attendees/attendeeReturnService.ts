@@ -1,4 +1,5 @@
-import { getV5AccessCookieSecret, getEnv } from "@/lib/env";
+import { getV5AccessCookieSecret } from "@/lib/env";
+import { emailLinkOrigin } from "@/lib/runtime/appBaseUrl";
 import { hmacSha256Base64Url, sha256Hex } from "@/lib/security/portableCrypto";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { maskEmail, upsertContactFromProfile } from "@/services/attendees/contactsService";
@@ -87,10 +88,6 @@ export async function verifyReturnToken(input: { token: string; nowMs: number; s
   return { ok: true, eventId, attendeeId };
 }
 
-function appUrl() {
-  return (getEnv().NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
-}
-
 /** One link a minute and five an hour to any one inbox, whoever asks and from wherever. */
 export const RETURN_LINK_PER_MINUTE = 1;
 export const RETURN_LINK_PER_HOUR = 5;
@@ -143,7 +140,7 @@ export async function requestReturnLink(input: { eventId: string; email: string;
   if (!(await mayMailThisRecipient(store, input.eventId, emailHash, now))) return { status: "asked" };
   const token = await signReturnToken({ eventId: input.eventId, attendeeId: existing.attendeeId, expiresAtMs: now.getTime() + RETURN_LINK_MINUTES * 60_000, secret });
   if (!token) return { status: "asked" };
-  const link = `${appUrl()}/api/attendee-return?token=${encodeURIComponent(token)}`;
+  const link = `${emailLinkOrigin()}/api/attendee-return?token=${encodeURIComponent(token)}`;
   const sent = await sendEmail({
     to: email,
     subject: "Your link back into the event",
