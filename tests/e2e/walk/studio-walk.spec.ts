@@ -80,6 +80,7 @@ test("the owner console: every section chip opens its section, and a copy button
     await page.getByTestId(`console-toc-${id}`).click();
     await expect(section, `the ${id} chip opens its section`).toHaveAttribute("data-open", "true");
     await noSidewaysScroll(page, `/app/owner with ${id} open`);
+    if (id === "access-codes" || id === "replays") await section.screenshot({ path: `test-results/shot-${id}-${test.info().project.name}.png` });
   }
 
   await page.goto(`/app/events/${CAMERA_EVENT}/overview`);
