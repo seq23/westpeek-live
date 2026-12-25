@@ -19,7 +19,7 @@ const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height
 const VIEWPORT = SIZES[(process.env.WALK_VIEWPORT || "phone") as keyof typeof SIZES] || SIZES.phone;
 const TOUCH = VIEWPORT.width < 900;
 
-const newContext = (browser: Browser) => browser.newContext({ viewport: VIEWPORT, hasTouch: TOUCH, ...(browser.browserType().name() === "chromium" ? { permissions: ["camera", "microphone"] } : {}) });
+const newContext = (browser: Browser) => browser.newContext({ viewport: VIEWPORT, hasTouch: TOUCH, colorScheme: "dark" as const, ...(browser.browserType().name() === "chromium" ? { permissions: ["camera", "microphone"] } : {}) });
 
 async function ownerPage(browser: Browser) {
   const context = await newContext(browser);
@@ -41,7 +41,9 @@ async function makeRoom(page: Page, name: string) {
   return (new URL(page.url()).pathname.match(/\/(?:venue|events)\/([a-z0-9-]+)/) as RegExpMatchArray)[1];
 }
 
+let shot = 0;
 async function noSidewaysScroll(page: Page, where: string) {
+  await page.screenshot({ path: `test-results/dark-${String(++shot).padStart(3, "0")}-${where.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.png` });
   const { extra, wide } = await page.evaluate(() => {
     const room = document.documentElement.clientWidth;
     const clipped = (el: Element) => { for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible") return true; return false; };
