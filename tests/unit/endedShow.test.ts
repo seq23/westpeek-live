@@ -137,10 +137,10 @@ describe("when the show ended", () => {
 
   const DAY = 24 * 60 * 60 * 1000;
   const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
-  /** A show starting now with its usual parts, so every part after the first is due later. */
+  /** A show starting now with three parts, so every part after the first is due later. */
   const newShow = async () => {
     vi.setSystemTime(new Date("2026-12-23T20:00:00.000Z"));
-    const event = await createEventRecord({ name: `Early ${Math.random()}`, when: "now" }, owner);
+    const event = await createEventRecord({ name: `Early ${Math.random()}`, when: "now", templateSessions: [{ title: "Welcome", minutes: 30 }, { title: "Main talk", minutes: 30 }, { title: "Questions", minutes: 30 }] }, owner);
     await setEventStatus(event.id, "live", owner);
     const show = await getEventShow(event.id);
     expect(show.segments.length).toBeGreaterThan(1);
