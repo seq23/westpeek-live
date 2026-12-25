@@ -6,6 +6,7 @@ import { VenueStatePoller } from "@/components/venue/VenueStatePoller";
 import { BuildVersionWatchdog } from "@/components/system/BuildVersionWatchdog";
 import { getCrewViewer } from "@/lib/auth/crewViewer";
 import { getWorkspaceActor } from "@/lib/auth/workspaceActor";
+import { isSampleEvent } from "@/services/events/eventConfigRepository";
 import { findEventRecord } from "@/services/events/eventRepository";
 import { venueGateFor } from "@/services/venue/venueStateGate";
 import { getPublicStageStreamState } from "@/services/video/stageStreamStateService";
@@ -66,6 +67,11 @@ export async function VenuePageShell({
     <main className="min-h-screen bg-brand-ash px-4 py-4 text-brand-black sm:px-6 lg:px-8" data-venue-gate={gate}>
       <div className="mx-auto max-w-7xl space-y-5 sm:space-y-6">
         <BuildVersionWatchdog />
+        {isSampleEvent(model.eventId) ? (
+          <p className="rounded-2xl border border-brand-orange/40 bg-brand-orangeSoft px-4 py-2 text-sm text-slate-800" data-testid="venue-sample-line">
+            <strong>Sample event.</strong> The company, names and times are made up so you can look around, and there is no live video or recording. What you type here can be seen by others trying the sample.
+          </p>
+        ) : null}
         {gate === "open" && showRunOfShow && runOfShow?.total ? <RunOfShowStrip view={runOfShow} eventId={model.eventId} networkingOpen={activity.networkingOpen} /> : null}
         {gate === "open" ? children : <VenueStateNotice model={model} gate={gate} isHost={isHost} />}
         <VenueStatePoller eventId={model.eventId} gate={gate} surface={surface} />

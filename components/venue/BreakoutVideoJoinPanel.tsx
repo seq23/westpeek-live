@@ -48,7 +48,7 @@ export function BreakoutVideoJoinPanel({ eventId, roomId, displayName, attendeeI
   }
 
   if (!displayName || !attendeeId) {
-    return <div className="wpl-as-authored mt-6 rounded-3xl border border-slate-700 bg-slate-900 p-6 text-slate-200"><p className="font-black">Register to join breakout video.</p><p className="mt-2 text-sm">Breakout publishing uses your event-scoped attendee identity and crew controls.</p></div>;
+    return <div className="wpl-as-authored mt-6 rounded-3xl border border-slate-700 bg-slate-900 p-6 text-slate-200"><p className="font-black">Register to join breakout video.</p><p className="mt-2 text-sm">Your camera and mic use the name you registered with, and the crew can mute them.</p></div>;
   }
 
   if (emergencyDisabled) {

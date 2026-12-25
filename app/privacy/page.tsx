@@ -102,6 +102,8 @@ const sections = [
   }
 ];
 
+export const metadata = { title: "Privacy | West Peek Live" };
+
 export default function PrivacyPage() {
   return (
     <main className="min-h-screen bg-brand-ash text-brand-black">

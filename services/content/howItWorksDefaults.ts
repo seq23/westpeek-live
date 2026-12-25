@@ -71,7 +71,7 @@ Reply to any email we have sent you about this event. It reaches the producer ru
 You need two things: the address of the crew deck, and the event's crew code. Both are in the email that sent you here.
 
 1. Go to **westpeek.live/production-access/crew**.
-2. Put in the event code and the crew code. Both are uppercase and both are in your email. Spaces and dashes do not matter.
+2. Put in the event code and the crew code. Both are in your email. Capitals, spaces and dashes do not matter.
 3. Give your name once. That name is what the rest of the crew sees next to your actions.
 
 If you were sent a host link instead, open that. It fills both codes in for you and you only press Continue.
@@ -160,7 +160,7 @@ Reply to the email that sent you here. It reaches the producer for this event.`,
     intro: "You are speaking at an event West Peek is producing. Here is how you get in, what the rehearsal is for, and what happens on the day.",
     body: `## Getting in
 
-Your invitation has an event code and a speaker code. Both are uppercase.
+Your invitation has an event code and a speaker code. Capitals, spaces and dashes do not matter.
 
 1. Go to **westpeek.live/production-access/special-guest**.
 2. Put in both codes and give your name once.
@@ -204,7 +204,7 @@ If your connection drops, rejoin with the same link. The crew has a plan for a m
     intro: "You are sponsoring an event West Peek is producing. Here is how to set your booth up, what you get, and how leads reach you.",
     body: `## Getting in
 
-Your invitation has an event code and a sponsor code. Both are uppercase.
+Your invitation has an event code and a sponsor code. Capitals, spaces and dashes do not matter.
 
 1. Go to **westpeek.live/production-access/special-guest**.
 2. Put in both codes and give your name once.
@@ -250,7 +250,7 @@ Reply to the email that sent you here. It reaches the producer for this event.`,
     intro: "You are coming to an event West Peek is running. Here is how to get in, what is in the venue, and how to ask a question.",
     body: `## Getting in
 
-Your invitation has a join code. It is uppercase, and spaces and dashes do not matter.
+Your invitation has a join code. Capitals, spaces and dashes do not matter.
 
 1. Go to **westpeek.live/join**.
 2. Put the code in.

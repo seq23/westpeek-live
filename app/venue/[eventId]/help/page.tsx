@@ -3,6 +3,8 @@ import { VenueHelpCenter } from "@/components/venue/VenueHelpCenter";
 import { VenuePageShell } from "@/components/venue/VenuePageShell";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 
+export const metadata = { title: "Help | West Peek Live" };
+
 export default async function HelpPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams: Promise<{ help?: string }> }) {
   const resolvedParams = await params;
   const { help } = await searchParams;

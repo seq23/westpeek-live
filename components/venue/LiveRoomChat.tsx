@@ -12,9 +12,9 @@ export async function LiveRoomChat({ eventId, roomKind, roomId, title, descripti
   // A crew/operator/owner cookie sees hidden messages (tagged); everyone else is an attendee view.
   const crewAuth = await requireLiveEventControlAccessForRequest(eventId).catch(() => ({ ok: false as const }));
   const viewer = crewAuth.ok ? "crew" : "attendee";
-  const [messages, identity, room, posterClass] = await Promise.all([
-    listLiveRoomChatMessages(eventId, roomKind, roomId, viewer).catch(() => []),
-    getCurrentAttendeeIdentity(eventId).catch(() => undefined),
+  const identity = await getCurrentAttendeeIdentity(eventId).catch(() => undefined);
+  const [messages, room, posterClass] = await Promise.all([
+    listLiveRoomChatMessages(eventId, roomKind, roomId, viewer, identity?.attendeeId).catch(() => []),
     getLiveChatRoomModeration(eventId, roomKind, roomId),
     getLiveChatPosterClass(eventId).catch(() => "attendee" as const),
   ]);

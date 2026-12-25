@@ -17,9 +17,9 @@ export function replayIsWatchable(replay: VirtualVenueReplay): replay is Virtual
   return replay.status === "available" && Boolean(replay.playbackUrl);
 }
 
-export function ReplayCard({ replay }: { replay: VirtualVenueReplay }) {
+export function ReplayCard({ replay, sample = false }: { replay: VirtualVenueReplay; sample?: boolean }) {
   const watchable = replayIsWatchable(replay);
-  const label = watchable ? LABEL.available : LABEL[replay.status === "available" ? "not_available" : replay.status];
+  const label = watchable ? LABEL.available : sample ? "No recording" : LABEL[replay.status === "available" ? "not_available" : replay.status];
   const body = (
     <>
       <p className={`text-xs font-semibold uppercase tracking-wide ${watchable ? "text-brand-orange" : "text-slate-500"}`} data-replay-status={watchable ? "available" : replay.status === "available" ? "not_available" : replay.status}>{label}</p>

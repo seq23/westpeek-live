@@ -1,4 +1,4 @@
-import { findEventIndexRecord, getAttendeeConfig, getEventConfig } from "@/services/events/eventConfigRepository";
+import { findEventIndexRecord, getAttendeeConfig, getEventConfig, getEventConfigPackage, isDemonstrationEvent, isSampleEvent } from "@/services/events/eventConfigRepository";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { findSupersededCode } from "@/services/events/supersededCodeService";
 import { displayCode } from "@/lib/access/accessCodes";
@@ -14,6 +14,25 @@ export function mapEventStatusToPublicState(status: ConfigStatus): V4PublicEvent
   if (status === "live") return "live";
   if (status === "ended" || status === "replay_available") return "ended";
   return "archived";
+}
+
+/** A sample agenda gives some sessions a start and no end. Such a session is over a day after it started. */
+const UNTIMED_SAMPLE_SESSION_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The state a public page shows. A real event's is the one its owner set. A sample event's files carry
+ * fixed dates that nobody moves on, so once its last session is over it reads as ended: it offered
+ * Register six months after its day. The demonstration restarts its own clock and is never past.
+ */
+export function publicEventState(slug: string, now: number = Date.now()): V4PublicEventState {
+  const config = getEventConfigPackage(slug);
+  const stored = mapEventStatusToPublicState(config.event.state as ConfigStatus);
+  if (stored === "draft" || stored === "archived" || stored === "ended") return stored;
+  if (!isSampleEvent(slug) || isDemonstrationEvent(slug)) return stored;
+  const ends = config.agenda.sessions
+    .map((session) => (session.endsAt ? Date.parse(session.endsAt) : Date.parse(session.startsAt) + UNTIMED_SAMPLE_SESSION_MS))
+    .filter(Number.isFinite);
+  return ends.length && Math.max(...ends) <= now ? "ended" : stored;
 }
 
 /**

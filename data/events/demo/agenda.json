@@ -3,9 +3,16 @@
   "sessions": [
     {
       "id": "session-doors",
-      "title": "Doors Open and Orientation",
+      "title": "Doors Open: Welcome and Orientation",
       "room": "Main Stage",
       "startsAt": "2026-06-12T15:00:00.000Z",
+      "endsAt": "2026-06-12T15:10:00.000Z"
+    },
+    {
+      "id": "session-opening",
+      "title": "Opening: Why We Brought You Together",
+      "room": "Main Stage",
+      "startsAt": "2026-06-12T15:10:00.000Z",
       "endsAt": "2026-06-12T15:20:00.000Z"
     },
     {

@@ -14,9 +14,10 @@
  * demo time in the seed is expressed as an offset from that anchor, so the whole day — sessions,
  * run of show, expo, replay — stays consistent with itself no matter when it is opened.
  *
- * The anchor is floored to the minute so that every read inside a single render agrees, and it is
- * recomputed on each read rather than frozen at module load, so a long-lived Worker isolate does
- * not slowly walk the demo off the end of its own schedule.
+ * The anchor moves in 45 minute steps, not every minute: a visitor who reads the schedule and opens
+ * another page must find the same start and end times. It is still recomputed on each read rather
+ * than frozen at module load, so a long-lived Worker isolate does not slowly walk the demo off the
+ * end of its own schedule.
  *
  * This clock is for the seeded demo event ONLY. Runtime-created events carry the real instants a
  * producer typed, and nothing here may touch them.
@@ -26,15 +27,17 @@
 export const DEMO_SHOW_LENGTH_MINUTES = 295;
 
 /**
- * How far into the show the viewer arrives. 85 minutes lands mid-panel: five segments finished,
- * one on now, and the sponsor spotlight, break, speed networking, breakouts and close still to come
- * — so a first glance shows the product working in all three tenses at once.
+ * The earliest point in the show a viewer arrives at. 75 minutes is the start of the panel and the
+ * step is the panel's length, so the panel is always what is on: earlier sessions finished, the
+ * break, speed networking, breakouts and close still to come.
  */
-export const DEMO_ARRIVE_AT_MINUTE = 85;
+export const DEMO_ARRIVE_AT_MINUTE = 75;
+export const DEMO_CLOCK_STEP_MINUTES = 45;
 
-/** Start of the demo show, as epoch milliseconds, floored to the minute. */
+/** Start of the demo show, as epoch milliseconds. Holds still for DEMO_CLOCK_STEP_MINUTES. */
 export function demoShowStartMs(at: number = Date.now()): number {
-  return Math.floor(at / 60_000) * 60_000 - DEMO_ARRIVE_AT_MINUTE * 60_000;
+  const step = DEMO_CLOCK_STEP_MINUTES * 60_000;
+  return Math.floor((at - DEMO_ARRIVE_AT_MINUTE * 60_000) / step) * step;
 }
 
 /** An instant `offsetMinutes` into the demo show, as an ISO string. */

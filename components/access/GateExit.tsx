@@ -13,12 +13,13 @@ export function safeGateNext(next: string | undefined) {
   return next;
 }
 
-export function GateExit({ next, className = "" }: { next?: string; className?: string }) {
+/** "Owner console" opens the owner's own gate, which forwards a signed-in owner straight to the console. */
+export function GateExit({ next, className = "", here }: { next?: string; className?: string; here?: "owner" }) {
   const target = safeGateNext(next);
   return (
     <nav className={`mt-6 flex flex-wrap items-center gap-3 text-xs font-black ${className}`} aria-label="Ways out of this gate" data-testid="gate-exit">
       {target ? <Link href={target} className="rounded-full border border-brand-black px-3 py-2 hover:border-brand-orange hover:text-brand-orange" data-testid="gate-exit-next">Back to where you were</Link> : null}
-      <Link href="/app/owner" className="rounded-full border border-brand-black px-3 py-2 hover:border-brand-orange hover:text-brand-orange" data-testid="gate-exit-console">Owner console</Link>
+      {here === "owner" ? null : <Link href="/production-access/owner" className="rounded-full border border-brand-black px-3 py-2 hover:border-brand-orange hover:text-brand-orange" data-testid="gate-exit-console">Owner console</Link>}
       <Link href="/production-access" className="rounded-full border border-brand-line px-3 py-2 text-brand-muted hover:border-brand-orange hover:text-brand-orange" data-testid="gate-exit-doors">All the doors</Link>
       <Link href="/" className="rounded-full border border-brand-line px-3 py-2 text-brand-muted hover:border-brand-orange hover:text-brand-orange" data-testid="gate-exit-home">West Peek home</Link>
     </nav>

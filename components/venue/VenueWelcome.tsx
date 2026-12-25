@@ -29,7 +29,7 @@ export function VenueWelcome({ eventId, live, networkingOpen }: { eventId: strin
   return (
     <aside className="rounded-2xl border border-brand-orange/40 bg-brand-orangeSoft p-4" data-testid="venue-welcome">
       <div className="flex items-start justify-between gap-4">
-        <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">You&rsquo;re in</p>
+        <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">Welcome</p>
         <button type="button" onClick={dismiss} className="-mt-1 shrink-0 rounded-full px-3 py-1 text-xs font-black text-slate-700 hover:bg-white/60" data-testid="venue-welcome-dismiss">Got it</button>
       </div>
       <ul className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-3">

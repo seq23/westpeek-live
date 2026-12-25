@@ -7,6 +7,9 @@ import type { VirtualVenuePerson } from "@/types/virtualVenue";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { visibleInDirectory } from "@/services/attendees/attendeeProfileMerge";
 import { getCurrentAttendeeProfile } from "@/services/attendees/attendeeSessionService";
+import { hiddenFromSampleVisitors } from "@/services/venue/sampleTestRows";
+
+export const metadata = { title: "People | West Peek Live" };
 
 export default async function PeoplePage({ params }: { params: Promise<{ eventId: string }> }) {
   const resolvedParams = await params;
@@ -17,6 +20,7 @@ export default async function PeoplePage({ params }: { params: Promise<{ eventId
   const registeredPeople: VirtualVenuePerson[] = registeredProfiles
     // Everyone registered is listed unless they switched "Hide me from the People directory" on.
     .filter((profile) => visibleInDirectory(profile))
+    .filter((profile) => !hiddenFromSampleVisitors(model.eventId, profile.attendeeId, viewer?.attendeeId, profile.name))
     .map((profile) => ({
       id: profile.attendeeId,
       displayName: profile.name,

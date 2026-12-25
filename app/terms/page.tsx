@@ -25,6 +25,8 @@ const sections = [
   ["21. Contact", "For support or questions about these Terms, email info@westpeek.ventures."]
 ];
 
+export const metadata = { title: "Terms | West Peek Live" };
+
 export default function TermsPage() {
   return (
     <main className="min-h-screen bg-brand-ash text-brand-black">

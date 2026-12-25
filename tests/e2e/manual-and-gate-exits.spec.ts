@@ -20,7 +20,11 @@ test("every gate offers a way out that is not the back button, and keeps where y
   const exit = page.getByTestId("gate-exit");
   await expect(exit).toBeVisible();
   await expect(page.getByTestId("gate-exit-next")).toHaveAttribute("href", "/app/people");
-  await expect(page.getByTestId("gate-exit-console")).toHaveAttribute("href", "/app/owner");
+  // "Owner console" leaves this gate for the owner's own; it used to come straight back here.
+  await page.getByTestId("gate-exit-console").click();
+  await expect(page).toHaveURL(/\/production-access\/owner$/);
+  await expect(page.getByTestId("gate-exit-console")).toHaveCount(0);
+  await gotoAndAssert(page, "/production-access/operator?next=/app/people");
   await expect(page.getByTestId("gate-exit-doors")).toHaveAttribute("href", "/production-access");
   // "All the doors" is a real page, and it is not a gate: the exit works.
   await page.getByTestId("gate-exit-doors").click();

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { getCurrentAttendeeProfile } from "@/services/attendees/attendeeSessionService";
 import type { VirtualVenueModel } from "@/types/virtualVenue";
 import { buildVenueLobbySections } from "@/services/venue";
@@ -20,7 +21,7 @@ import { SessionCard } from "./SessionCard";
 import { BreakoutRoomCard } from "./BreakoutRoomCard";
 import { SponsorBoothCard } from "./SponsorBoothCard";
 
-export async function VenueLobbyDashboard({ model, saved = false, justReturned = false }: { model: VirtualVenueModel; saved?: boolean; justReturned?: boolean }) {
+export async function VenueLobbyDashboard({ model, saved = false, justReturned = false, afterWelcome }: { model: VirtualVenueModel; saved?: boolean; justReturned?: boolean; afterWelcome?: ReactNode }) {
   const sections = buildVenueLobbySections(model);
   const profile = await getCurrentAttendeeProfile(model.eventId).catch(() => undefined);
   const activity = await getVenueActivity(model).catch(() => EMPTY_VENUE_ACTIVITY);
@@ -32,7 +33,6 @@ export async function VenueLobbyDashboard({ model, saved = false, justReturned =
       <AnalyticsBeacon eventId={model.eventId} kind="attendee_joined_lobby" />
       <FallbackActiveBanner state={fallbackState} />
       <UnsupportedBrowserWarning />
-      <MobileExperienceWarning />
 
       <section className="rounded-3xl bg-white p-5 sm:p-6">
         <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">You are in the lobby</p>
@@ -49,6 +49,8 @@ export async function VenueLobbyDashboard({ model, saved = false, justReturned =
       </section>
 
       <VenueWelcome eventId={model.eventId} live={activity.stageLive} networkingOpen={activity.networkingOpen} />
+      {afterWelcome}
+      <MobileExperienceWarning />
       <NetworkingOpenNow eventId={model.eventId} activity={activity} />
       <RegisterToTakePart eventId={model.eventId} registered={Boolean(profile)} returnTo={`${base}/lobby`} />
       <VenueStatusBar model={model} activity={activity} />
