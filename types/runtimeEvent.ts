@@ -71,6 +71,8 @@ export interface RuntimeEventRecord {
   createdAt: string;
   updatedAt: string;
   archivedAt?: string;
+  /** When the show first became ended. Later changes never move it; going live again clears it. */
+  endedAt?: string;
 }
 
 export interface RuntimeClientRecord {

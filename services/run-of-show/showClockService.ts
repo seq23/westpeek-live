@@ -1,5 +1,6 @@
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { markEventIds, showSegmentsFor, speakerNamesFor } from "@/services/run-of-show/eventShow";
+import { isEndedStatus } from "@/services/run-of-show/showProgress";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { RuntimeStore, V6ShowTimerRuntimeEvent } from "@/services/runtime/runtimeStore";
 import { CUE_LABELS, pressRefusal, replayPressLog, replaySegmentRuns, replayShowClock, type CueLevel, type SegmentRun, type ShowClock, type ShowClockStatus, type ShowTimerAction, type TimerSegment } from "@/services/run-of-show/showTimer";
@@ -41,12 +42,15 @@ export interface ShowClockReading {
 
 export async function readShowClock(eventId: string, at: number = Date.now(), store: RuntimeStore = getRuntimeStore()): Promise<ShowClockReading> {
   // The poll is often the first thing a fresh instance serves: read the event before its segments.
-  await ensureRuntimeEvent(eventId);
+  const event = await ensureRuntimeEvent(eventId);
   const names = await speakerNamesFor(eventId);
   const segments: TimerSegment[] = showSegmentsFor(eventId, names).map((segment) => ({ id: segment.id, title: segment.title, durationMinutes: segment.durationMinutes }));
   const lists = await Promise.all(markEventIds(eventId).map((id) => store.listShowTimerEvents(id)));
   const presses = lists.flat().sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return { segments, presses, clock: replayShowClock(segments, presses, at) };
+  const clock = replayShowClock(segments, presses, at);
+  // An ended event has an ended clock, whether or not anyone advanced past the last segment.
+  const over = event && event.source !== "seed" && isEndedStatus(event.status);
+  return { segments, presses, clock: over ? { ...clock, status: "ended", next: null, level: "ok" } : clock };
 }
 
 export function toSnapshot(eventId: string, clock: ShowClock, at: number): ShowClockSnapshot {

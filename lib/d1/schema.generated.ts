@@ -449,7 +449,11 @@ export const D1_SCHEMA: Record<string, D1TableSchema> = {
       "updated_at": "text",
       "archived_at": "text",
       "registration_questions": "json",
-      "attendee_session_days": "int"
+      "attendee_session_days": "int",
+      "ended_at": "text"
+    },
+    "addedColumns": {
+      "ended_at": "migrations-d1/0017_event_ended_at.sql"
     }
   },
   "runtime_clients": {

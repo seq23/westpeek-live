@@ -17,7 +17,7 @@ async function YourSlot({ eventId, speakerId }: { eventId: string; speakerId: st
         <ul className="mt-2 space-y-2">
           {mine.map((run) => (
             <li key={run.segment.id} className="text-lg font-black text-slate-950">
-              {run.state === "current" ? "You're on now" : run.state === "skipped" ? "Skipped" : `${run.state === "done" ? "You were on at" : "You're on at"} ${formatEventDate(run.segment.startAt, timezone)}`}: {run.segment.title}
+              {run.state === "current" ? "You're on now" : run.state === "skipped" ? "Skipped" : run.state === "not_run" ? "Not run" : `${run.state === "done" ? "You were on at" : run.state === "unknown" ? "Planned for" : "You're on at"} ${formatEventDate(run.segment.startAt, timezone)}`}: {run.segment.title}
               <span className="block text-sm font-normal text-slate-600">{run.segment.durationMinutes} min · {run.segment.room}{run.segment.host ? ` · host ${run.segment.host}` : ""}</span>
             </li>
           ))}

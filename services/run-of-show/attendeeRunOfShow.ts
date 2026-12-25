@@ -21,7 +21,8 @@ export interface AttendeeRunOfShowSegment {
   /** A networking block, so the strip can point at the queue from the row the viewer is reading. */
   networking: boolean;
   /** Where this segment stands: finished, on now, or later (the next one is `view.next`). */
-  state: "finished" | "now" | "later";
+  /** "planned": the show ended and nothing says whether this part ran. */
+  state: "finished" | "now" | "later" | "planned";
 }
 
 export interface AttendeeRunOfShowView {
@@ -36,7 +37,7 @@ export interface AttendeeRunOfShowView {
 }
 
 export function attendeeRunOfShowFromShow(show: EventShow): AttendeeRunOfShowView {
-  const runs = show.segments.filter((run) => run.segment.title && run.state !== "skipped");
+  const runs = show.segments.filter((run) => run.segment.title && run.state !== "skipped" && run.state !== "not_run");
   const segments = runs.map((run): AttendeeRunOfShowSegment => ({
     id: run.segment.id,
     title: run.segment.title,
@@ -45,7 +46,7 @@ export function attendeeRunOfShowFromShow(show: EventShow): AttendeeRunOfShowVie
     room: run.segment.room,
     description: run.segment.description,
     networking: run.segment.networking,
-    state: run.state === "current" ? "now" : run.state === "done" ? "finished" : "later",
+    state: run.state === "current" ? "now" : run.state === "done" ? "finished" : run.state === "unknown" ? "planned" : "later",
   }));
   if (!segments.length) return { total: 0, position: 0, finished: false, segments };
   const now = segments.find((segment) => segment.id === show.current?.segment.id);

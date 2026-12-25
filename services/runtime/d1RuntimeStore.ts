@@ -432,6 +432,7 @@ function runtimeEventToRow(event: RuntimeEventRecord) {
     created_at: event.createdAt,
     updated_at: event.updatedAt,
     archived_at: event.archivedAt ?? null,
+    ended_at: event.endedAt ?? null,
   };
 }
 
@@ -470,6 +471,7 @@ function rowToRuntimeEvent(row: Record<string, unknown>): RuntimeEventRecord {
     createdAt: String(row.created_at || ""),
     updatedAt: String(row.updated_at || ""),
     archivedAt: row.archived_at ? String(row.archived_at) : undefined,
+    endedAt: row.ended_at ? String(row.ended_at) : undefined,
   };
 }
 

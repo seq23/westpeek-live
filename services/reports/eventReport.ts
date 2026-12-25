@@ -76,7 +76,7 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
     figure("sponsor-clicks", "Sponsor link clicks", kind("sponsor_cta_clicked"), "clicks on a sponsor's call to action"),
     figure("networking", "Networking joins", kind("networking_joined"), "times someone joined speed networking"),
     figure("replays", "Replay views", kind("replay_watched"), "replays watched"),
-    figure("support", "Help requests", mine(snapshot.supportRequests).length, "requests for help from attendees"),
+    figure("support", "Help requests", mine(snapshot.supportRequests).length, whoAsked(mine(snapshot.supportRequests))),
     figure("analytics", "Recorded moments", analytics.length, "every attendee action the app wrote down"),
   ];
   const show_: ReportFigure[] = [
@@ -92,13 +92,33 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
   // Engagement lists only what happened: a booth-visit zero on an event with no sponsors is noise.
   // The audience and the show's core lines always show, because their zero is itself the answer.
   const optionalShow = new Set(["skipped", "not-timed", "incidents-serious", "incidents-open"]);
+  // Parts nothing is known about are not counted: "Ran on time 0" would be a claim about them.
+  const unknownParts = segments.some((segment) => segment.timing === "unknown");
+  const timed = new Set(["on-time", "late", "skipped", "not-timed"]);
   const sections: ReportSection[] = [
     { id: "audience", title: "Audience", figures: audience },
     { id: "engagement", title: "Engagement", figures: engagement.filter((item) => item.value > 0) },
-    { id: "show", title: "The show", figures: show_.filter((item) => !optionalShow.has(item.id) || item.value > 0) },
+    { id: "show", title: "The show", figures: show_.filter((item) => (!optionalShow.has(item.id) || item.value > 0) && !(unknownParts && timed.has(item.id))) },
   ];
-  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run");
+  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run" && segment.timing !== "unknown");
   return { eventId, sections, segments, hasData, unsaved };
+}
+
+/** Who sent the help requests. A row with no role came from the venue's help form: an attendee. */
+const ASKERS: Array<[string, Array<string | undefined>]> = [
+  ["attendees", [undefined, "attendee", "vip"]],
+  ["visitors", ["visitor"]],
+  ["speakers", ["speaker"]],
+  ["the client", ["client"]],
+  ["sponsors", ["sponsor"]],
+  ["the crew", ["crew"]],
+];
+
+function whoAsked(requests: Array<{ askerRole?: string }>) {
+  const parts = ASKERS.map(([label, roles]) => [requests.filter((request) => roles.includes(request.askerRole)).length, label] as const)
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${count} from ${label}`);
+  return parts.length ? `requests for a person's help: ${parts.join(", ")}` : "requests for a person's help";
 }
 
 export async function getEventReport(eventId: string): Promise<EventReport> {

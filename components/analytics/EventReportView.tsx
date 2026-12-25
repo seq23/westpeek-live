@@ -1,6 +1,6 @@
 import { unsavedNote, type EventReport } from "@/services/reports/eventReport";
 
-const TIMING_LABEL = { on_time: "On time", late: "Late", skipped: "Skipped", not_timed: "Not timed", not_run: "Did not run" } as const;
+const TIMING_LABEL = { on_time: "On time", late: "Late", skipped: "Skipped", not_timed: "Not timed", not_run: "Did not run", unknown: "" } as const;
 
 /**
  * The report's figures, laid out once and used twice — the producer's report page and the client
@@ -26,7 +26,7 @@ export function EventReportView({ report }: { report: EventReport }) {
           ) : (
             <p className="mt-2 text-sm text-slate-600">Nothing of this kind was recorded for this event.</p>
           )}
-          {section.id === "show" && report.segments.length ? (
+          {section.id === "show" && report.segments.some((segment) => segment.timing !== "unknown") ? (
             <ol className="mt-4 space-y-1 text-sm" data-testid="report-segment-timing">
               {report.segments.map((segment) => (
                 <li key={segment.id} className="flex flex-wrap justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">

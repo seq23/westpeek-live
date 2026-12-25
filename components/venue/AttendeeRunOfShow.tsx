@@ -23,7 +23,7 @@ export async function AttendeeRunOfShow({ eventId }: { eventId: string }) {
           const state = segment.id === view.next?.id ? "next" : segment.state;
           return (
             <li key={segment.id} className={`rounded-2xl border p-4 ${state === "now" ? "border-brand-orange bg-brand-orangeSoft" : "border-slate-200 bg-slate-50"}`} data-testid="run-of-show-row" data-run-of-show-state={state}>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">{state === "now" ? "On now" : state === "finished" ? "Finished" : state === "next" ? "Next" : "Later"}</p>
+              {state === "planned" ? null : <p className="text-xs font-black uppercase tracking-[0.18em] text-slate-500">{state === "now" ? "On now" : state === "finished" ? "Finished" : state === "next" ? "Next" : "Later"}</p>}
               <p className="mt-1 text-base font-black text-slate-950">{segment.title}</p>
               <p className="mt-1 text-sm text-slate-600"><LocalTimeWindow startsAt={segment.startAt} endsAt={segment.endAt} />{segment.room ? ` · ${segment.room}` : ""}</p>
               {segment.description ? <p className="mt-2 text-sm leading-6 text-slate-600">{segment.description}</p> : null}

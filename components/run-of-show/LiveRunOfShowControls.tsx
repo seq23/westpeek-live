@@ -22,7 +22,7 @@ export function LiveRunOfShowControls({ eventId, show, timezone }: { eventId: st
             segment titles pushed the whole page wider than the screen (browser suite, 30 Oct 2026). */}
         <span className="-m-1 block min-w-0 p-1 [contain:paint]"><select name="segmentId" defaultValue={preselected} className="min-h-11 w-full min-w-0 max-w-full truncate rounded-xl border border-slate-300 px-3 text-sm" data-testid="ros-control-segment">
           {show.segments.map((run) => (
-            <option key={run.segment.id} value={run.segment.id}>{formatEventTime(run.segment.startAt, timezone)} · {run.segment.title}{run.state === "current" ? " (on now)" : run.state === "done" ? " (done)" : run.state === "skipped" ? " (skipped)" : ""}</option>
+            <option key={run.segment.id} value={run.segment.id}>{formatEventTime(run.segment.startAt, timezone)} · {run.segment.title}{run.state === "current" ? " (on now)" : run.state === "done" ? " (done)" : run.state === "skipped" ? " (skipped)" : run.state === "not_run" ? " (not run)" : ""}</option>
           ))}
         </select></span>
       </label>

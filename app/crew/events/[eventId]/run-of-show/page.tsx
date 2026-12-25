@@ -10,10 +10,11 @@ import { ShowTimerLog } from "@/components/run-of-show/ShowTimerLog";
 import { requireLiveEventControlAccessForRequest } from "@/lib/auth/liveControlRequestGuard";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { getEventShow, showTimezone, whoIsOn } from "@/services/run-of-show/eventShow";
+import type { SegmentRunState } from "@/services/run-of-show/showProgress";
 
-function badge(state: "done" | "current" | "upcoming" | "skipped", isNext: boolean) {
+function badge(state: SegmentRunState, isNext: boolean) {
   if (isNext) return "Next";
-  return { done: "Done", current: "On now", upcoming: "", skipped: "Skipped" }[state];
+  return { done: "Done", current: "On now", upcoming: "", skipped: "Skipped", not_run: "Not run", unknown: "" }[state];
 }
 
 /**
