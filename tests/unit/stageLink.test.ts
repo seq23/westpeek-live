@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ConnectionState, DisconnectReason, Room, RoomEvent } from "livekit-client";
