@@ -9,6 +9,7 @@ import { FallbackActiveBanner } from "@/components/venue/FallbackActiveBanner";
 import { MobileExperienceWarning } from "@/components/venue/MobileExperienceWarning";
 import { SupportEscalationPanel } from "@/components/venue/SupportEscalationPanel";
 import { UnsupportedBrowserWarning } from "@/components/venue/UnsupportedBrowserWarning";
+import { isSampleEvent } from "@/services/events/eventConfigRepository";
 import { VenueWelcome } from "@/components/venue/VenueWelcome";
 import { EditAttendeeProfilePanel } from "@/components/venue/EditAttendeeProfilePanel";
 import { NetworkingOpenNow } from "@/components/venue/NetworkingOpenNow";
@@ -23,6 +24,7 @@ import { SponsorBoothCard } from "./SponsorBoothCard";
 
 export async function VenueLobbyDashboard({ model, saved = false, justReturned = false, afterWelcome }: { model: VirtualVenueModel; saved?: boolean; justReturned?: boolean; afterWelcome?: ReactNode }) {
   const sections = buildVenueLobbySections(model);
+  const sample = isSampleEvent(model.eventId);
   const profile = await getCurrentAttendeeProfile(model.eventId).catch(() => undefined);
   const activity = await getVenueActivity(model).catch(() => EMPTY_VENUE_ACTIVITY);
   const fallbackState = await getRoomFallbackState(model.eventId, "main_stage").catch(() => createInitialRoomFallbackState(model.eventId, "main_stage"));
@@ -32,12 +34,11 @@ export async function VenueLobbyDashboard({ model, saved = false, justReturned =
     <div className="space-y-6">
       <AnalyticsBeacon eventId={model.eventId} kind="attendee_joined_lobby" />
       <FallbackActiveBanner state={fallbackState} />
-      <UnsupportedBrowserWarning />
 
       <section className="rounded-3xl bg-white p-5 sm:p-6">
         <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">You are in the lobby</p>
         <h2 className="mt-2 text-2xl font-black tracking-[-0.03em] sm:text-3xl">Welcome to {model.eventName}</h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{activity.stageLive ? "The show is live on the main stage. Head there first; everything else can wait." : "The show plays on the main stage. Until it starts, have a look around."}</p>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{activity.stageLive ? "The show is live on the main stage. Head there first; everything else can wait." : sample ? "This is a sample, so no show plays here. Have a look around." : "The show plays on the main stage. Until it starts, have a look around."}</p>
         <div className="mt-5 flex flex-wrap gap-3">
           <a href={sections.heroCta} className="min-h-12 rounded-full bg-slate-950 px-6 text-sm font-black leading-[3rem] text-white">{activity.stageLive ? "Watch the show" : "Go to the main stage"}</a>
           <a href={`${base}/networking`} className="min-h-12 rounded-full border border-slate-300 px-6 text-sm font-black leading-[3rem]">Meet someone</a>
@@ -48,8 +49,9 @@ export async function VenueLobbyDashboard({ model, saved = false, justReturned =
         </div>
       </section>
 
-      <VenueWelcome eventId={model.eventId} live={activity.stageLive} networkingOpen={activity.networkingOpen} />
+      <VenueWelcome eventId={model.eventId} live={activity.stageLive} networkingOpen={activity.networkingOpen} sample={sample} />
       {afterWelcome}
+      <UnsupportedBrowserWarning />
       <MobileExperienceWarning />
       <NetworkingOpenNow eventId={model.eventId} activity={activity} />
       <RegisterToTakePart eventId={model.eventId} registered={Boolean(profile)} returnTo={`${base}/lobby`} />

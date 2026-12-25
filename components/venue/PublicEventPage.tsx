@@ -81,7 +81,7 @@ export function PublicEventPage({ slug, section }: { slug: string; section?: Pub
         {isSample ? (
           <section className="rounded-3xl border border-brand-orange/40 bg-brand-orangeSoft p-4" data-testid="sample-event-notice">
             <p className="text-sm font-black text-slate-950">This is a West Peek Live sample event.</p>
-            <p className="mt-1 text-sm leading-6 text-slate-700">It is here to be walked through. The schedule, the rooms, the expo and the chat are here to try. There is no live video and no recording. The company, the speakers and the sponsors are invented. What you type in a chat or put on the People page here can be seen by other people trying the sample.</p>
+            <p className="mt-1 text-sm leading-6 text-slate-700">It is here to be walked through. The schedule, the rooms, the expo and the chat are here to try. There is no live show and no recording. The company, the speakers and the sponsors are invented. What you type in a chat or put on the People page here can be seen by other people trying the sample.</p>
           </section>
         ) : null}
 

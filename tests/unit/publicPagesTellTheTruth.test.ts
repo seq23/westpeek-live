@@ -22,7 +22,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, s
 // nothing of it. A marker stands in its place, so that the order around it can be read.
 vi.mock("@/components/venue/VenueWelcome", async () => {
   const react = await import("react");
-  return { VenueWelcome: () => react.createElement("aside", { "data-testid": "venue-welcome" }) };
+  return { VenueWelcome: (props: { sample?: boolean }) => react.createElement("aside", { "data-testid": "venue-welcome", "data-sample": String(Boolean(props.sample)) }) };
 });
 
 import * as AgendaPage from "@/app/events/[slug]/agenda/page";
@@ -130,6 +130,29 @@ describe("F2 and F8 the sample venue says it is a sample", () => {
     expect(await markup(MainStageExperience({ model: buildVirtualVenueModel(realEventId) }))).not.toContain("No live video here");
   });
 
+  it("frames the picture promise as show day and drops the sound button on a sample stage only", async () => {
+    const sample = await markup(MainStageExperience({ model: buildVirtualVenueModel("event-summit") }));
+    const real = await markup(MainStageExperience({ model: buildVirtualVenueModel(realEventId) }));
+    expect(sample).toContain("On a real show day, if the picture refreshes");
+    expect(sample).not.toContain('data-testid="stage-sound-toggle"');
+    expect(real).toContain("If the picture refreshes");
+    expect(real).not.toContain("On a real show day");
+    expect(real).toContain('data-testid="stage-sound-toggle"');
+  });
+
+  it("promises no show in the sample lobby, and still does in a real one", async () => {
+    const sample = await markup(LobbyPage(venue("event-summit")));
+    const real = await markup(LobbyPage(venue(realEventId)));
+    expect(sample).toContain("no show plays here");
+    expect(sample).not.toContain("Until it starts");
+    expect(sample).toContain('data-sample="true"');
+    expect(real).toContain("Until it starts");
+    expect(real).toContain('data-sample="false"');
+    const { welcomeThings } = await vi.importActual<typeof import("@/components/venue/VenueWelcome")>("@/components/venue/VenueWelcome");
+    expect(welcomeThings("event-summit", { live: false, networkingOpen: true, sample: true })[0].line).toContain("This sample has none");
+    expect(welcomeThings(realEventId, { live: false, networkingOpen: true })[0].line).toBe("The show plays on the main stage when it starts.");
+  });
+
   it("carries the sample line inside the venue, and a real venue does not", async () => {
     expect(await markup(LobbyPage(venue("event-summit")))).toContain('data-testid="venue-sample-line"');
     expect(await markup(LobbyPage(venue(realEventId)))).not.toContain('data-testid="venue-sample-line"');
@@ -233,6 +256,7 @@ describe("F12 the lobby greets before it asks", () => {
     expect(welcome).toBeGreaterThan(-1);
     expect(html.indexOf('data-testid="vip-code-card"')).toBeGreaterThan(welcome);
     expect(html.indexOf("Mobile note:")).toBeGreaterThan(welcome);
+    expect(html.indexOf("Browser check:")).toBeGreaterThan(welcome);
     // The real welcome greets; it does not tell a person with no registration that they are in.
     expect(fs.readFileSync("components/venue/VenueWelcome.tsx", "utf8")).not.toMatch(/You(&rsquo;|’|')re in/);
   });

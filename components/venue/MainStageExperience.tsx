@@ -59,7 +59,7 @@ export async function MainStageExperience({ model, saved = false, preview = fals
           <StagePlayer sample={isSampleEvent(model.eventId)} initialState={stageStreamState} eventId={model.eventId} eventName={model.eventName} stageId="main-stage" viewerRole="attendee" displayName={identity?.displayName || "Registered attendee"} profileId={identity?.attendeeId} initialStageStatus={stageStatus} host={host} />
           <div>
             <h1 className="text-xl font-black tracking-[-0.02em] text-balance sm:text-2xl">{liveSession?.title || "Main stage is standing by"}</h1>
-            <p className="mt-1 max-w-[65ch] text-sm leading-6 text-slate-600">If the picture refreshes or switches source behind the scenes, stay on this page. It comes back on its own.</p>
+            <p className="mt-1 max-w-[65ch] text-sm leading-6 text-slate-600">{isSampleEvent(model.eventId) ? "On a real show day, if" : "If"} the picture refreshes or switches source behind the scenes, stay on this page. It comes back on its own.</p>
           </div>
           <AttendeeStageJoinControls eventId={model.eventId} roomId="main-stage" attendeeId={identity?.attendeeId} initial={stageStatus} requestAction={requestAttendeeStageAccess} />
         </div>

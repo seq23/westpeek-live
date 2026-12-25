@@ -162,7 +162,8 @@ export function StagePlayer({ initialState, eventId, eventName, stageId = "main-
       {switching ? <StageSwitchingOverlay message={backendViewer ? `${state.activeStreamSource.replaceAll("_", " ")} transition in progress...` : attendeeOverlayMessage(state)} /> : null}
       <div className="relative">
         {player}
-        <StageSoundToggle soundOff={soundOff} needsGesture={audioBlocked && !preferences.muted} onToggle={toggleSound} />
+        {/* A sample's waiting screen has nothing to hear unless this person is on stage, and the button sat over its words. */}
+        {sample && shouldShowPreStream && !publishGrant ? null : <StageSoundToggle soundOff={soundOff} needsGesture={audioBlocked && !preferences.muted} onToggle={toggleSound} />}
       </div>
       {publishGrant && !ended ? <div className="px-3 pt-3"><AttendeeStageControls room={attendeeRoom} grant={publishGrant} goLive={host && !cameraLive ? hostGoLive : undefined} goLiveNote={host && streamYardLive ? TAKES_STREAMYARD_OFF : undefined} /></div> : null}
       <div className="flex items-center justify-between gap-3 rounded-b-3xl border-t border-white/10 bg-slate-950 px-4 py-3 text-xs text-slate-300">
