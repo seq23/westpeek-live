@@ -1,0 +1,38 @@
+name: tmp mutation proof 2 (never merge)
+on:
+  push:
+    branches: [tmp-wpl-owner-mutate2]
+permissions:
+  contents: read
+jobs:
+  mutate:
+    name: ${{ matrix.mutation }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mutation: [footer-follows-show, stage-inline-onerror, stage-inline-onerror-unit, networking-inline-onerror, room-inline-onerror, poll-hold, miles-stop, miles-approve, miles-test, miles-reminders]
+    env:
+      CI: true
+      PLAYWRIGHT_DISABLE_VIDEO: "1"
+      MUTATION: ${{ matrix.mutation }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Install the LiveKit server
+        run: |
+          set -Eeuo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/livekit.tar.gz" https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_linux_amd64.tar.gz
+          echo "29343c0fec9fd0ef87e68fd339eb7aae4b8c9c22217db7b5695bb0290f91eb54  $RUNNER_TEMP/livekit.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/livekit.tar.gz" -C "$RUNNER_TEMP" livekit-server
+          echo "LIVEKIT_SERVER_BIN=$RUNNER_TEMP/livekit-server" >> "$GITHUB_ENV"
+          echo "LIVEKIT_NODE_IP=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
+      - run: bash tmp-mutate.sh
