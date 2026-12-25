@@ -106,7 +106,8 @@ describe("a real event that the crew ended", () => {
   it("counts help requests by who sent them", async () => {
     const event = await createEventRecord({ name: `Help ${Date.now()}`, when: "now" }, owner);
     const roles = [undefined, "speaker", "speaker", "client"] as const;
-    for (const [index, askerRole] of roles.entries()) {
+    for (let index = 0; index < roles.length; index += 1) {
+      const askerRole = roles[index];
       await getRuntimeStore().appendSupportRequest({ id: `help-${index}`, eventId: event.id, subject: "TEST", status: "open", createdAt: new Date().toISOString(), askerRole });
     }
     const report = await getEventReport(event.id);
@@ -118,7 +119,7 @@ describe("a real event that the crew ended", () => {
 
 describe("the console header on a narrow phone", () => {
   it("lets the menu button wrap its label instead of cutting it", () => {
-    const markup = renderToStaticMarkup(createElement(WorkspaceNavList, { active: "/app/owner" } as never));
+    const markup = renderToStaticMarkup(createElement(WorkspaceNavList));
     const button = markup.match(/<button[^>]*data-testid="sidebar-menu"[^>]*>/)?.[0] ?? "";
     expect(button).toContain("lg:hidden");
     expect(button).not.toMatch(/truncate|whitespace-nowrap|overflow-hidden|text-ellipsis/);
