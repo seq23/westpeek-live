@@ -70,7 +70,7 @@ export async function scheduledEventsTooBigForPlan(now: Date = new Date()): Prom
     listEventRecords({ includeSeed: false }).catch(() => [] as RuntimeEventRecord[]),
     eventsFromUnapprovedRequests(),
   ]);
-  const upcoming = events.filter((event) => isStillToRun(event, now) && !(event.status === "draft" && unapproved.has(event.id)));
+  const upcoming = events.filter((event) => isStillToRun(event, now));
   const audiences = await Promise.all(upcoming.map((event) => registeredAudience(event.id)));
   const warnings: EventPlanWarning[] = [];
   upcoming.forEach((event, index) => {
