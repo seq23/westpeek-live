@@ -55,9 +55,11 @@ textarea {
     min-height: 2.75rem;
   }
 
-  /* A masked code is a long run of dots, which WebKit's break-all will not split: on an iPhone the
-     whole owner page scrolled sideways. anywhere splits it. */
-  :where(code.break-all) {
+  /* A masked code is a long run of dots, which WebKit will not split under break-all: on an iPhone the
+     whole owner page scrolled sideways. normal plus anywhere splits it. Not in :where, so that it
+     outranks the .break-all utility. */
+  code.break-all {
+    word-break: normal;
     overflow-wrap: anywhere;
   }
 
