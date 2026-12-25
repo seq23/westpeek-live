@@ -21,6 +21,7 @@ vi.mock("@/components/capacity/PlanUpgradeBanner", () => ({ PlanUpgradeBanner: (
 vi.mock("@/components/events/EventWorkspaceSpine", () => ({ EventWorkspaceSpine: () => null }));
 
 import AdminTestingLayout from "@/app/admin/testing/[eventId]/layout";
+import AdminTestingNotFound from "@/app/admin/testing/not-found";
 import AppEventLayout from "@/app/app/events/[eventId]/layout";
 import AppNotFound from "@/app/app/events/not-found";
 import ClientEventLayout from "@/app/client/[clientSlug]/events/[eventId]/layout";
@@ -122,7 +123,7 @@ describe("links into an event area", () => {
   it("each area answers with the not-found page and its door to the event code", () => {
     const venue = renderToStaticMarkup(createElement(VenueNotFound));
     expect(venue).toContain("This venue link does not match any event.");
-    for (const page of [VenueNotFound, CrewNotFound, SpeakerNotFound, SponsorNotFound, ClientNotFound, AppNotFound] as ComponentType[]) {
+    for (const page of [VenueNotFound, CrewNotFound, SpeakerNotFound, SponsorNotFound, ClientNotFound, AppNotFound, AdminTestingNotFound] as ComponentType[]) {
       const html = renderToStaticMarkup(createElement(page));
       expect(html).toContain("We can&#x27;t find that event");
       expect(html).toContain('href="/join"');

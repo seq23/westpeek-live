@@ -53,7 +53,8 @@ test("behind sign-in, an unknown event is a 404 too, and a demo event still open
   test.setTimeout(120_000);
   await loginAsMasterOperator(page);
   for (const address of ROLE_PAGES) {
-    const unknown = await page.request.get(address("zzz-not-real"));
+    const unknown = (await page.goto(address("zzz-not-real")))!;
+    await expect(page.getByRole("heading", { name: "We can't find that event" })).toBeVisible();
     const known = await page.request.get(address("demo"));
     console.log(`${address("zzz-not-real")} -> ${unknown.status()}   ${address("demo")} -> ${known.status()}`);
     expect(unknown.status()).toBe(404);
