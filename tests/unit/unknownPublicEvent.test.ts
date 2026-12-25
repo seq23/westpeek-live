@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import AgendaRoute from "@/app/events/[slug]/agenda/page";
@@ -27,7 +27,10 @@ const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 
 async function open(route: keyof typeof routes, slug: string) {
   const element = await routes[route]({ params: Promise.resolve({ slug }) });
-  return renderToStaticMarkup(element as ReactNode);
+  // The pages hold parts that load late; wait for all of them, as the browser would.
+  const stream = await renderToReadableStream(element as ReactNode);
+  await stream.allReady;
+  return new Response(stream).text();
 }
 
 /** The real D1 store over a database whose every statement fails the way D1 reports it. */
@@ -55,8 +58,8 @@ describe("public /events/[slug] links", () => {
     });
   }
 
-  it("a word every JavaScript object answers to is a 404 too", async () => {
-    await expect(open("event", "constructor")).rejects.toMatchObject(NOT_FOUND);
+  it("words every JavaScript object answers to are a 404 too", async () => {
+    for (const word of ["constructor", "__proto__"]) await expect(open("event", word)).rejects.toMatchObject(NOT_FOUND);
   });
 
   it("sample events and their short address still open", async () => {

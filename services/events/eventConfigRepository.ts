@@ -137,10 +137,15 @@ const eventLookupAliases: Record<string, string> = {
   "nova-founder-summit": "demo",
 };
 
+/** A map's own entry only: an address can spell "constructor", which every object answers to. */
+function ownEntry<T>(map: Record<string, T>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+}
+
 function normalizeEventLookupKey(rawCode: string | undefined) {
   const code = rawCode?.trim().toLowerCase();
   if (!code) return undefined;
-  return eventLookupAliases[code] || code;
+  return ownEntry(eventLookupAliases, code) || code;
 }
 
 function dynamicEventIndexRecord(code: string | undefined): EventIndexRecord | undefined {
@@ -324,7 +329,7 @@ export function getEventConfig(slugOrEventId: string | undefined): EventConfigRe
   const code = normalizeEventLookupKey(slugOrEventId);
   if (!code) return undefined;
   const record = getEventIndex().find((item) => item.slug === code || item.eventId === code || item.publicCode.toLowerCase() === code);
-  return record ? (eventConfigs[record.slug] || dynamicEventConfig(record.slug)) : (eventConfigs[code] || dynamicEventConfig(code));
+  return record ? (eventConfigs[record.slug] || dynamicEventConfig(record.slug)) : (ownEntry(eventConfigs, code) || dynamicEventConfig(code));
 }
 
 /**
@@ -343,12 +348,12 @@ export function getAttendeeConfig(slugOrEventId: string | undefined): AttendeeCo
   const code = normalizeEventLookupKey(slugOrEventId);
   if (!code) return undefined;
   const record = getEventIndex().find((item) => item.slug === code || item.eventId === code || item.publicCode.toLowerCase() === code);
-  return record ? (attendeeConfigs[record.slug] || dynamicAttendeeConfig(record.slug)) : (attendeeConfigs[code] || dynamicAttendeeConfig(code));
+  return record ? (attendeeConfigs[record.slug] || dynamicAttendeeConfig(record.slug)) : (ownEntry(attendeeConfigs, code) || dynamicAttendeeConfig(code));
 }
 
 export function getEventAccessConfig(slug: string): EventAccessConfigRecord | undefined {
   const access = accessIndex as AccessIndex;
-  return access.events[slug] || dynamicAccessConfig(slug);
+  return ownEntry(access.events, slug) || dynamicAccessConfig(slug);
 }
 
 export function destinationForRole(role: V4SpecialGuestRole, eventId: string) {

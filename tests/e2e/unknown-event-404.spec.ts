@@ -8,6 +8,7 @@ const SHOTS = "artifacts/unknown-event-404";
 const PAGES = ["", "/agenda", "/register", "/speakers", "/sponsors"];
 
 test("an unknown event link answers 404 and a known one answers 200", async ({ request }) => {
+  expect((await request.get("/events/constructor")).status()).toBe(404);
   for (const child of PAGES) {
     const unknown = await request.get(`/events/not-a-real-event${child}`);
     const known = await request.get(`/events/demo${child}`);
