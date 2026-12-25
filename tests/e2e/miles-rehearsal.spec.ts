@@ -211,6 +211,14 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await expect(speaker.getByTestId("teleprompter-card-title")).toHaveText("Story");
     say("speaker", "read the teleprompter and moved to card 2", "Story");
     await picture(speaker, "speaker-teleprompter-390");
+    // The speaker is named on Main talk, so their page has a slot that can say "You're on now".
+    await gotoAndAssert(page, `/app/events/${eventId}/run-of-show`);
+    const mainTalk = page.locator('[data-testid^="ros-segment-"]').filter({ has: page.getByRole("heading", { name: "Main talk" }) });
+    await mainTalk.locator("summary").click();
+    await mainTalk.locator(`[data-testid^="segment-speaker-"][data-testid$="-${speakerId}"]`).check();
+    await mainTalk.locator('[data-testid^="segment-people-save-"]').click();
+    await expect(mainTalk.getByTestId("ros-segment-people")).toContainText("TEST Speaker");
+    say("operator", "named the speaker on Main talk", "TEST Speaker");
 
     // 5. An attendee registers and comes in.
     const attendee = await windowFor("attendee", 390);
@@ -267,6 +275,9 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await expect(speaker.getByTestId("live-cue-banner")).toContainText("wrap in 2 minutes", { timeout: 20_000 });
     say("speaker", "saw the live cue arrive without reloading", await text(speaker.getByTestId("live-cue-banner")));
     await picture(speaker, "speaker-live-cue-390");
+    await gotoAndAssert(speaker, `/speaker/events/${eventId}`);
+    await expect(speaker.getByTestId("speaker-your-slot")).toContainText("You're on now");
+    say("speaker", "opened their page during their part", await text(speaker.getByTestId("speaker-your-slot")));
 
     // 9. Buttons and typed questions, during the show.
     await client.reload();
@@ -332,6 +343,10 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await expect(client.getByTestId("client-ros-now")).toHaveCount(0);
     await gotoAndAssert(speaker, `/speaker/events/${eventId}/teleprompter`);
     await expect(speaker.getByTestId("show-clock")).toHaveAttribute("data-status", "ended");
+    await gotoAndAssert(speaker, `/speaker/events/${eventId}`);
+    await expect(speaker.getByTestId("speaker-your-slot")).toContainText("You were on at");
+    await expect(speaker.getByTestId("speaker-your-slot")).not.toContainText("You're on now");
+    await picture(speaker, "speaker-after-end-390");
     await gotoAndAssert(attendee, `/venue/${eventId}/run-of-show`);
     await expect(attendee.locator("body")).toContainText("The show is over");
     await expect(attendee.locator('[data-run-of-show-state="now"]')).toHaveCount(0);
