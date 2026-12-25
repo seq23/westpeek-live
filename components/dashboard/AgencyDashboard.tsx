@@ -65,7 +65,7 @@ export async function AgencyDashboard() {
         <MetricCard label="Live now" value={live.length} />
         <MetricCard label="Events in motion" value={inMotion.length} />
         <MetricCard label="Drafts" value={drafts.length} />
-        <MetricCard label="Clients" value={clients.length} />
+        <MetricCard label="Clients" value={clients.filter((client) => client.status !== "archived").length} />
       </div>
 
       <SectionCard title="Your events" eyebrow="Real rows">

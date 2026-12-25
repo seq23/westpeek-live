@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireWorkspaceActor, WorkspaceActorRequiredError } from "@/lib/auth/workspaceActor";
 import { parseQuestionLines } from "@/services/attendees/registrationQuestions";
 import { getEventTemplate } from "@/services/events/eventTemplateService";
-import { archiveEventRecord, createClientRecord, createEventRecord, isRuntimeSchemaMissing, restoreEventRecord, setEventStatus, updateEventRecord, type CreateEventInput } from "@/services/events/eventRepository";
+import { requireOperatorAccessForRequest } from "@/lib/auth/operatorRequestGuard";
+import { archiveClientRecord, archiveEventRecord, createClientRecord, createEventRecord, isRuntimeSchemaMissing, restoreClientRecord, restoreEventRecord, setEventStatus, updateEventRecord, type CreateEventInput } from "@/services/events/eventRepository";
 import type { EventStatus } from "@/types/core";
 import { safeLocalPath } from "@/lib/security/safeLocalPath";
 
@@ -148,4 +149,29 @@ export async function createClientAction(formData: FormData): Promise<void> {
     failureRedirect(returnTo, error);
   }
   redirect(destination);
+}
+
+/** Archive or restore a client: owner or operator only, like the other things that put work away. */
+async function moveClient(formData: FormData, move: typeof archiveClientRecord, done: "archived" | "restored"): Promise<void> {
+  const returnTo = safeLocalPath(field(formData, "returnTo"), "/app/clients");
+  let destination = returnTo;
+  try {
+    const access = await requireOperatorAccessForRequest();
+    if (!access.ok) throw new Error("Owner or operator access is needed to archive or restore a client.");
+    const actor = await requireWorkspaceActor();
+    const client = await move(field(formData, "clientId"), actor);
+    revalidatePath("/app/clients");
+    destination = `${returnTo}${returnTo.includes("?") ? "&" : "?"}${done}=${encodeURIComponent(client.id)}`;
+  } catch (error) {
+    failureRedirect(returnTo, error);
+  }
+  redirect(destination);
+}
+
+export async function archiveClientAction(formData: FormData): Promise<void> {
+  await moveClient(formData, archiveClientRecord, "archived");
+}
+
+export async function restoreClientAction(formData: FormData): Promise<void> {
+  await moveClient(formData, restoreClientRecord, "restored");
 }

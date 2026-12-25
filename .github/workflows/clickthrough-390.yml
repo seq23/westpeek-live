@@ -13,6 +13,7 @@ on:
       - "components/**"
       - "tests/e2e/clickthrough-390.spec.ts"
       - "tests/e2e/how-miles-works.spec.ts"
+      - "tests/e2e/request-spam-phone.spec.ts"
       - "tests/e2e/helpers/**"
       - "tests/e2e/poll-leaving.spec.ts"
       - "lib/ui/**"
@@ -82,6 +83,18 @@ jobs:
         with:
           name: how-miles-shots-${{ github.run_id }}
           path: test-results/how-miles-shots/
+          retention-days: 14
+
+      # Its own run: it puts a set-aside request into the file store, so it shares nothing with the walk above.
+      - name: Run the spam controls on a phone (320 and 390 px)
+        run: npx playwright test tests/e2e/request-spam-phone.spec.ts --project=mobile-chromium --reporter=list,html
+
+      - name: Keep the pictures of the spam controls
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: spam-controls-shots-${{ github.run_id }}
+          path: test-results/**/*.png
           retention-days: 14
 
       - name: Upload the report and traces
