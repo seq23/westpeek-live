@@ -21,6 +21,10 @@ for (const width of [320, 390]) {
   for (const scheme of ["light", "dark"] as const) {
     test(`the not-found page at ${width} px, ${scheme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      // The browser logs the page's own 404 status; anything else in the console is a fault.
+      page.on("console", (message) => message.type() === "error" && !message.text().includes("status of 404") && errors.push(message.text()));
       await page.emulateMedia({ colorScheme: scheme });
       const response = await page.goto("/events/not-a-real-event");
       expect(response?.status()).toBe(404);
@@ -32,6 +36,7 @@ for (const width of [320, 390]) {
       await door.click();
       await expect(page).toHaveURL(/\/join$/);
       await expect(page.getByRole("heading", { name: "Join your event" })).toBeVisible();
+      expect(errors).toEqual([]);
     });
   }
 }
