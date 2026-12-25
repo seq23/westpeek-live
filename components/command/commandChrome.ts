@@ -33,4 +33,4 @@ export const COMMAND_CHIP_STATIC = `${COMMAND_CHIP} bg-white/15 text-white`;
  * scroller, so on a phone a menu is a sheet at the bottom of the screen, which is where a thumb is
  * anyway. From xl up the row fits whole, nothing scrolls, and the menu is the dropdown it was.
  */
-export const COMMAND_PANEL = "fixed inset-x-3 bottom-3 z-40 max-h-[70vh] overflow-auto rounded-2xl border border-brand-line bg-white shadow-xl xl:absolute xl:inset-x-auto xl:bottom-auto xl:mt-2";
+export const COMMAND_PANEL = "fixed inset-x-3 bottom-3 z-40 max-h-[70vh] overflow-auto rounded-2xl border border-brand-line bg-white text-brand-black shadow-xl xl:absolute xl:inset-x-auto xl:bottom-auto xl:mt-2";
