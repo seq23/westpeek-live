@@ -2,10 +2,11 @@ import Link from "next/link";
 import { SectionCard } from "@/components/shared/SectionCard";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { LocalTime } from "@/components/shared/LocalTime";
-import { approveEventRequestAction, declineEventRequestAction, markRequestPaidAction } from "@/lib/actions/eventRequestActions";
+import { SubmitOnce } from "@/components/forms/SubmitOnce";
+import { approveEventRequestAction, bringRequestBackAction, declineEventRequestAction, markRequestPaidAction } from "@/lib/actions/eventRequestActions";
 import { INSTRUCTION_AUDIENCES } from "@/services/event-intake/eventRequestEmails";
 import { listEventRequests, sortRequestsByAttention } from "@/services/event-intake/eventRequestPipeline";
-import { budgetRangeLabel, EVENT_REQUEST_STATE_LABELS, formatPrice, type EventRequestRecord } from "@/types/eventRequest";
+import { budgetRangeLabel, EVENT_REQUEST_STATE_LABELS, formatPrice, isSetAsideAsSpam, type EventRequestRecord } from "@/types/eventRequest";
 
 /**
  * Every request that has come in, and the one thing each of them is waiting for.
@@ -39,8 +40,8 @@ function RequestFacts({ request }: { request: EventRequestRecord }) {
     <dl className="mt-3 grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
       {facts.filter(([, value]) => value).map(([label, value]) => (
         <div key={label} className="flex gap-2">
-          <dt className="font-black text-brand-muted">{label}</dt>
-          <dd>{value}</dd>
+          <dt className="shrink-0 font-black text-brand-muted">{label}</dt>
+          <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
         </div>
       ))}
     </dl>
@@ -48,7 +49,10 @@ function RequestFacts({ request }: { request: EventRequestRecord }) {
 }
 
 export async function EventRequestPipelinePanel({ query }: { query?: Record<string, string | undefined> }) {
-  const requests = sortRequestsByAttention(await listEventRequests());
+  const all = sortRequestsByAttention(await listEventRequests());
+  // What the spam check set aside is not a request anybody is waiting on: its own closed fold, below.
+  const requests = all.filter((request) => !isSetAsideAsSpam(request));
+  const spam = all.filter(isSetAsideAsSpam);
   const waiting = requests.filter((request) => request.state === "requested" || request.state === "confirmed").length;
 
   return (
@@ -66,6 +70,11 @@ export async function EventRequestPipelinePanel({ query }: { query?: Record<stri
           </p>
         ) : null}
         {query?.declined ? <p className="rounded-2xl bg-slate-100 p-3 text-sm font-bold text-slate-800" data-testid="request-declined">Declined. Tell the client yourself; nothing was mailed.</p> : null}
+        {query?.restored ? (
+          <p className="rounded-2xl bg-emerald-50 p-3 text-sm font-bold text-emerald-900" data-testid="request-restored">
+            Brought back.{query.draft === "1" ? " It has a draft event." : " The draft event could not be made, so make it by hand from New event."}{query.mail === "1" ? " You were emailed about it." : " The email to you did not go, so reply to them from here."}
+          </p>
+        ) : null}
 
         {requests.length ? (
           <div className="mt-4 space-y-4">
@@ -81,6 +90,9 @@ export async function EventRequestPipelinePanel({ query }: { query?: Record<stri
                   </span>
                 </div>
 
+                {request.state === "requested" && request.botCheck === "unchecked" ? (
+                  <p className="mt-2 rounded-2xl bg-amber-50 p-3 text-xs font-bold text-amber-900" data-testid={`request-not-checked-${request.id}`}>Not checked: the bot check did not run on this one. Read it before you act on it.</p>
+                ) : null}
                 <RequestFacts request={request} />
                 {request.notes ? <p className="mt-2 rounded-2xl bg-brand-ash p-3 text-xs">{request.notes}</p> : null}
 
@@ -147,9 +159,30 @@ export async function EventRequestPipelinePanel({ query }: { query?: Record<stri
           </div>
         ) : (
           <div className="mt-4">
-            <EmptyState title="No requests yet" body="Anything submitted at westpeek.live/request-event lands here with its budget range, and is priced from this page." />
+            <EmptyState title={spam.length ? "No requests waiting" : "No requests yet"} body="Anything submitted at westpeek.live/request-event lands here with its budget range, and is priced from this page." />
           </div>
         )}
+
+        {spam.length ? (
+          <details className="mt-4 rounded-3xl border border-brand-line px-4" data-testid="request-spam-fold">
+            <summary className="flex min-h-12 cursor-pointer items-center text-sm font-black">Spam ({spam.length})</summary>
+            <p className="text-xs text-brand-muted">These came in without the security check and were read as spam. Nothing was emailed and no event was made. A real person in here? Bring it back.</p>
+            <div className="my-4 space-y-3">
+              {spam.map((request) => (
+                <div key={request.id} className="rounded-2xl bg-brand-ash p-3 [overflow-wrap:anywhere]" data-testid={`request-spam-row-${request.id}`}>
+                  <p className="text-sm font-black text-brand-black">{request.company || request.name}</p>
+                  <p className="text-xs text-brand-muted">{request.name} · {request.email} · came in <LocalTime iso={request.createdAt} mode="datetime" /></p>
+                  <RequestFacts request={request} />
+                  {request.notes ? <p className="mt-2 text-xs">{request.notes}</p> : null}
+                  <form action={bringRequestBackAction} className="mt-3">
+                    <input type="hidden" name="requestId" value={request.id} />
+                    <SubmitOnce className="min-h-11 rounded-full border border-brand-line bg-white px-4 text-xs font-black">Not spam, bring it back</SubmitOnce>
+                  </form>
+                </div>
+              ))}
+            </div>
+          </details>
+        ) : null}
       </div>
     </SectionCard>
   );

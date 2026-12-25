@@ -2,6 +2,9 @@ import Link from "next/link";
 import { HouseLogo } from "@/components/brand/HouseLogo";
 import { requestEventProduction } from "@/lib/actions/requestEventActions";
 import { BUDGET_RANGES } from "@/types/eventRequest";
+import { LinkFreeInput } from "@/components/forms/LinkFreeInput";
+import { SubmitOnce } from "@/components/forms/SubmitOnce";
+import { isLinkFreeField, LINK_FREE_LINES } from "@/lib/forms/linkFreeField";
 import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { turnstileSiteKey } from "@/lib/security/turnstile";
 
@@ -9,14 +12,14 @@ const fields = [
   ["name", "Name", "Your name"],
   ["email", "Email", "you@example.com"],
   ["company", "Company", "Company or team"],
-  ["eventType", "Event type", "Webinar, summit, workshop, demo day"],
-  ["eventDate", "Target date", "Known date or timing window"],
+  ["eventType", "Event type", "Webinar or summit"],
+  ["eventDate", "Target date", "Date or month"],
   ["audienceSize", "Expected audience size", "50, 500, 5,000..."],
-  ["livestreamNeeds", "Livestream needs", "Main stage, backstage, recording, replay"],
-  ["networkingNeeds", "Networking / breakout needs", "Speed networking, breakouts, VIP rooms"],
-  ["sponsorExpoNeeds", "Sponsor / expo needs", "Booths, lead capture, sponsor reporting"],
-  ["speakerCount", "Speaker count", "Number of speakers/panelists"],
-  ["supportLevel", "Support level", "Full production, day-of support, platform only"],
+  ["livestreamNeeds", "Livestream needs", "Stage, recording"],
+  ["networkingNeeds", "Networking / breakout needs", "Breakout rooms"],
+  ["sponsorExpoNeeds", "Sponsor / expo needs", "Booths, lead capture"],
+  ["speakerCount", "Speaker count", "A number is fine"],
+  ["supportLevel", "Support level", "Full, day-of, platform"],
 ] as const;
 
 /**
@@ -55,7 +58,7 @@ function RequestReceived() {
   );
 }
 
-export default async function RequestEventPage({ searchParams }: { searchParams?: Promise<{ status?: string }> }) {
+export default async function RequestEventPage({ searchParams }: { searchParams?: Promise<{ status?: string; field?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const status = resolvedSearchParams?.status;
   /*
@@ -65,6 +68,7 @@ export default async function RequestEventPage({ searchParams }: { searchParams?
     request that reached nothing still told the visitor it had arrived.
   */
   const received = status === "received";
+  const linkField = resolvedSearchParams?.field;
   return (
     <main className="min-h-screen bg-brand-ash px-5 py-10 text-brand-black sm:px-8 lg:px-12">
       <section className="mx-auto max-w-3xl rounded-[2rem] border border-brand-line bg-white p-6 shadow-brand sm:p-10">
@@ -77,6 +81,7 @@ export default async function RequestEventPage({ searchParams }: { searchParams?
             <h1 className="mt-3 text-4xl font-black tracking-tight">Request Event production support.</h1>
             <p className="mt-4 text-sm leading-6 text-brand-muted">This is the public planning front door. It does not create an admin account, unlock the producer workspace, or expose self-serve billing. We use it to scope your event before opening production operations.</p>
             {status === "missing" ? <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800">Name, a valid email and a budget range are required.</p> : null}
+            {status === "link" && isLinkFreeField(linkField) ? <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800" data-testid="request-event-link-refused">{LINK_FREE_LINES[linkField]}, so nothing was sent. A link is fine in the notes.</p> : null}
             {status === "check" ? <p className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800">The security check did not go through, so nothing was sent. Please submit the form again.</p> : null}
             {status === "busy" || status === "paused" ? (
               <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800">
@@ -94,7 +99,11 @@ export default async function RequestEventPage({ searchParams }: { searchParams?
               {fields.map(([name, label, placeholder]) => (
                 <div key={name}>
                   <label htmlFor={name} className="text-sm font-black">{label}{name === "name" || name === "email" ? <span className="text-brand-orange"> *</span> : null}</label>
-                  <input id={name} name={name} type={name === "email" ? "email" : "text"} required={name === "name" || name === "email"} placeholder={placeholder} className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" />
+                  {isLinkFreeField(name) ? (
+                    <LinkFreeInput field={name} id={name} name={name} type="text" required={name === "name"} placeholder={placeholder} className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" />
+                  ) : (
+                    <input id={name} name={name} type={name === "email" ? "email" : "text"} required={name === "email"} placeholder={placeholder} className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm" />
+                  )}
                 </div>
               ))}
               {/*
@@ -115,7 +124,7 @@ export default async function RequestEventPage({ searchParams }: { searchParams?
                 <textarea id="notes" name="notes" rows={5} placeholder="Anything else producers should know before scoping the event." className="mt-2 w-full rounded-3xl border border-brand-line px-5 py-4 text-sm" />
               </div>
               <TurnstileWidget siteKey={turnstileSiteKey()} action="request_event" />
-              <button className="rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Submit event request</button>
+              <SubmitOnce className="rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Submit event request</SubmitOnce>
             </form>
           </>
         )}

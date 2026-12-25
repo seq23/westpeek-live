@@ -36,7 +36,9 @@ needs("app/request-event/page.tsx", requestPage, ["BUDGET_RANGES", 'name="budget
 if (requestPage.includes("Create account") || requestPage.includes("/billing")) failures.push("The public request form must not create an account or expose billing.");
 
 const requestAction = read("lib/actions/requestEventActions.ts");
-needs("lib/actions/requestEventActions.ts", requestAction, ["isBudgetRange(budgetRange)", "budgetRange,", "attachEventToRequest"]);
+needs("lib/actions/requestEventActions.ts", requestAction, ["isBudgetRange(budgetRange)", "budgetRange,", "draftEventForRequest(record)"]);
+// The draft is made and attached in one place, which bringing a request back from spam uses too.
+needs("services/events/requestEventFollowUp.ts", read("services/events/requestEventFollowUp.ts"), ["attachEventToRequest"]);
 if (!/!isBudgetRange\(budgetRange\)[\s\S]{0,80}status=missing/.test(requestAction)) failures.push("A request with no budget band, or one nobody offered, must be refused server-side.");
 
 const types = read("types/eventRequest.ts");

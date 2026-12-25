@@ -51,6 +51,10 @@ export type AuditAction =
   | "last_minute_change_rollback"
   | "request_event_production"
   | "request_event_notification_failed"
+  | "request_event_set_aside_as_spam"
+  | "request_event_brought_back_from_spam"
+  | "client_archived"
+  | "client_restored"
   // Raised when public intake could not be stored. Before this existed there
   // was no action for a dropped request, because a dropped request was
   // indistinguishable from a stored one.

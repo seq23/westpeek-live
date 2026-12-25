@@ -112,7 +112,7 @@ export default async function CreateEventPage({ searchParams }: { searchParams?:
               <p className="mt-1 text-xs text-brand-muted">Leave as West Peek for your own Rooms. Pick an existing client or type a new one below.</p>
               <select id="clientId" name="clientId" defaultValue={initialClientId} className="mt-2 min-h-12 w-full rounded-full border border-brand-line px-5 text-sm">
                 <option value="">West Peek (own event)</option>
-                {clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
+                {clients.filter((client) => client.status !== "archived").map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
               </select>
             </div>
             <div>

@@ -29,7 +29,7 @@ export const GATE_WIDE_ATTEMPTS_PER_WINDOW = 20; // must match ratelimits[GATE_L
 /** The scope for an attempt whose event the server could not resolve: all such attempts share one count. */
 export const UNKNOWN_EVENT_SCOPE = "unknown-event";
 
-export type GateName = "owner" | "operator" | "crew" | "special_guest" | "attendee_return" | "vip_redeem" | "login" | "reset_email" | "request_event" | "video_viewer" | "analytics_beacon" | "miles_ask";
+export type GateName = "owner" | "operator" | "crew" | "special_guest" | "attendee_return" | "vip_redeem" | "login" | "reset_email" | "request_event" | "video_viewer" | "analytics_beacon" | "miles_ask" | "help_form";
 
 /**
  * When the limiter itself is down. The production doors (owner opens every event, operator and crew
@@ -59,6 +59,8 @@ const FAIL_CLOSED: Record<GateName, boolean> = {
   // Someone who cannot get in asking for a person: a broken limiter must not silence them. The
   // per-event ceiling on unregistered asks (services/miles/concierge.ts) still holds.
   miles_ask: false,
+  // The same bargain for the plain help form.
+  help_form: false,
 };
 
 export type GateAttempt =

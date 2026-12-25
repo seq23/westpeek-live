@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { firstLinkField } from "@/lib/forms/linkFreeField";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { recordAnalyticsEvent } from "@/services/analytics/analyticsEventService";
 import { getEventConfig } from "@/services/events/eventConfigRepository";
@@ -48,6 +49,9 @@ export async function submitEventRegistration(formData: FormData) {
   if (!eventId || !slug) throw new Error("Registration requires event identity.");
   if (!email.includes("@")) throw new Error("Registration requires a valid email address.");
   if (!name || !company) throw new Error("Registration requires name and company/affiliation.");
+  // These three show on the People page and reach the crew: words only, as on the event request form.
+  const linked = firstLinkField({ name, company, title });
+  if (linked) redirect(`/events/${encodeURIComponent(slug)}/register?link=${linked}`);
   // A runtime-created event must be hydrated in THIS request: a server action can run in a fresh
   // isolate where no page has loaded the overlay yet, and registration then failed with
   // "unconfigured event" for a real Room (found by the two-browser networking journey, 16 Sep 2026).
