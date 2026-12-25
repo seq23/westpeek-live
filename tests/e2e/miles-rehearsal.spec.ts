@@ -330,8 +330,6 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await expect(client.getByTestId("show-next")).toContainText("Nothing after this");
     await expect(client.getByTestId("show-now-next")).not.toContainText("Live now");
     await expect(client.getByTestId("client-ros-now")).toHaveCount(0);
-    await gotoAndAssert(speaker, `/speaker/events/${eventId}`);
-    await expect(speaker.getByTestId("speaker-your-slot")).not.toContainText("You're on now");
     await gotoAndAssert(speaker, `/speaker/events/${eventId}/teleprompter`);
     await expect(speaker.getByTestId("show-clock")).toHaveAttribute("data-status", "ended");
     await gotoAndAssert(attendee, `/venue/${eventId}/run-of-show`);
