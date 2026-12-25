@@ -5,8 +5,8 @@ import { withViewAs } from "@/lib/auth/viewAsGuard";
 import { getEventShow, segmentsForSpeaker, showTimezone } from "@/services/run-of-show/eventShow";
 import { formatEventDate } from "@/lib/utils/format";
 
-/** "You're on at 6:31 PM": the speaker's own segments from the run of show, by time. */
-async function YourSlot({ eventId, speakerId }: { eventId: string; speakerId: string }) {
+/** "You're on at 6:31 PM": the speaker's own segments from the run of show. Once a part has started, the time it really started. */
+export async function YourSlot({ eventId, speakerId }: { eventId: string; speakerId: string }) {
   const show = await getEventShow(eventId).catch(() => undefined);
   const mine = show ? segmentsForSpeaker(show, speakerId) : [];
   const timezone = showTimezone(eventId);
@@ -17,7 +17,7 @@ async function YourSlot({ eventId, speakerId }: { eventId: string; speakerId: st
         <ul className="mt-2 space-y-2">
           {mine.map((run) => (
             <li key={run.segment.id} className="text-lg font-black text-slate-950">
-              {run.state === "current" ? "You're on now" : run.state === "skipped" ? "Skipped" : run.state === "not_run" ? "Not run" : `${run.state === "done" ? "You were on at" : run.state === "unknown" ? "Planned for" : "You're on at"} ${formatEventDate(run.segment.startAt, timezone)}`}: {run.segment.title}
+              {run.state === "current" ? `You're on now${run.actualStartAt ? ` (since ${formatEventDate(run.actualStartAt, timezone)})` : ""}` : run.state === "skipped" ? "Skipped" : run.state === "not_run" ? "Not run" : `${run.state === "done" ? "You were on at" : run.state === "unknown" ? "Planned for" : "You're on at"} ${formatEventDate(run.actualStartAt ?? run.segment.startAt, timezone)}`}: {run.segment.title}
               <span className="block text-sm font-normal text-slate-600">{run.segment.durationMinutes} min · {run.segment.room}{run.segment.host ? ` · host ${run.segment.host}` : ""}</span>
             </li>
           ))}

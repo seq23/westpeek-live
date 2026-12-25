@@ -84,6 +84,17 @@ test("a sponsor sees their own leads and report screens", async ({ page }) => {
   await page.screenshot({ path: "artifacts/leftovers-phone/sponsor-report-390.png", fullPage: true });
 });
 
+test("the page shown when setup is unfinished says so in plain words", async ({ page }) => {
+  await page.goto("/production-access/setup-error");
+  await onPhones(page, "setup-error", "main", false);
+  const fold = page.locator("summary");
+  expect((await fold.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5);
+  await expect(page.getByText("Production access is not configured yet.")).toBeHidden();
+  await fold.click();
+  await expect(page.getByText("Production access is not configured yet.")).toBeVisible();
+  await onPhones(page, "setup-error-opened", "main", false);
+});
+
 test("the owner's screens: what Miles remembers, the stop switch, the cap, settings", async ({ page }) => {
   test.setTimeout(120_000);
   await ownerSignIn(page);

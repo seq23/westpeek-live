@@ -42,13 +42,35 @@ export interface EventPlanWarning {
   shortfalls: PlanShortfall[];
 }
 
-/** Every event still to run that the current plans cannot carry. Read by the red banner, /app/capacity and the health route. */
+const NOT_APPROVED = new Set(["requested", "declined"]);
+
+/**
+ * The events drafted from a request nobody has said yes to: still waiting, declined, or set aside as
+ * spam. Read from the request's own state each time, so one brought back and approved counts again.
+ * A request list that cannot be read answers "none", so the warning stays.
+ */
+async function eventsFromUnapprovedRequests(): Promise<Set<string>> {
+  try {
+    const requests = await getRuntimeStore().listEventRequests(500);
+    return new Set(requests.flatMap((request) => (NOT_APPROVED.has(request.state) && request.eventId ? [request.eventId] : [])));
+  } catch (error) {
+    console.warn(`plan check: could not read the requests, so every event counts: ${error instanceof Error ? error.message : String(error)}`);
+    return new Set();
+  }
+}
+
+/**
+ * Every event still to run that the current plans cannot carry, except a draft from a request not yet
+ * approved (a draft a producer has since scheduled counts). Read by the red banner, /app/capacity and
+ * the health route.
+ */
 export async function scheduledEventsTooBigForPlan(now: Date = new Date()): Promise<{ plans: RecordedPlans; warnings: EventPlanWarning[] }> {
-  const [plans, events] = await Promise.all([
+  const [plans, events, unapproved] = await Promise.all([
     currentPlans(),
     listEventRecords({ includeSeed: false }).catch(() => [] as RuntimeEventRecord[]),
+    eventsFromUnapprovedRequests(),
   ]);
-  const upcoming = events.filter((event) => isStillToRun(event, now));
+  const upcoming = events.filter((event) => isStillToRun(event, now) && !(event.status === "draft" && unapproved.has(event.id)));
   const audiences = await Promise.all(upcoming.map((event) => registeredAudience(event.id)));
   const warnings: EventPlanWarning[] = [];
   upcoming.forEach((event, index) => {

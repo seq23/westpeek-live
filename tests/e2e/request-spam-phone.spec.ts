@@ -6,9 +6,9 @@ import { requiredDay1Default } from "./helpers/day1AccessDefaults";
 import { loginAsOperator } from "./helpers/roleJourney";
 
 /**
- * The spam controls on a phone, 320 and 390 px: the request form holds back a link in a name, the
- * Spam fold on /app/requests gives a set-aside request back, and a client can be archived and
- * restored. There is no AI on a local server, so the set-aside row is put into the file store by
+ * The request desk on a phone, 320 and 390 px: the request form holds back a link in a name, the
+ * Spam fold on /app/requests gives a set-aside request back, a request raises the red plan bar only
+ * once it is approved, and a client can be archived and restored. There is no AI on a local server, so the set-aside row is put into the file store by
  * hand, which is also why this runs on its own.
  */
 const STORE = process.env.AGENCY_EVENT_OS_RUNTIME_STORE_PATH || ".runtime-data/local-playwright-runtime.json";
@@ -116,6 +116,57 @@ for (const width of [320, 390]) {
       await expect(row).toHaveCount(0);
       await fits(page);
       await page.screenshot({ path: test.info().outputPath(`brought-back-${width}.png`), fullPage: true });
+    });
+
+    test("a request raises the red plan bar once approved, not while waiting or declined", async ({ page }) => {
+      test.setTimeout(120_000);
+      const company = `Smoke TEST bar ${width} ${Date.now()}`;
+      const bar = page.getByTestId("plan-upgrade-banner");
+      /** How many events the bar counts; no bar is none. Read only after a fresh load. */
+      const counted = async () => ((await bar.count()) ? Number(await bar.getAttribute("data-events")) : 0);
+      const look = async (label: string) => {
+        await fits(page);
+        await page.screenshot({ path: test.info().outputPath(`plan-bar-${label}-${width}.png`) });
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.screenshot({ path: test.info().outputPath(`plan-bar-${label}-${width}-dark.png`) });
+        await page.emulateMedia({ colorScheme: "light" });
+      };
+      await loginAsOperator(page, "/app/requests");
+      await gotoAndAssert(page, "/app/requests");
+      const before = await counted();
+
+      await gotoAndAssert(page, "/request-event");
+      await page.locator("#name").fill("Smoke TEST plan bar");
+      await page.locator("#email").fill("smoke-test@example.com");
+      await page.locator("#company").fill(company);
+      await page.locator("#eventType").fill("Summit");
+      await page.locator("#eventDate").fill(new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10));
+      await page.getByTestId("request-event-budget").selectOption({ index: 1 });
+      await page.getByRole("button", { name: /submit event request/i }).click();
+      await expect(page.getByTestId("request-event-received")).toBeVisible();
+
+      await gotoAndAssert(page, "/app/requests");
+      const row = page.locator('[data-testid^="request-row-"]').filter({ hasText: company });
+      await expect(row).toHaveAttribute("data-state", "requested");
+      // The draft event exists, so a bar that stays put is a choice and not a missing event.
+      await expect(row.locator('a[href^="/app/events/"]')).toBeVisible();
+      expect(await counted(), "a request nobody has approved").toBe(before);
+      await look("waiting");
+
+      await row.locator('input[name="price"]').fill("4500");
+      await row.locator('textarea[name="scopeSummary"]').fill("TEST scope, nothing is being sold.");
+      await row.getByRole("button", { name: /approve and send/i }).click();
+      await expect(row).toHaveAttribute("data-state", "approved");
+      await gotoAndAssert(page, "/app/requests");
+      expect(await counted(), "once approved").toBe(before + 1);
+      await look("approved");
+
+      await row.locator('input[name="declineReason"]').fill("TEST, not taking it");
+      await row.getByRole("button", { name: "Decline", exact: true }).click();
+      await expect(row).toHaveAttribute("data-state", "declined");
+      await gotoAndAssert(page, "/app/requests");
+      expect(await counted(), "once declined").toBe(before);
+      await look("declined");
     });
 
     test("a client can be archived and restored", async ({ page }) => {
