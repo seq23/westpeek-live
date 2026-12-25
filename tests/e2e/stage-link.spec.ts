@@ -107,6 +107,9 @@ test("connecting, connected, dropped, back, lost: the footer says which", async 
 
   await killServer();
   await expect(footer).toHaveText("Connection lost · reload the page to rejoin", { timeout: 120_000 });
+  // The words over the picture agree with the footer: nothing comes back by itself now.
+  await expect(guest.getByTestId("stage-nobody-on-camera")).toContainText("Reload the page to rejoin the stage.");
+  await expect(guest.getByTestId("stage-player")).not.toContainText("by itself");
   await shot(testInfo, guest, "lost");
   await context.close();
 });
@@ -118,6 +121,8 @@ test("a stage it cannot join says not connected", async ({ page, browser, reques
   const { guest, context, release, footer } = await guestOnStage(browser, eventId, "ws://127.0.0.1:1");
   release();
   await expect(footer).toHaveText("Not connected · reload the page to try again", { timeout: 60_000 });
+  await expect(guest.getByTestId("stage-player")).toContainText("The stage has not connected. Reload the page to try again.");
+  await expect(guest.getByTestId("stage-player")).not.toContainText("will begin shortly");
   await shot(testInfo, guest, "not-connected");
   await context.close();
 });

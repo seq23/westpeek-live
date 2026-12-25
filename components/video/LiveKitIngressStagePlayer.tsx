@@ -29,7 +29,7 @@ function StageAudio({ hideFeed, muted, volume }: { hideFeed: boolean; muted: boo
  * across the host's picture is not something the audience should read (Scooter's workshop,
  * 16 Sep 2026). People on the stage keep their tiles and names beneath it.
  */
-function IngressTrackView({ hideFeed, cameraShow }: { hideFeed: boolean; cameraShow: boolean }) {
+function IngressTrackView({ hideFeed, cameraShow, lost }: { hideFeed: boolean; cameraShow: boolean; lost: boolean }) {
   // NO PLACEHOLDERS. Everyone watching joins the LiveKit room to receive the feed, and with
   // placeholders on, every viewer became an avatar tile on the stage — "Cal", a plain attendee,
   // sat above the host's picture (Scooter's workshop, 16 Sep 2026). A tile is earned by publishing:
@@ -53,8 +53,8 @@ function IngressTrackView({ hideFeed, cameraShow }: { hideFeed: boolean; cameraS
       {/* Never a silent black box: say what is happening, in words an attendee can act on (stay). */}
       {!feed.length && !people.length ? (
         <div className="wpl-as-authored flex aspect-video flex-col items-center justify-center rounded-2xl bg-slate-950/70 p-6 text-center text-white" data-testid="stage-nobody-on-camera">
-          <p className="text-base font-black">{cameraShow ? "The host is off camera for a moment" : "The picture is on its way"}</p>
-          <p className="mt-1 text-sm text-slate-300">Stay on this page; the stage {cameraShow ? "comes back" : "starts"} by itself.</p>
+          <p className="text-base font-black">{lost ? "The connection was lost" : cameraShow ? "The host is off camera for a moment" : "The picture is on its way"}</p>
+          <p className="mt-1 text-sm text-slate-300">{lost ? "Reload the page to rejoin the stage." : `Stay on this page; the stage ${cameraShow ? "comes back" : "starts"} by itself.`}</p>
         </div>
       ) : null}
     </div>
@@ -179,14 +179,14 @@ export function LiveKitIngressStagePlayer({ eventId, roomId, displayName, onIngr
       {removed ? (
         <div className="wpl-as-authored flex aspect-video flex-col items-center justify-center rounded-3xl bg-slate-900 p-8 text-center text-white" data-testid="attendee-stage-removed"><p className="text-lg font-black">Removed by the crew</p><p className="mt-2 text-sm text-slate-300">{publishGrant?.reason || "The crew removed you from the live stage."}</p></div>
       ) : error && !startedOnce ? (
-        <div className="wpl-as-authored flex aspect-video items-center justify-center rounded-3xl bg-slate-900 p-8 text-center text-white"><p>Stage is getting ready. Live stream will begin shortly.</p></div>
+        <div className="wpl-as-authored flex aspect-video items-center justify-center rounded-3xl bg-slate-900 p-8 text-center text-white"><p>The stage has not connected. Reload the page to try again.</p></div>
       ) : error && startedOnce ? (
         <div className="wpl-as-authored flex aspect-video items-center justify-center rounded-3xl bg-slate-900 p-8 text-center text-white"><p>Switching to backup stream, please hold...</p></div>
       ) : !token || !serverUrl || !room ? (
         <div className="wpl-as-authored flex aspect-video items-center justify-center rounded-3xl bg-slate-900 p-8 text-center text-white"><p>{bufferOpen ? "Stage is getting ready. Live stream will begin shortly." : "Connecting to the live stage..."}</p></div>
       ) : (
         <LiveKitRoom key={token} room={room} token={token} serverUrl={serverUrl} connect audio={false} video={false} onConnected={() => setStartedOnce(true)} onDisconnected={() => { if (removedRef.current) return; if (startedOnce && !bufferOpen && !fallbackTriggered.current) { fallbackTriggered.current = true; onIngressDropAfterLive("LiveKit disconnected after stream had started."); } }} onError={onRoomError} className="rounded-3xl border border-white/10 bg-black/40 p-2 sm:p-4">
-          <IngressTrackView hideFeed={hideFeed} cameraShow={cameraShow} />
+          <IngressTrackView hideFeed={hideFeed} cameraShow={cameraShow} lost={link === "lost"} />
           {/* Reports what only this browser knows — quality and subscribed tracks — so the crew's
               Diagnose panel can tell "receiving nothing" from "receiving it badly". */}
           <StageClientHeartbeat eventId={eventId} />
