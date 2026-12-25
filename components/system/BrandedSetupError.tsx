@@ -25,7 +25,7 @@ export function BrandedSetupError({
           <p className="mt-2 text-sm leading-6 text-brand-muted">{message}</p>
           {missingVariables.length ? (
             <>
-              <p className="mt-4 text-sm font-black text-slate-950">Missing server setting{missingVariables.length > 1 ? "s" : ""}</p>
+              <p className="mt-4 text-sm font-black text-slate-950">Missing variable{missingVariables.length > 1 ? "s" : ""}</p>
               <ul className="mt-2 space-y-2 text-sm font-mono text-amber-900 [overflow-wrap:anywhere]">
                 {missingVariables.map((item) => <li key={item}>{item}</li>)}
               </ul>
@@ -39,7 +39,7 @@ export function BrandedSetupError({
               </ul>
             </>
           ) : null}
-          <p className="mt-4 text-sm leading-6 text-brand-muted">Add them to the Cloudflare Worker settings, or to <span className="font-mono">.env.local</span> on a developer machine.</p>
+          <p className="mt-4 text-sm leading-6 text-brand-muted">Add them to the Cloudflare Worker environment variables, or to <span className="font-mono">.env.local</span> on a local developer machine.</p>
         </details>
         <a href={returnHref} className="mt-6 inline-flex rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Back to production access</a>
       </section>
