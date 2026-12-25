@@ -42,6 +42,8 @@ async function ownerSignIn(page: Page) {
 }
 
 test("an emailed return link says what happened to it", async ({ page }) => {
+  // Twenty full-page pictures: 20 to 25 s on a good runner, past the 30 s default on a slow one.
+  test.setTimeout(90_000);
   for (const state of ["used", "expired", "unchecked", "bad", "open"]) {
     await gotoAndAssert(page, `/venue/${EVENT}/lobby?returnLink=${state}`);
     await onPhones(page, `return-link-${state}`, `[data-testid="return-link-${state}"]`);

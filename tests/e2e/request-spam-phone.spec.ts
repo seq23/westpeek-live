@@ -23,6 +23,22 @@ function seedSetAsideRequest(id: string) {
   writeFileSync(STORE, JSON.stringify(snapshot, null, 2));
 }
 
+/**
+ * The row for a request just sent through the public form. The local server has no database, so the
+ * form drafts the event but cannot keep the row: the row is put in by hand, linked to that draft.
+ */
+function seedWaitingRequest(id: string, company: string) {
+  const snapshot = JSON.parse(readFileSync(STORE, "utf8"));
+  const draft = (snapshot.runtimeEvents || []).find((event: { name?: string }) => event.name?.includes(company));
+  expect(draft?.status, "the form drafted an event").toBe("draft");
+  const at = new Date().toISOString();
+  snapshot.eventRequests = [
+    ...(snapshot.eventRequests || []),
+    { id, name: "Smoke TEST plan bar", email: "smoke-test@example.com", company, eventType: "Summit", budgetRange: "under_5k", state: "requested", eventId: draft.id, botCheck: "unchecked", createdAt: at, updatedAt: at },
+  ];
+  writeFileSync(STORE, JSON.stringify(snapshot, null, 2));
+}
+
 async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 }
@@ -143,10 +159,12 @@ for (const width of [320, 390]) {
       await page.locator("#eventDate").fill(new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10));
       await page.getByTestId("request-event-budget").selectOption({ index: 1 });
       await page.getByRole("button", { name: /submit event request/i }).click();
-      await expect(page.getByTestId("request-event-received")).toBeVisible();
+      await expect(page).toHaveURL(/status=failed/);
+      const id = `request-smoke-bar-${width}-${Date.now()}`;
+      seedWaitingRequest(id, company);
 
       await gotoAndAssert(page, "/app/requests");
-      const row = page.locator('[data-testid^="request-row-"]').filter({ hasText: company });
+      const row = page.getByTestId(`request-row-${id}`);
       await expect(row).toHaveAttribute("data-state", "requested");
       // The draft event exists, so a bar that stays put is a choice and not a missing event.
       await expect(row.locator('a[href^="/app/events/"]')).toBeVisible();
