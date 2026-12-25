@@ -25,7 +25,7 @@ describe("venue state gate", () => {
     expect(venueGateFor({ status: undefined })).toBe("open");
   });
   it("uses the join code's own words", () => {
-    expect(VENUE_GATE_MESSAGE.ended).toBe("Event ended. Replay access is available.");
+    expect(VENUE_GATE_MESSAGE.ended).toBe("Event ended.");
     expect(VENUE_GATE_MESSAGE.draft).toBe("This event is not publicly open yet.");
     expect(VENUE_GATE_MESSAGE.archived).toBe("This event is archived and no longer publicly available.");
   });

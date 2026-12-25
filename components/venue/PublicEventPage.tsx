@@ -30,8 +30,8 @@ export function PublicEventPage({ slug, section }: { slug: string; section?: Pub
   // in its own words, above everything else: the demo summit is meant to be walked through by
   // people who have never seen the product, and it must never be mistaken for a real client show.
   const isSample = isSampleEvent(slug);
-  // A sample event has a replay button only when there is something to play.
-  const sampleWithoutReplay = isSample && !buildVirtualVenueModel(config.event.id).replays.some(replayIsWatchable);
+  // Any ended event has a replay button only when there is something to play.
+  const hasReplay = publicState === "ended" && buildVirtualVenueModel(config.event.id).replays.some(replayIsWatchable);
 
   if (publicState === "draft" || publicState === "archived") {
     return <EventNotOpenState title={config.event.name} message="This event is not publicly open. Use your event code again later or contact the production team." />;
@@ -91,14 +91,14 @@ export function PublicEventPage({ slug, section }: { slug: string; section?: Pub
           <p className="mt-3 max-w-3xl text-slate-300">A branded virtual venue with lobby, main stage, sessions, sponsors, replay, networking, and production support.</p>
           <p className="mt-4 text-slate-300">{config.event.timezone} · Status: {publicState}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            {publicState === "ended" && !sampleWithoutReplay ? <a href={`/venue/${config.event.id}/replay`} className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950">Open replay</a> : null}
+            {hasReplay ? <a href={`/venue/${config.event.id}/replay`} className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950">Open replay</a> : null}
             {publicState === "open" || publicState === "upcoming" ? <a href={`/events/${config.event.slug}/register`} className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950">Register</a> : null}
             {publicState === "live" ? <a href={`/venue/${config.event.id}/lobby`} className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-950">Enter venue</a> : null}
             <a href={`/venue/${config.event.id}/lobby`} className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white">Preview venue</a>
           </div>
         </section>
 
-        {publicState === "ended" ? <EventEndedState replayHref={`/venue/${config.event.id}/replay`} sampleWithoutReplay={sampleWithoutReplay} /> : null}
+        {publicState === "ended" ? <EventEndedState replayHref={`/venue/${config.event.id}/replay`} hasReplay={hasReplay} sample={isSample} /> : null}
         {publicState === "upcoming" ? <RegistrationRequiredState registerHref={`/events/${config.event.slug}/register`} /> : null}
 
         {section === "speakers" ? speakersCard : section === "sponsors" ? sponsorsCard : null}

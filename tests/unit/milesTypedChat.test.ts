@@ -520,7 +520,7 @@ describe("a direct call for a venue that is not open", () => {
 
   it.each([
     ["draft", "This event is not publicly open yet."],
-    ["ended", "Event ended. Replay access is available."],
+    ["ended", "Event ended."],
     ["archived", "This event is archived and no longer publicly available."],
   ] as const)("refuses a %s event and saves nothing", async (status, words) => {
     await store.upsertRuntimeEvent(event({ status }));
@@ -529,7 +529,7 @@ describe("a direct call for a venue that is not open", () => {
 
   it("refuses once the team has marked the show ended, whatever the event row says", async () => {
     await applyStageStreamSignal({ eventId: "test-winter", signal: "operator_mark_show_ended" });
-    await refused("Event ended. Replay access is available.");
+    await refused("Event ended.");
   });
 
   it("still answers an open test event", async () => {

@@ -102,7 +102,8 @@ function CameraPreview({ testId }: { testId: string }) {
   useEffect(() => {
     let stream: MediaStream | undefined;
     let cancelled = false;
-    navigator.mediaDevices?.getUserMedia({ video: true, audio: false })
+    if (!navigator.mediaDevices?.getUserMedia) { setDenied(true); return; }
+    navigator.mediaDevices.getUserMedia({ video: true, audio: false })
       .then((granted) => {
         if (cancelled) { granted.getTracks().forEach((track) => track.stop()); return; }
         stream = granted;

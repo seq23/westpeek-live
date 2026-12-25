@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 
+const OPEN_SECTION = "wpl-open-section";
+
 /**
  * A collapsible section of the Owner Console: a chevron, a heading with a count, a one-line
  * "what you do here", and the open/closed state remembered per section in localStorage.
@@ -14,6 +16,21 @@ export function ConsoleSection({ id, title, count, blurb, defaultOpen = false, s
     try { const stored = window.localStorage.getItem(key); if (stored === "open") setOpen(true); else if (stored === "closed") setOpen(false); } catch { /* fine */ }
     setHydrated(true);
   }, [key]);
+  // A chip at the top (or a link with #id) opens the section it names, not just scrolls past it shut.
+  useEffect(() => {
+    function reveal(target: string) {
+      if (target !== id) return;
+      setOpen(true);
+      try { window.localStorage.setItem(key, "open"); } catch { /* fine */ }
+      window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    }
+    const onHash = () => reveal(window.location.hash.slice(1));
+    const onChip = (event: Event) => reveal(String((event as CustomEvent).detail));
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener(OPEN_SECTION, onChip);
+    return () => { window.removeEventListener("hashchange", onHash); window.removeEventListener(OPEN_SECTION, onChip); };
+  }, [id, key]);
   function toggle(next: boolean) {
     setOpen(next);
     try { window.localStorage.setItem(key, next ? "open" : "closed"); } catch { /* fine */ }
@@ -37,7 +54,7 @@ export function ConsoleToc({ items }: { items: Array<{ id: string; label: string
   return (
     <nav className="sticky top-2 z-20 -mx-1 overflow-x-auto rounded-full border border-brand-line bg-white/95 px-2 py-2 shadow-sm backdrop-blur" aria-label="Owner console sections" data-testid="console-toc">
       <ul className="flex gap-2 whitespace-nowrap">
-        {items.map((item) => <li key={item.id}><a href={`#${item.id}`} className="inline-flex items-center gap-1 rounded-full border border-brand-line px-3 py-1.5 text-xs font-black text-brand-black hover:border-brand-orange hover:text-brand-orange" data-testid={`console-toc-${item.id}`}>{item.label}{item.count !== undefined ? <span className="rounded-full bg-brand-ash px-1.5 text-[10px] text-brand-muted">{item.count}</span> : null}</a></li>)}
+        {items.map((item) => <li key={item.id}><a href={`#${item.id}`} onClick={() => window.dispatchEvent(new CustomEvent(OPEN_SECTION, { detail: item.id }))} className="inline-flex items-center gap-1 rounded-full border border-brand-line px-3 py-1.5 text-xs font-black text-brand-black hover:border-brand-orange hover:text-brand-orange" data-testid={`console-toc-${item.id}`}>{item.label}{item.count !== undefined ? <span className="rounded-full bg-brand-ash px-1.5 text-[10px] text-brand-muted">{item.count}</span> : null}</a></li>)}
       </ul>
     </nav>
   );

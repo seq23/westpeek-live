@@ -75,7 +75,7 @@ export function resolveHydratedEventJoinCode(rawCode: string | undefined): V4Joi
     eventName: event.name,
     publicState,
     destination,
-    message: publicState === "ended" ? "Event ended. Replay access is available." : "Event found.",
+    message: publicState === "ended" ? "Event ended." : "Event found.",
   };
 }
 

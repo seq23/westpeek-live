@@ -80,7 +80,10 @@ describe("public /events/[slug] links", () => {
     }
     expect(await open("event", draft.slug)).toContain("This event is not publicly open");
     expect(await open("event", archived.slug)).toContain("This event is not publicly open");
-    expect(await open("event", ended.slug)).toContain("Open replay");
+    // Nothing records yet, so an ended event says so instead of offering a button that opens nothing.
+    const endedPage = await open("event", ended.slug);
+    expect(endedPage).toContain("No replay is posted for it");
+    expect(endedPage).not.toContain("Open replay");
   });
 
   it("a join code typed without its hyphen opens its event", async () => {
