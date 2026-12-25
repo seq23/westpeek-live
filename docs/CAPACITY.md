@@ -45,7 +45,9 @@ fails if the page and the accounts table ever list different services.
 `eventPlanShortfalls()` in `capacityPlans.ts` is the one check. For each event still to run (not
 ended, replayed or archived, end time not passed) it takes the run time (start to end) and the
 registered audience (active attendee profiles, one per person) and names every service whose
-recorded plan cannot carry it:
+recorded plan cannot carry it. A draft made from a request that is still waiting for approval, or
+that was declined (spam included), is left out. Bring the request back and approve it and the draft
+counts again. If the requests cannot be read, every draft counts.
 
 | Service | Falls short when | Upgrade to |
 | --- | --- | --- |

@@ -50,6 +50,12 @@ describe("the show after the event ended", () => {
     expect(show.segments.map((run) => run.state)).toEqual(["done", "done", "not_run"]);
   });
 
+  it("says unknown, not done and not missed, for a later part when the show clock cannot be read", () => {
+    const show = endedShowProgress(computeShowProgress(SEGMENTS, live, Date.parse("2026-09-16T17:00:00.000Z")), endedAt, undefined);
+    expect(show.segments.map((run) => run.state)).toEqual(["done", "done", "unknown"]);
+    expect(show.finished).toBe(true);
+  });
+
   it("never turns a segment that did not run into done, however long afterwards", () => {
     const show = ended("2026-09-20T09:00:00.000Z");
     expect(show.segments[2].state).toBe("not_run");
