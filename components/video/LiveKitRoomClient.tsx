@@ -2,7 +2,7 @@
 
 // LiveKit ships its components unstyled; without this sheet the picture is a tiny box with a grey avatar.
 import "@livekit/components-styles";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ConnectionStateToast,
   ControlBar,
@@ -47,6 +47,8 @@ export function LiveKitRoomClient({
 }: LiveKitRoomClientProps) {
   const [connect, setConnect] = useState(false);
   const [connectionNote, setConnectionNote] = useState("Ready to connect");
+  // One function for the life of the room: a new onError makes LiveKitRoom connect again mid-reconnect.
+  const onRoomError = useCallback((error: Error) => setConnectionNote(error.message), []);
 
   return (
     <div className="wpl-as-authored rounded-3xl border border-white/10 bg-black/40 p-6">
@@ -74,7 +76,7 @@ export function LiveKitRoomClient({
           screen={canShareScreen}
           onConnected={() => setConnectionNote("Connected")}
           onDisconnected={() => setConnectionNote("Disconnected")}
-          onError={(error) => setConnectionNote(error.message)}
+          onError={onRoomError}
           className="space-y-4"
         >
           <ConnectionStateToast />

@@ -172,6 +172,8 @@ function MatchRoom({ eventId, match, nextAction, leaveAction }: { eventId: strin
   const [token, setToken] = useState<string | undefined>();
   const [serverUrl, setServerUrl] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  // The clock in this room re-renders every second; a new onError each time would make LiveKitRoom connect again mid-reconnect.
+  const onRoomError = useCallback((e: Error) => setError(e.message), []);
   const secondsLeft = useDeadlineCountdown(match.secondsLeft, `${match.id}:${match.secondsLeft}`);
   useEffect(() => {
     let cancelled = false;
@@ -201,7 +203,7 @@ function MatchRoom({ eventId, match, nextAction, leaveAction }: { eventId: strin
       </div>
       <div className="mt-4">
         {token && serverUrl ? (
-          <LiveKitRoom token={token} serverUrl={serverUrl} connect audio video className="wpl-as-authored space-y-3 rounded-3xl bg-black/80 p-3 text-white" onError={(e) => setError(e.message)}>
+          <LiveKitRoom token={token} serverUrl={serverUrl} connect audio video className="wpl-as-authored space-y-3 rounded-3xl bg-black/80 p-3 text-white" onError={onRoomError}>
             <PairStage partnerIdentity={match.partner.attendeeId} partnerName={match.partner.name} />
             <RoomAudioRenderer />
             <ControlBar variation="minimal" controls={{ camera: true, microphone: true, screenShare: false, chat: false, leave: false }} />

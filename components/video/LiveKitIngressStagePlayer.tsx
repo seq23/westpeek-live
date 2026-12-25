@@ -1,7 +1,7 @@
 "use client";
 // LiveKit ships its components unstyled; without this sheet the picture is a tiny box with a grey avatar.
 import "@livekit/components-styles";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioTrack, LiveKitRoom, useTracks, ParticipantTile, GridLayout } from "@livekit/components-react";
 import { Room, Track } from "livekit-client";
 import type { AttendeePublishGrant } from "@/components/video/AttendeeStageControls";
@@ -162,6 +162,16 @@ export function LiveKitIngressStagePlayer({ eventId, roomId, displayName, onIngr
   const link = removed ? "not-connected" : stageLinkWithError(roomLink, Boolean(error), startedOnce);
   useEffect(() => { onLinkChange?.(link); }, [link, onLinkChange]);
 
+  // LiveKitRoom connects again whenever onError is a new function, and that second connect replaces a
+  // reconnect already under way with a single try. So this one is made once and reads the latest values.
+  const latest = useRef({ startedOnce, bufferOpen, onIngressDropAfterLive });
+  latest.current = { startedOnce, bufferOpen, onIngressDropAfterLive };
+  const onRoomError = useCallback((e: Error) => {
+    if (removedRef.current) return;
+    const now = latest.current;
+    if (now.startedOnce && !now.bufferOpen && !fallbackTriggered.current) { fallbackTriggered.current = true; now.onIngressDropAfterLive(e.message); } else setError(e.message);
+  }, []);
+
   const consumptionState = removed ? "removed" : token && serverUrl ? "token-issued" : error ? "token-error" : "loading";
 
   return (
@@ -175,7 +185,7 @@ export function LiveKitIngressStagePlayer({ eventId, roomId, displayName, onIngr
       ) : !token || !serverUrl || !room ? (
         <div className="wpl-as-authored flex aspect-video items-center justify-center rounded-3xl bg-slate-900 p-8 text-center text-white"><p>{bufferOpen ? "Stage is getting ready. Live stream will begin shortly." : "Connecting to the live stage..."}</p></div>
       ) : (
-        <LiveKitRoom key={token} room={room} token={token} serverUrl={serverUrl} connect audio={false} video={false} onConnected={() => setStartedOnce(true)} onDisconnected={() => { if (removedRef.current) return; if (startedOnce && !bufferOpen && !fallbackTriggered.current) { fallbackTriggered.current = true; onIngressDropAfterLive("LiveKit disconnected after stream had started."); } }} onError={(e) => { if (removedRef.current) return; if (startedOnce && !bufferOpen && !fallbackTriggered.current) { fallbackTriggered.current = true; onIngressDropAfterLive(e.message); } else setError(e.message); }} className="rounded-3xl border border-white/10 bg-black/40 p-2 sm:p-4">
+        <LiveKitRoom key={token} room={room} token={token} serverUrl={serverUrl} connect audio={false} video={false} onConnected={() => setStartedOnce(true)} onDisconnected={() => { if (removedRef.current) return; if (startedOnce && !bufferOpen && !fallbackTriggered.current) { fallbackTriggered.current = true; onIngressDropAfterLive("LiveKit disconnected after stream had started."); } }} onError={onRoomError} className="rounded-3xl border border-white/10 bg-black/40 p-2 sm:p-4">
           <IngressTrackView hideFeed={hideFeed} cameraShow={cameraShow} />
           {/* Reports what only this browser knows — quality and subscribed tracks — so the crew's
               Diagnose panel can tell "receiving nothing" from "receiving it badly". */}
