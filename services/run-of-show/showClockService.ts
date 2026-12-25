@@ -1,3 +1,4 @@
+import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { markEventIds, showSegmentsFor, speakerNamesFor } from "@/services/run-of-show/eventShow";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import type { RuntimeStore, V6ShowTimerRuntimeEvent } from "@/services/runtime/runtimeStore";
@@ -39,6 +40,8 @@ export interface ShowClockReading {
 }
 
 export async function readShowClock(eventId: string, at: number = Date.now(), store: RuntimeStore = getRuntimeStore()): Promise<ShowClockReading> {
+  // The poll is often the first thing a fresh instance serves: read the event before its segments.
+  await ensureRuntimeEvent(eventId);
   const names = await speakerNamesFor(eventId);
   const segments: TimerSegment[] = showSegmentsFor(eventId, names).map((segment) => ({ id: segment.id, title: segment.title, durationMinutes: segment.durationMinutes }));
   const lists = await Promise.all(markEventIds(eventId).map((id) => store.listShowTimerEvents(id)));

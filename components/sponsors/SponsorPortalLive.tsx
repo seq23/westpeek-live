@@ -54,7 +54,7 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="sponsor-booth-editor">
             <p className="text-xs font-black uppercase tracking-[0.3em] text-brand-orange">Booth setup</p>
             <h2 className="mt-2 text-2xl font-black text-slate-950">Your booth for this event</h2>
-            <p className="mt-2 text-sm text-slate-600">Name it and it appears in the venue Expo for every attendee. The link opens from your booth card. Logo upload is not wired for this event; the blurb and link are what attendees see.</p>
+            <p className="mt-2 text-sm text-slate-600">Name it and it appears in the venue Expo for every attendee. The link opens from your booth card. Attendees see your booth name, blurb and link.</p>
             {saved ? <p className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-900" data-testid="sponsor-booth-saved">Saved. {booth?.published ? "Your booth is live in the Expo." : "Give it a name to show it in the Expo."}</p> : null}
             <form action={readOnly ? undefined : saveSponsorBoothAction} className="mt-4 grid gap-3">
               <fieldset disabled={readOnly} className="contents" title={readOnly ? "Disabled while viewing as this sponsor." : undefined}>
@@ -73,7 +73,7 @@ export async function SponsorPortalLive({ eventId, surface, sponsor, saved, erro
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="sponsor-leads">
             <p className="text-xs font-black uppercase tracking-[0.3em] text-brand-orange">Leads</p>
             <h2 className="mt-2 text-2xl font-black text-slate-950">{snapshot ? `${leads.length} attendee${leads.length === 1 ? "" : "s"} opted in at your booth` : "We couldn\u2019t read your leads just now. Refresh in a moment."}</h2>
-            {leads.length ? <ul className="mt-3 space-y-2 text-sm">{leads.map((lead) => <li key={lead.id} className="rounded-2xl bg-slate-50 p-3">Attendee {lead.attendeeId} · shared {lead.allowedFields.join(", ") || "contact"} · {<LocalTime iso={lead.createdAt} mode="datetime" />}</li>)}</ul> : <p className="mt-3 text-sm text-slate-600">No leads yet. They appear here when an attendee chooses to share their details at your booth{booth?.published ? "" : " — name your booth first so it is in the Expo"}.</p>}
+            {leads.length ? <ul className="mt-3 space-y-2 text-sm">{leads.map((lead) => <li key={lead.id} className="rounded-2xl bg-slate-50 p-3">Attendee {lead.attendeeId} · shared {lead.allowedFields.join(", ") || "contact"} · {<LocalTime iso={lead.createdAt} mode="datetime" />}</li>)}</ul> : snapshot ? <p className="mt-3 text-sm text-slate-600">No leads yet. They appear here when an attendee chooses to share their details at your booth.{booth?.published ? "" : " Name your booth first so it is in the Expo."}</p> : null}
           </section>
         ) : null}
 

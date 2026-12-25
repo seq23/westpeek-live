@@ -280,6 +280,13 @@ describe("D1RuntimeStore against migrations-d1 on a real D1", () => {
     expect(await store.getAttendeeSession(EVENT, "s1")).toMatchObject({ sessionId: "s1", clientBuildId: "b1", clientSubscribedTracks: 2 });
     // Postgres ordering kept: newest heartbeat first, a session that never beat last.
     expect((await store.listAttendeeSessions(EVENT)).map((s) => s.sessionId)).toEqual(["s1", "s2"]);
+    // "Came in": only a session never seen is marked, once, on its own event.
+    await store.markAttendeeSeen("evt-other", "s2", T0);
+    expect((await store.getAttendeeSession(EVENT, "s2"))?.lastSeenAt).toBeUndefined();
+    await store.markAttendeeSeen(EVENT, "s2", T0);
+    await store.markAttendeeSeen(EVENT, "s1", T0);
+    expect((await store.getAttendeeSession(EVENT, "s2"))?.lastSeenAt).toBe(T0);
+    expect((await store.getAttendeeSession(EVENT, "s1"))?.lastSeenAt).toBe(T1);
 
     const intent = { id: "int-1", attendeeId: "a1", eventId: EVENT, plannedSessionIds: ["x"], plannedBreakoutIds: [], plannedSponsorBoothIds: ["b"], wantsSessionReminders: true, updatedAt: T0 };
     await store.upsertAttendeeAgendaIntent(intent);

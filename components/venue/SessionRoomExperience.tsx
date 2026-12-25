@@ -5,7 +5,7 @@ export function SessionRoomExperience({ model, session }: { model: VirtualVenueM
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_0.8fr]">
       <section className="rounded-3xl bg-white p-5">
-        <LiveKitVideoSurface label={session.title} />
+        <LiveKitVideoSurface stageHref={`/venue/${model.eventId}/stage`} />
         <h2 className="mt-5 text-2xl font-semibold">{session.title}</h2>
         <p className="mt-2 text-slate-600">{session.description}</p>
         <p className="mt-3 text-sm text-slate-500">Speakers: {session.speakerNames.join(", ") || "Event team"}</p>

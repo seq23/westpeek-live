@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { recordAnalyticsEvent } from "@/services/analytics/analyticsEventService";
+import { recordAnalyticsEvent, recordAttendeeSeen } from "@/services/analytics/analyticsEventService";
 import { getCurrentAttendeeSession } from "@/services/attendees/attendeeSessionService";
 import { requestIpHash, takeGateAttempt } from "@/services/access/gateAttemptLimiter";
 import { findEventRecord } from "@/services/events/eventRepository";
@@ -105,5 +105,7 @@ export async function POST(request: Request) {
     subjectId: subjectId as string | undefined,
     metadata,
   });
+  // A replay watched later is not coming in to the event.
+  if (session && !session.lastSeenAt && kind !== "replay_watched") await recordAttendeeSeen(eventId, session.sessionId);
   return NextResponse.json({ ok: true, id: event.id });
 }

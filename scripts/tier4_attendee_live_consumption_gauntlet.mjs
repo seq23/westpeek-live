@@ -211,7 +211,7 @@ async function runBrowserAttendeeProof({ eventId, attendeeCookie, operatorCookie
     const browserLivekitTokenIssued = browserSignals.livekitTokenResponses.some((entry) => entry.status === 200 && entry.ok === true && entry.hasToken === true && entry.hasLivekitUrl === true);
     const livekitSurfaceTokenIssued = livekitSurfaceState === 'token-issued';
     const stagePlayerLiveKitLive = stagePlayerAttrs?.activeStreamSource === 'LIVEKIT_INGRESS' && stagePlayerAttrs?.streamStatus === 'LIVEKIT_INGRESS_LIVE';
-    const pageLooksLive = /Live stage connected|Connecting to LiveKit Ingress feed|Stage is getting ready|Main stage/i.test(bodyText);
+    const pageLooksLive = /Live stage connected|Connecting to the live stage|Stage is getting ready|Main stage/i.test(bodyText);
     await page.screenshot({ path: screenshotPath, fullPage: true }).catch(() => undefined);
     return { ok: Boolean(response?.ok() && stagePlayer > 0 && stagePlayerLiveKitLive && livekitSurface > 0 && livekitSurfaceTokenIssued && browserLivekitTokenIssued && pageLooksLive), status: response?.status(), stagePlayerFound: stagePlayer > 0, stagePlayerLiveKitLive, livekitSurfaceFound: livekitSurface > 0, livekitSurfaceTokenIssued, browserLivekitTokenIssued, stagePlayerAttrs, livekitSurfaceState, browserSetup, browserSignals, screenshot: path.relative(root, screenshotPath), bodySnippet: bodyText.slice(0, 240) };
   } finally {

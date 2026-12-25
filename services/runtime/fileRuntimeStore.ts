@@ -513,6 +513,14 @@ export class FileRuntimeStore implements RuntimeStore {
     return session;
   }
 
+  async markAttendeeSeen(eventId: string, sessionId: string, at: string) {
+    const snapshot = this.read();
+    const session = snapshot.attendeeSessions.find((item: AttendeeSession) => item.eventId === eventId && item.sessionId === sessionId);
+    if (!session || session.lastSeenAt) return;
+    session.lastSeenAt = at;
+    this.write(snapshot);
+  }
+
   async getAttendeeSession(eventId: string, sessionId: string) {
     const snapshot = this.read();
     return snapshot.attendeeSessions.find((item: AttendeeSession) => item.eventId === eventId && item.sessionId === sessionId);

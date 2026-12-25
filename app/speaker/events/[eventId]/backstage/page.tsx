@@ -22,7 +22,7 @@ export default async function SpeakerOnStagePage({ params, searchParams }: { par
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" data-testid="speaker-on-stage" data-stage-grant="backstage">
           <p className="text-xs font-black uppercase tracking-[0.3em] text-brand-orange">Backstage</p>
           <h2 className="mt-2 text-2xl font-black text-slate-950">You are not on the stage yet.</h2>
-          <p className="mt-2 text-sm text-slate-600">The crew brings you to the stage from the green room. Until then this room refuses a stage token.</p>
+          <p className="mt-2 text-sm text-slate-600">The crew brings you to the stage from the green room. Until then you cannot join the stage from this page.</p>
           <a href={viewAs ? `/speaker/events/${eventId}/green-room?viewAs=${encodeURIComponent(viewAs.guest.guestId)}` : `/speaker/events/${eventId}/green-room`} className="mt-4 inline-block rounded-full bg-brand-black px-5 py-3 text-sm font-bold text-white">Back to the green room</a>
         </section>
       ) : (

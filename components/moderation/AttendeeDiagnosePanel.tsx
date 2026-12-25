@@ -65,7 +65,7 @@ export function AttendeeDiagnosePanel({ eventId, row, diagnosis, openHref, close
         <Field
           label="Last seen · last chat poll"
           value={<>{session?.lastSeenAt ? <LocalTime iso={session.lastSeenAt} mode="datetime" /> : NOT_REPORTED} · {session?.lastChatPollAt ? <LocalTime iso={session.lastChatPollAt} mode="datetime" /> : NOT_REPORTED}</>}
-          source="Their heartbeat and their chat poll"
+          source="Their page visit, heartbeat and chat poll"
         />
       </dl>
       <p className="mt-2 rounded-xl bg-slate-50 p-2 text-[11px] font-bold text-slate-600" data-testid={`diagnose-state-not-screen-${row.attendeeId}`}>This is their reported state, not their screen. We cannot see their monitor.</p>

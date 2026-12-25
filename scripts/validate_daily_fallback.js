@@ -64,8 +64,8 @@ for (const phrase of ["Live deployment smoke diagnostics", "snapshot.smokeChecks
 }
 
 const liveKitSurface = read("components/venue/LiveKitVideoSurface.tsx");
-if (!liveKitSurface.includes("Automatic fallback uses Cloudflare Stream before Daily")) {
-  failures.push("LiveKit surface still has stale fallback copy.");
+if (/Provider:|Automatic fallback|LiveKit video surface/.test(liveKitSurface)) {
+  failures.push("Session and booth pages show video plumbing to guests.");
 }
 
 const staleFiles = [

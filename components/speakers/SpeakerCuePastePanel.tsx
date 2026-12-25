@@ -12,7 +12,7 @@ export function SpeakerCuePastePanel({ eventId, speaker, deck, submitted, readOn
       <section className="rounded-3xl bg-white p-6 shadow-sm" data-testid="speaker-material-submission-panel">
         <p className="text-xs font-black uppercase tracking-[0.25em] text-slate-500">Speaker materials</p>
         <h2 className="mt-2 text-2xl font-semibold text-slate-950">Paste your own cue cards, talking points, or notes for the producer</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Nothing you paste goes live on its own: it lands as a pending version the producer approves with one click. Paste text only — file upload is not wired for this event, so paste the contents of your .txt / .md / .pdf instead.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Nothing you paste goes live on its own: it lands as a pending version the producer approves with one click. Paste text here. To send a file, add it under Your files in your green room.</p>
         {submitted ? <p className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-900" data-testid="speaker-cue-submitted">Sent to the producer for approval.</p> : null}
         <form action={readOnly ? undefined : submitSpeakerCueDeckAction} className="mt-5 grid gap-3" data-testid="speaker-material-submission-form" data-read-only={readOnly ? "true" : "false"}>
           <fieldset disabled={readOnly} className="contents" title={readOnly ? "Disabled while viewing as this speaker." : undefined}>
