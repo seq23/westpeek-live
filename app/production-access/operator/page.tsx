@@ -9,6 +9,8 @@ import { BrandedSetupError } from "@/components/system/BrandedSetupError";
 import { accessDefaultLines, missingAccessEnv } from "@/lib/env/safeEnv";
 import { alreadyAuthorisedDestination } from "@/lib/auth/ownerNeverEntersACode";
 
+export const metadata = { title: "Operator sign-in | West Peek Live" };
+
 export default async function OperatorAccessPage({ searchParams }: { searchParams?: Promise<{ error?: string; retry?: string; next?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const missing = missingAccessEnv();
@@ -24,7 +26,7 @@ export default async function OperatorAccessPage({ searchParams }: { searchParam
         <WestPeekProductionsLogoHomeLink size="md" />
         <p className="mt-6 text-xs font-black uppercase tracking-[0.35em] text-brand-orange">Operator gate</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">Operator Launchpad access</h1>
-        <p className="mt-4 text-sm leading-6 text-brand-muted">Use the separate operator launchpad password from the Day 1 Operator Packet or your secure production vault. This public gate never displays the password.</p>
+        <p className="mt-4 text-sm leading-6 text-brand-muted">Use the operator launchpad password, which is separate from the crew one. Production teams keep it in their secure production vault. This public gate never displays the password.</p>
         {/* Refusals sit above the form, where a phone shows them without scrolling. */}
         <GateRefusalNotice error={resolvedSearchParams?.error} retry={resolvedSearchParams?.retry} />
         {resolvedSearchParams?.error === "invalid" ? <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800">That operator password did not match. Use the operator launchpad password, not the crew password.</p> : null}

@@ -20,6 +20,8 @@ import { returnLinkState } from "@/lib/security/returnLink";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Lobby | West Peek Live" };
+
 export default async function LobbyPage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ returnLink?: string; created?: string; error?: string; viewAs?: string; leaveTo?: string; saved?: string; vip?: "1" | "no" | "wait"; returned?: string }> }) {
   const resolvedParams = await params;
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
@@ -43,14 +45,18 @@ export default async function LobbyPage({ params, searchParams }: { params: Prom
   // that person has it, read-only. Personas and mirrors both refuse every write at the service layer.
   const preview = await resolvePreviewView(resolvedParams.eventId, resolvedSearchParams?.viewAs);
   const returnLink = returnLinkState(resolvedSearchParams?.returnLink);
+  // The code card sits under the welcome, so a guest is greeted before being asked for anything.
+  // Straight after a code was tried it sits on top, where the answer is seen without scrolling.
+  const vipCodeResult = resolvedSearchParams?.vip;
+  const vipCodeCard = !viewAs && !preview && guest?.role !== "vip" && !vipStanding?.current ? <VipCodeCard eventId={resolvedParams.eventId} registered={Boolean(attendee)} result={vipCodeResult} /> : null;
   return (
     <VenuePageShell model={model}>
       {returnLink ? <ReturnLinkNotice state={returnLink} eventId={resolvedParams.eventId} slug={runtimeEvent?.slug || resolvedParams.eventId} /> : null}
       {preview ? <PreviewBanner preview={preview} leaveHref={resolvedSearchParams?.leaveTo || `/app/events/${resolvedParams.eventId}`} /> : viewAs ? <ViewAsBanner viewAs={viewAs} backHref={`/crew/events/${resolvedParams.eventId}`} /> : null}
       {isHost && runtimeEvent && !viewAs && !preview ? <HostJoinCodeBanner event={runtimeEvent} justCreated={resolvedSearchParams?.created === "1"} crewHost={crewHost} /> : null}
       {guest?.role === "vip" || viewAs || vipStanding?.current || preview?.state.vip ? <SafeSection label="VIP" render={() => VipLobbyPanel({ eventId: resolvedParams.eventId, error: resolvedSearchParams?.error, viewAs, grantedName: vipStanding?.current ? vipStanding.name : undefined })} /> : null}
-      {!viewAs && !preview && guest?.role !== "vip" && !vipStanding?.current ? <VipCodeCard eventId={resolvedParams.eventId} registered={Boolean(attendee)} result={resolvedSearchParams?.vip} /> : null}
-      <SafeSection label="Lobby" render={() => VenueLobbyDashboard({ model, saved: resolvedSearchParams?.saved === "profile", justReturned: resolvedSearchParams?.returned === "1" })} />
+      {vipCodeResult ? vipCodeCard : null}
+      <SafeSection label="Lobby" render={() => VenueLobbyDashboard({ model, saved: resolvedSearchParams?.saved === "profile", justReturned: resolvedSearchParams?.returned === "1", afterWelcome: vipCodeResult ? null : vipCodeCard })} />
     </VenuePageShell>
   );
 }

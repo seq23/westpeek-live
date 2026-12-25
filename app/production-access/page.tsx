@@ -7,6 +7,8 @@ import { WestPeekProductionsLogoHomeLink } from "@/components/brand/WestPeekProd
  * code from their invitation. Order: the two everyday doors for outsiders first.
  */
 
+export const metadata = { title: "Production sign-in | West Peek Live" };
+
 export default function ProductionAccessPage() {
   return (
     <>

@@ -59,7 +59,7 @@ export function VenueHelpCenter({ model, helpOutcome }: { model: VirtualVenueMod
         <HelpCard title="Go to Stage" description="Open the main livestream and chat surface." href={`/venue/${eventId}/stage`} />
         <HelpCard title="View Sessions" description="Find agenda sessions and room links." href={`/venue/${eventId}/sessions`} />
         <HelpCard title="Open Expo" description="Find sponsor and exhibitor booths." href={`/venue/${eventId}/expo`} />
-        <HelpCard title="Open Networking" description="Return to networking and matching surfaces." href={`/venue/${eventId}/networking`} />
+        <HelpCard title="Open Networking" description="Go back to networking and meet people." href={`/venue/${eventId}/networking`} />
         <HelpCard title="View Replay" description="Find available replay and archive surfaces." href={`/venue/${eventId}/replay`} />
         <HelpCard title="Contact Support" description="Email West Peek support. Do not include passwords, private codes, payment information, or secret keys." href={supportHref} />
       </section>

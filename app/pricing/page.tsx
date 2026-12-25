@@ -61,21 +61,21 @@ export default function PricingPage() {
           </div>
 
           <h2 className="mt-10 text-2xl font-black tracking-tight">The two published bands</h2>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-left text-sm">
-              <thead>
+          <div className="mt-4">
+            <table className="block w-full border-collapse text-left text-sm sm:table">
+              <thead className="hidden sm:table-header-group">
                 <tr className="border-b border-brand-line">
                   <th className="py-3 pr-4 text-xs font-black uppercase tracking-[0.12em] text-brand-muted">Category</th>
                   <th className="py-3 pr-4 text-xs font-black uppercase tracking-[0.12em] text-brand-muted">Published range</th>
                   <th className="py-3 text-xs font-black uppercase tracking-[0.12em] text-brand-muted">What puts a job here</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block sm:table-row-group">
                 {bands.map((band) => (
-                  <tr key={band.category} className="border-b border-brand-line align-top last:border-b-0">
-                    <td className="py-4 pr-4 font-black">{band.category}</td>
-                    <td className="py-4 pr-4 font-black text-brand-orange">{band.range}</td>
-                    <td className="py-4 leading-6 text-brand-muted">{band.fits}</td>
+                  <tr key={band.category} className="block border-b border-brand-line py-4 align-top last:border-b-0 sm:table-row sm:py-0">
+                    <td className="block font-black sm:table-cell sm:py-4 sm:pr-4">{band.category}</td>
+                    <td className="block py-1 font-black text-brand-orange sm:table-cell sm:py-4 sm:pr-4">{band.range}</td>
+                    <td className="block leading-6 text-brand-muted sm:table-cell sm:py-4">{band.fits}</td>
                   </tr>
                 ))}
               </tbody>
@@ -104,7 +104,7 @@ export default function PricingPage() {
 
           <h2 className="mt-10 text-2xl font-black tracking-tight">What we need to place your job in a band</h2>
           <p className="mt-3 text-sm leading-6 text-brand-muted">
-            Seven answers: event type, target date, expected audience size, speaker count, whether the session is single-run or a series, the platform you already hold a licence for, and the moments in the show that must not fail.
+            Seven answers: event type, target date, expected audience size, speaker count, whether the session is single-run or a series, the platform you already hold a licence for, and the moments in the show that must not fail. The request form has a box for each of the first four; put the last three in its Notes.
           </p>
 
           <h2 className="mt-10 text-2xl font-black tracking-tight">What is not included</h2>
@@ -115,7 +115,7 @@ export default function PricingPage() {
           <div className="mt-10 rounded-2xl border border-brand-line bg-brand-ash p-6">
             <h2 className="text-xl font-black tracking-tight">Get your event placed in a band</h2>
             <p className="mt-2 text-sm leading-6 text-brand-muted">
-              Send the seven inputs above and we will tell you which category it is in, roughly where inside the band it sits, and which of your answers moved it.
+              Send those seven answers with the request form and we will tell you which category it is in, roughly where inside the band it sits, and which of your answers moved it.
             </p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <Link href="/request-event" className="rounded-full bg-brand-black px-5 py-3 text-center text-sm font-bold text-white hover:bg-brand-charcoal">Plan an Event</Link>

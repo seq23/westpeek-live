@@ -5,6 +5,8 @@ import { requireEventRecord } from "@/services/events/requirePublicEvent";
 import { withRuntimeBooths } from "@/services/guests/runtimeBooths";
 import { getSponsorBooth } from "@/services/guests/guestStateService";
 
+export const metadata = { title: "Sponsor booth | West Peek Live" };
+
 export default async function BoothPage({ params }: { params: Promise<{ eventId: string; boothId: string }> }) {
   const resolvedParams = await params;
   // Pages render beside their layout, so without this an unknown event crashes here (logged) behind the 404.

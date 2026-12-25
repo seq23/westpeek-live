@@ -14,6 +14,8 @@ import { alreadyAuthorisedDestination } from "@/lib/auth/ownerNeverEntersACode";
 // The role is decided on the server from the code (lib/access/crewRoleCodes); the form no longer asks.
 // A `role` query value is tolerated in old links and ignored.
 
+export const metadata = { title: "Crew sign-in | West Peek Live" };
+
 export default async function CrewAccessPage({ searchParams }: { searchParams?: Promise<{ error?: string; retry?: string; next?: string; event?: string; role?: string; code?: string; codeField?: string; on?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const prefilledEvent = String(resolvedSearchParams?.event || "").trim().slice(0, 80);
@@ -33,7 +35,7 @@ export default async function CrewAccessPage({ searchParams }: { searchParams?: 
         <WestPeekProductionsLogoHomeLink size="md" />
         <p className="mt-6 text-xs font-black uppercase tracking-[0.35em] text-brand-orange">Crew gate</p>
         <h1 className="mt-3 text-4xl font-black tracking-tight">Crew workspace access</h1>
-        <p className="mt-4 text-sm leading-6 text-brand-muted">Use the internal crew password from the Day 1 Operator Packet or your secure production vault. The role you operate as comes with that code. This public gate never displays the password.</p>
+        <p className="mt-4 text-sm leading-6 text-brand-muted">Use the crew password your producer gave you. Production teams keep it in their secure production vault. The role you operate as comes with that code. This public gate never displays the password.</p>
         {/* Refusals sit above the form: at phone width the form is two screens tall. */}
         <GateRefusalNotice error={resolvedSearchParams?.error} retry={resolvedSearchParams?.retry} hint="or ask the producer for the link, which fills the code in for you." />
         {resolvedSearchParams?.error === "superseded" ? <SupersededGateNotice field={resolvedSearchParams?.codeField} replacedAt={resolvedSearchParams?.on} testId="crew-code-superseded" /> : null}

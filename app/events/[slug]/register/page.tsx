@@ -1,7 +1,12 @@
+import { publicEventTabTitle } from "@/services/events/publicEventTabTitle";
 import { LegalFooter } from "@/components/legal/LegalFooter";
 import { EventRegistration } from "@/components/venue/PublicEventPage";
 import { isLinkFreeField } from "@/lib/forms/linkFreeField";
 import { requirePublicEvent } from "@/services/events/requirePublicEvent";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  return publicEventTabTitle((await params).slug, "Register");
+}
 
 export default async function RegisterRoute({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ wait?: string; sent?: string; link?: string }> }) {
   const resolvedParams = await params;

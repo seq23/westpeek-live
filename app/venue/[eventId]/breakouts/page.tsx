@@ -6,6 +6,8 @@ import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { SafeSection } from "@/components/system/SafeSection";
 import { VenueEmptyState } from "@/components/venue/VenueEmptyState";
 
+export const metadata = { title: "Breakouts | West Peek Live" };
+
 export default async function BreakoutsPage({ params }: { params: Promise<{ eventId: string }> }) {
   const resolvedParams = await params;
   await ensureRuntimeEvent(resolvedParams.eventId);

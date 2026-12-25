@@ -332,6 +332,11 @@ export function getEventConfig(slugOrEventId: string | undefined): EventConfigRe
   return record ? (eventConfigs[record.slug] || dynamicEventConfig(record.slug)) : (ownEntry(eventConfigs, code) || dynamicEventConfig(code));
 }
 
+/** A sample event: its files ship with the app, so no owner or client made it. An unknown id is not one. */
+export function isSampleEvent(slugOrEventId: string | undefined): boolean {
+  return Boolean(findEventIndexRecord(slugOrEventId)?.configPath.startsWith("data/events/"));
+}
+
 /**
  * Is this event a demonstration — a sample event shown to people, with nothing real behind it?
  *

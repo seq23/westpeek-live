@@ -58,6 +58,8 @@ function RequestReceived() {
   );
 }
 
+export const metadata = { title: "Plan an event | West Peek Live" };
+
 export default async function RequestEventPage({ searchParams }: { searchParams?: Promise<{ status?: string; field?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const status = resolvedSearchParams?.status;
@@ -121,7 +123,7 @@ export default async function RequestEventPage({ searchParams }: { searchParams?
               </div>
               <div>
                 <label htmlFor="notes" className="text-sm font-black">Notes</label>
-                <textarea id="notes" name="notes" rows={5} placeholder="Anything else producers should know before scoping the event." className="mt-2 w-full rounded-3xl border border-brand-line px-5 py-4 text-sm" />
+                <textarea id="notes" name="notes" rows={5} placeholder="One session or a series? Which platform do you already license? Which moments must not fail?" className="mt-2 w-full rounded-3xl border border-brand-line px-5 py-4 text-sm" />
               </div>
               <TurnstileWidget siteKey={turnstileSiteKey()} action="request_event" />
               <SubmitOnce className="rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Submit event request</SubmitOnce>

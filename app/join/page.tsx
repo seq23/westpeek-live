@@ -20,6 +20,8 @@ const TROUBLE: Record<string, { heading: string; line: string }> = {
   archived: { heading: "This event has been put away", line: "It is over and the recordings are no longer posted. Your host can tell you whether it is coming back." },
 };
 
+export const metadata = { title: "Join an event | West Peek Live" };
+
 export default async function JoinEventPage({ searchParams }: { searchParams?: Promise<{ code?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const typedCode = resolvedSearchParams?.code?.trim();

@@ -12,6 +12,8 @@ import { SupersededGateNotice } from "@/components/access/SupersededGateNotice";
 
 // Day 1 special guest defaults are registry-managed; do not display or hardcode role codes here.
 /** `?event=<code>&code=<role code>` PREFILLS the form (a guest link the crew copied); the guest still presses Continue. */
+export const metadata = { title: "Special guest sign-in | West Peek Live" };
+
 export default async function SpecialGuestAccessPage({ searchParams }: { searchParams?: Promise<{ error?: string; retry?: string; next?: string; event?: string; code?: string; codeField?: string; on?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const prefilledEvent = String(resolvedSearchParams?.event || "").trim().slice(0, 80);
@@ -33,8 +35,8 @@ export default async function SpecialGuestAccessPage({ searchParams }: { searchP
         <h1 className="mt-3 text-4xl font-black tracking-tight">Client, speaker, sponsor, crew-lite, or VIP</h1>
         <p className="mt-4 text-sm leading-6 text-brand-muted">Enter the event code and your role-scoped access password from production. For real events, create these in Event Setup → Access.</p>
         <div className="mt-5 rounded-2xl bg-brand-ash p-4 text-sm leading-6 text-brand-muted">
-          <p className="font-black text-brand-black">Day 1 access</p>
-          <p>Use the role-scoped password from the Day 1 Operator Packet or your secure production vault. This public gate never displays speaker, sponsor, VIP, or client passwords.</p>
+          <p className="font-black text-brand-black">Your password</p>
+          <p>Use the password your producer sent you for your role. Production teams keep it in their secure production vault. This public gate never displays speaker, sponsor, VIP, or client passwords.</p>
         </div>
         {/* Refusals sit above the form, where a phone shows them without scrolling. */}
         {resolvedSearchParams?.error === "superseded" ? <SupersededGateNotice field={resolvedSearchParams?.codeField} replacedAt={resolvedSearchParams?.on} testId="guest-code-superseded" /> : resolvedSearchParams?.error === "too_many" ? <GateRefusalNotice error="too_many" retry={resolvedSearchParams?.retry} hint="the invitation link fills the code in for you." /> : resolvedSearchParams?.error === "unavailable" ? <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800" data-testid="guest-access-unavailable">Can&apos;t check access right now. Try again in a minute.</p> : resolvedSearchParams?.error === "rotated" ? <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800" data-testid="guest-code-rotated">That code was changed by the production team. Ask them for the new link.</p> : resolvedSearchParams?.error ? <p className="mt-4 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-800">That access code did not match a speaker, sponsor, client, or VIP access group for this event.</p> : null}

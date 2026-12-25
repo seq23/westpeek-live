@@ -7,6 +7,8 @@ import { resolvePreviewView } from "@/lib/auth/previewView";
 import { PreviewBanner } from "@/components/preview/PreviewBanner";
 import { SupersededCodeNotice } from "@/components/access/SupersededCodeNotice";
 
+export const metadata = { title: "Stage | West Peek Live" };
+
 export default async function StagePage({ params, searchParams }: { params: Promise<{ eventId: string }>; searchParams?: Promise<{ saved?: string; viewAs?: string; leaveTo?: string; codeChanged?: string }> }) {
   const resolvedParams = await params;
   const query = searchParams ? await searchParams : undefined;

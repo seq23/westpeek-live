@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { WestPeekProductionsLogoHomeLink } from "@/components/brand/WestPeekProductionsLogo";
 import { alreadyAuthorisedDestination } from "@/lib/auth/ownerNeverEntersACode";
 
+export const metadata = { title: "Owner sign-in | West Peek Live" };
+
 export default async function OwnerAccessPage({ searchParams }: { searchParams?: Promise<{ error?: string; retry?: string; next?: string }> }) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   // A cookie that already opens the destination is not asked for the password again.
@@ -35,7 +37,7 @@ export default async function OwnerAccessPage({ searchParams }: { searchParams?:
             </div>
             <button className="w-full rounded-full bg-brand-black px-6 py-3 text-sm font-bold text-white">Enter owner workspace</button>
           </form>
-          <GateExit next={resolvedSearchParams?.next} />
+          <GateExit next={resolvedSearchParams?.next} here="owner" />
       </section>
       </main>
       <LegalFooter variant="compact" />

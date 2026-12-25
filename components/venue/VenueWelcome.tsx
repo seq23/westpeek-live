@@ -9,7 +9,20 @@ import { useEffect, useState } from "react";
  *
  * It replaces FirstVisitCoachStrip. There is no second thing alongside it.
  */
-export function VenueWelcome({ eventId, live, networkingOpen }: { eventId: string; live: boolean; networkingOpen: boolean }) {
+type WelcomeFacts = { live: boolean; networkingOpen: boolean; sample?: boolean };
+
+/** The three things said to a newcomer. A sample never promises a show that will not play. */
+export function welcomeThings(eventId: string, { live, networkingOpen, sample = false }: WelcomeFacts) {
+  const base = `/venue/${eventId}`;
+  const watch = live ? "The show is playing on the main stage right now." : sample ? "On a real show day the show plays on the main stage. This sample has none." : "The show plays on the main stage when it starts.";
+  return [
+    { title: "Watch here", line: watch, href: `${base}/stage` },
+    { title: "Talk here", line: "The chat beside the player is everyone watching. Read it free; register to post.", href: `${base}/stage` },
+    { title: "Meet people there", line: networkingOpen ? "Networking is open. We put you on camera with one other person at a time." : "Networking pairs you with one other person on camera when the crew opens it.", href: `${base}/networking` },
+  ];
+}
+
+export function VenueWelcome({ eventId, live, networkingOpen, sample }: WelcomeFacts & { eventId: string }) {
   const key = `wpl-welcome-${eventId}`;
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -20,16 +33,11 @@ export function VenueWelcome({ eventId, live, networkingOpen }: { eventId: strin
     try { window.localStorage.setItem(key, "dismissed"); } catch { /* private mode: it shows again next time */ }
     setVisible(false);
   }
-  const base = `/venue/${eventId}`;
-  const things = [
-    { title: "Watch here", line: live ? "The show is playing on the main stage right now." : "The show plays on the main stage when it starts.", href: `${base}/stage` },
-    { title: "Talk here", line: "The chat beside the player is everyone watching. Read it free; register to post.", href: `${base}/stage` },
-    { title: "Meet people there", line: networkingOpen ? "Networking is open. We put you on camera with one other person at a time." : "Networking pairs you with one other person on camera when the crew opens it.", href: `${base}/networking` },
-  ];
+  const things = welcomeThings(eventId, { live, networkingOpen, sample });
   return (
     <aside className="rounded-2xl border border-brand-orange/40 bg-brand-orangeSoft p-4" data-testid="venue-welcome">
       <div className="flex items-start justify-between gap-4">
-        <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">You&rsquo;re in</p>
+        <p className="text-xs font-black uppercase tracking-[0.25em] text-brand-orange">Welcome</p>
         <button type="button" onClick={dismiss} className="-mt-1 shrink-0 rounded-full px-3 py-1 text-xs font-black text-slate-700 hover:bg-white/60" data-testid="venue-welcome-dismiss">Got it</button>
       </div>
       <ul className="mt-2 grid gap-x-6 gap-y-2 sm:grid-cols-3">

@@ -2,6 +2,7 @@ import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { applyLiveChatRate, liveChatRateCooldownState } from "@/services/venue/liveChatRateLimit";
 import { LIVE_CHAT_LOCKED_MESSAGE, LIVE_CHAT_SILENCED_MESSAGE, liveChatAttendeeModerationKey, liveChatRateKey, liveChatRoomModerationKey, slowModeSecondsOf, type LiveChatDelta, type LiveChatMessage, type LiveChatModerationState, type LiveChatPosterClass, type LiveChatPostRejection, type LiveChatRoomKind, type LiveChatSlowModeSeconds } from "@/types/liveChat";
 import { refusePreviewWrite } from "@/lib/auth/previewIdentity";
+import { hiddenFromSampleVisitors } from "@/services/venue/sampleTestRows";
 
 export type LiveChatViewer = "attendee" | "crew";
 
@@ -9,8 +10,9 @@ export type LiveChatViewer = "attendee" | "crew";
  * Attendees never receive hidden messages; crew receive everything so the
  * "hidden by <role>" tag can be shown and the message restored.
  */
-export async function listLiveRoomChatMessages(eventId: string, roomKind: LiveChatRoomKind, roomId: string, viewer: LiveChatViewer = "attendee") {
-  return getRuntimeStore().listLiveChatMessages(eventId, roomKind, roomId, { includeHidden: viewer === "crew" });
+export async function listLiveRoomChatMessages(eventId: string, roomKind: LiveChatRoomKind, roomId: string, viewer: LiveChatViewer = "attendee", attendeeId?: string) {
+  const messages = await getRuntimeStore().listLiveChatMessages(eventId, roomKind, roomId, { includeHidden: viewer === "crew" });
+  return viewer === "crew" ? messages : messages.filter((message) => !hiddenFromSampleVisitors(eventId, message.attendeeId, attendeeId, message.displayName, message.message));
 }
 
 export async function appendLiveRoomChatMessage(input: Omit<LiveChatMessage, "id" | "moderationStatus" | "createdAt" | "moderatedBy" | "moderatedAt" | "archivedAt" | "archivedBy"> & { createdAt?: string }) {
@@ -257,7 +259,7 @@ export async function listLiveRoomChatDelta(input: { eventId: string; roomKind: 
     input.attendeeId ? getLiveChatAttendeeModeration(input.eventId, input.roomKind, input.roomId, input.attendeeId) : Promise.resolve({ silenced: false }),
     getRuntimeStore().listLiveChatMessagesSince(input.eventId, input.roomKind, input.roomId, since),
   ]);
-  const gone = (message: LiveChatMessage) => Boolean(message.archivedAt) || (input.viewer !== "crew" && message.moderationStatus === "hidden");
+  const gone = (message: LiveChatMessage) => Boolean(message.archivedAt) || (input.viewer !== "crew" && (message.moderationStatus === "hidden" || hiddenFromSampleVisitors(input.eventId, message.attendeeId, input.attendeeId, message.displayName, message.message)));
   const you = await getLiveChatPostWindow({ eventId: input.eventId, roomKind: input.roomKind, roomId: input.roomId, attendeeId: input.attendeeId, posterClass: input.posterClass, slowModeSeconds: room.slowModeSeconds });
   return {
     cursor: liveChatCursorOf(changed) > since ? liveChatCursorOf(changed) : since,

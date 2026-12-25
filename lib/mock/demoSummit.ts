@@ -297,19 +297,20 @@ function buildRunOfShow(): RunOfShowSegment[] {
 
 /** The day as rooms an attendee can actually be in. Contiguous, so something is always on. */
 const SESSION_PLAN: Array<{ id: string; name: string; description: string; sessionType: Session["sessionType"]; from: number; to: number; capacity: number }> = [
-  { id: "session-doors", name: "Doors Open and Orientation", description: "How the day runs, where everything is, and who is here.", sessionType: "workshop", from: 0, to: 20, capacity: 600 },
+  { id: "session-doors", name: "Doors Open: Welcome and Orientation", description: "How the day runs, where everything is, and who is here.", sessionType: "workshop", from: 0, to: 10, capacity: 600 },
+  { id: "session-opening", name: "Opening: Why We Brought You Together", description: "Nova Capital opens the summit and sets out what the next few hours are for.", sessionType: "workshop", from: 10, to: 20, capacity: 600 },
   { id: "session-keynote", name: "Keynote: Building in the Open", description: "Forty-five minutes on building a company with the work visible.", sessionType: "workshop", from: 20, to: 65, capacity: 600 },
   { id: "session-sponsor-clarity", name: "Sponsor Spotlight: Clarity Systems", description: "A short word from Clarity Systems, and their booth opens.", sessionType: "sponsor_session", from: 65, to: 75, capacity: 600 },
   { id: "session-panel", name: "Investor Panel: What Gets Funded Now", description: "Four investors on what is getting funded and what they are passing on.", sessionType: "panel", from: 75, to: 120, capacity: 600 },
-  { id: "session-qa", name: "Live Q&A with the Panel", description: "Raise your hand and ask the panel yourself, on camera.", sessionType: "roundtable", from: 120, to: 135, capacity: 600 },
+  { id: "session-qa", name: "Live Q&A with the Panel", description: "Raise your hand and ask the panel yourself, on camera.", sessionType: "panel", from: 120, to: 135, capacity: 600 },
   { id: "session-expo-break", name: "Break and Expo Walkabout", description: "Twenty minutes. Walk the expo, or find someone on the People page.", sessionType: "workshop", from: 135, to: 155, capacity: 600 },
-  { id: "session-speed-networking", name: "Speed Networking: Four Minutes Each", description: "Four minutes on camera with one person you have not met, on a loop.", sessionType: "roundtable", from: 155, to: 175, capacity: 300 },
+  { id: "session-speed-networking", name: "Speed Networking: Four Minutes Each", description: "Four minutes on camera with one person you have not met, on a loop.", sessionType: "workshop", from: 155, to: 175, capacity: 300 },
   { id: "session-breakout-a", name: "Breakout A: Founder Lessons", description: "Small-group room with founder case studies and open discussion.", sessionType: "breakout", from: 175, to: 220, capacity: 25 },
   { id: "session-breakout-b", name: "Breakout B: Hiring Before You Are Ready", description: "The first five hires, in the order that actually works.", sessionType: "breakout", from: 175, to: 220, capacity: 25 },
   { id: "session-breakout-c", name: "Breakout C: Pricing Without Flinching", description: "Setting a price, defending it, and changing it in public.", sessionType: "breakout", from: 175, to: 220, capacity: 25 },
   { id: "session-sponsor-northwind", name: "Sponsor Spotlight: Northwind Analytics", description: "A short word from Northwind Analytics after the breakouts.", sessionType: "sponsor_session", from: 220, to: 230, capacity: 600 },
   { id: "session-fireside", name: "Fireside: The Second Hire", description: "The hire after the founders, and what it changes.", sessionType: "workshop", from: 230, to: 265, capacity: 600 },
-  { id: "session-roundtable", name: "Ask Me Anything: The Operators' Hour", description: "Anything you did not get to ask, on camera or in chat.", sessionType: "roundtable", from: 265, to: 280, capacity: 600 },
+  { id: "session-roundtable", name: "Ask Me Anything: The Operators' Hour", description: "Anything you did not get to ask, on camera or in chat.", sessionType: "workshop", from: 265, to: 280, capacity: 600 },
   { id: "session-close", name: "Closing: What Happens Next", description: "Replay, the people you met, and what Nova is doing next.", sessionType: "workshop", from: 280, to: 295, capacity: 600 },
 ];
 
@@ -353,7 +354,7 @@ export const demoSummitSponsors: Sponsor[] = [
 ];
 
 export const demoSummitBooths: SponsorBooth[] = [
-  { ...base, id: "booth-clarity", sponsorId: "sponsor-clarity", name: "Clarity Systems", description: "Operational dashboards for scaling founder teams. Staffed all day; the team answers in booth chat.", ctaLabel: "Book a founder ops demo", ctaUrl: "https://westpeek.live", offerText: "Summit attendees get a free workflow audit.", status: "live", approvalStatus: "approved", leadCount: 42, resourceCount: 3 },
+  { ...base, id: "booth-clarity", sponsorId: "sponsor-clarity", name: "Clarity Systems", description: "Operational dashboards for scaling founder teams. Leave your details at the booth to ask about the audit.", ctaLabel: "Book a founder ops demo", ctaUrl: "https://westpeek.live", offerText: "Summit attendees get a free workflow audit.", status: "live", approvalStatus: "approved", leadCount: 42, resourceCount: 3 },
   { ...base, id: "booth-northwind", sponsorId: "sponsor-northwind", name: "Northwind Analytics", description: "Benchmarks for early-stage companies, built from anonymised operating data.", ctaLabel: "Get the benchmark report", ctaUrl: "https://westpeek.live", offerText: "The 2026 seed-stage benchmark report, free to attendees.", status: "agency_review", approvalStatus: "needs_agency_review", leadCount: 18, resourceCount: 2 },
   { ...base, id: "booth-fernbank", sponsorId: "sponsor-fernbank", name: "Fernbank Legal", description: "Company formation, option pools, and the paperwork nobody enjoys.", ctaLabel: "Book a 15-minute clinic", ctaUrl: "https://westpeek.live", offerText: "Fifteen-minute clinic slots, first come first served.", status: "live", approvalStatus: "approved", leadCount: 11, resourceCount: 4 },
   { ...base, id: "booth-relay", sponsorId: "sponsor-relay", name: "Relay Payroll", description: "Payroll and contractor payments for teams in more than one country.", ctaLabel: "See how it works", ctaUrl: "https://westpeek.live", offerText: "Three months free for teams under twenty.", status: "live", approvalStatus: "approved", leadCount: 7, resourceCount: 1 },

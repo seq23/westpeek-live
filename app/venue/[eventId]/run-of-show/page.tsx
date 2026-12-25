@@ -10,6 +10,8 @@ import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
  * read it. The old title was a producer's phrase for a producer's idea of the schedule, and it
  * only made a guest wonder what the unsafe version said (the owner, 16 Sep 2026).
  */
+export const metadata = { title: "Run of show | West Peek Live" };
+
 export default async function VenueRunOfShowRoute({ params }: { params: Promise<{ eventId: string }> }) {
   const resolvedParams = await params;
   await ensureRuntimeEvent(resolvedParams.eventId);

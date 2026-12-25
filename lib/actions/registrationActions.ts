@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { firstLinkField } from "@/lib/forms/linkFreeField";
 import { getRuntimeStore } from "@/services/runtime/runtimeStoreFactory";
 import { recordAnalyticsEvent } from "@/services/analytics/analyticsEventService";
-import { getEventConfig } from "@/services/events/eventConfigRepository";
+import { getEventConfig, isSampleEvent } from "@/services/events/eventConfigRepository";
+import { publicEventState } from "@/services/events/eventStateResolver";
 import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
 import { findEventRecord } from "@/services/events/eventRepository";
 import { registerOrUpdateAttendee } from "@/services/attendees/attendeeRegistrationService";
@@ -59,6 +60,8 @@ export async function submitEventRegistration(formData: FormData) {
   await ensureRuntimeEvent(eventId);
   const event = getEventConfig(eventId);
   if (!event) throw new Error(`Cannot register for unconfigured event ${eventId}.`);
+  // A finished sample event takes nobody, whatever form sent this: its page says registration is closed.
+  if (isSampleEvent(event.slug) && publicEventState(event.slug) === "ended") redirect(`/events/${encodeURIComponent(event.slug)}/register`);
 
   const createdAt = new Date().toISOString();
   const result = await registerOrUpdateAttendee({ eventId, email, name, company, title, personalWebsite, socialLinks, reasonForAttending, interestingFact, topicsOfInterest, networkingGoals, networkingOptIn, siteCheckRun: siteCheckRun(formData) });
