@@ -233,7 +233,8 @@ test("on stage, a refused or missing camera says so and nothing goes on", async 
   const { crew, attendee, controls } = await approvedOnStage(browser, request, VIEWPORT.width, VIEWPORT.height, undefined, TOUCH);
   for (const fault of ["refused", "missing", "unsupported"] as const) {
     await breakDevices(attendee.page, fault);
-    for (const [index, kind] of (["camera", "mic"] as const).entries()) {
+    for (let index = 0; index < 2; index += 1) {
+      const kind = index === 0 ? "camera" : "mic";
       await controls.getByTestId(`stage-${kind}-toggle`).click();
       await expect(attendee.page.getByTestId("attendee-stage-device-error"), `${kind} ${fault}`).toContainText(SAID[fault][index]);
       await expect(controls).toHaveAttribute(`data-${kind}`, "off");

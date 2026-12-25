@@ -49,7 +49,7 @@ describe("speed networking camera preview", () => {
 });
 
 async function room() {
-  const element = await LiveKitRoomShell({ eventId: "event-summit", roomId: "main-stage", roomType: "stage", role: "attendee", title: "Main stage", description: "The room." });
+  const element = await LiveKitRoomShell({ eventId: "event-summit", roomId: "main-stage", roomType: "main_stage", role: "attendee", title: "Main stage", description: "The room." });
   return renderToStaticMarkup(createElement("div", null, element as ReactNode));
 }
 
