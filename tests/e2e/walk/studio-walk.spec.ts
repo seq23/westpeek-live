@@ -42,8 +42,15 @@ async function makeRoom(page: Page, name: string) {
 }
 
 async function noSidewaysScroll(page: Page, where: string) {
-  const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(extra, `${where} scrolls sideways by ${extra} px`).toBeLessThanOrEqual(1);
+  const { extra, wide } = await page.evaluate(() => {
+    const room = document.documentElement.clientWidth;
+    const past = Array.from(document.querySelectorAll("body *")).filter((el) => el.getBoundingClientRect().right > room + 1);
+    // The deepest offenders: what is inside them fits, so they are the thing to fix.
+    const deepest = past.filter((el) => !past.some((other) => other !== el && el.contains(other)));
+    const name = (el: Element) => `${el.tagName.toLowerCase()} ${el.getAttribute("data-testid") || el.getAttribute("class") || ""} right=${Math.round(el.getBoundingClientRect().right)} "${(el.textContent || "").trim().slice(0, 40)}"`;
+    return { extra: document.documentElement.scrollWidth - room, wide: deepest.slice(0, 4).map(name).join(" | ") };
+  });
+  expect(extra, `${where} scrolls sideways by ${extra} px: ${wide}`).toBeLessThanOrEqual(1);
 }
 
 test("a visitor with no sign-in is turned away from every owner page", async ({ browser }) => {
