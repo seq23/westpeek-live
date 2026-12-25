@@ -7,8 +7,9 @@ import { createInProcessRateLimiter, resetGateAttemptsForTests, setGateLimiterFo
  * nor a viewer of an open one, and floods; and when it cannot tell, it writes nothing.
  */
 const recorded: unknown[] = [];
-const state: { session?: { sessionId: string }; event?: { id: string; status: string } | "down" } = {};
-vi.mock("@/services/analytics/analyticsEventService", () => ({ recordAnalyticsEvent: async (input: unknown) => { recorded.push(input); return { id: "analytics-1" }; } }));
+const state: { session?: { sessionId: string; lastSeenAt?: string }; event?: { id: string; status: string } | "down" } = {};
+const cameIn: string[] = [];
+vi.mock("@/services/analytics/analyticsEventService", () => ({ recordAnalyticsEvent: async (input: unknown) => { recorded.push(input); return { id: "analytics-1" }; }, recordAttendeeSeen: async (eventId: string, sessionId: string) => { cameIn.push(`${eventId}:${sessionId}`); } }));
 vi.mock("@/services/attendees/attendeeSessionService", () => ({ getCurrentAttendeeSession: async () => state.session }));
 vi.mock("@/services/events/eventRepository", () => ({ findEventRecord: async () => { if (state.event === "down") throw new Error("D1_ERROR"); return state.event; } }));
 
@@ -22,6 +23,7 @@ async function post(body: unknown, headers: Record<string, string> = {}, raw?: s
 
 beforeEach(() => {
   recorded.length = 0;
+  cameIn.length = 0;
   state.session = { sessionId: "sess-1" };
   state.event = { id: "evt-1", status: "live" };
   resetGateAttemptsForTests();
@@ -34,6 +36,22 @@ describe("POST /api/analytics", () => {
     const response = await post({ ...OK_BODY, subjectId: "booth-1", metadata: { replayCount: 3, label: "x" } });
     expect(response.status).toBe(200);
     expect(recorded).toEqual([{ eventId: "evt-1", kind: "attendee_joined_lobby", subjectId: "booth-1", metadata: { replayCount: 3, label: "x" } }]);
+  });
+
+  it("counts a registered person as come in on their first venue page, once, and never for a replay", async () => {
+    await post(OK_BODY);
+    expect(cameIn).toEqual(["evt-1:sess-1"]);
+    state.session = { sessionId: "sess-1", lastSeenAt: "2026-12-24T12:00:00Z" };
+    await post(OK_BODY);
+    state.session = { sessionId: "sess-2" };
+    await post({ ...OK_BODY, kind: "replay_watched" });
+    expect(cameIn).toEqual(["evt-1:sess-1"]);
+  });
+
+  it("counts nobody as come in for a viewer with no registration", async () => {
+    state.session = undefined;
+    expect((await post(OK_BODY)).status).toBe(200);
+    expect(cameIn).toEqual([]);
   });
 
   it.each([

@@ -1,11 +1,9 @@
-export function LiveKitVideoSurface({ label = "LiveKit video room" }: { label?: string }) {
+/** Sessions and booths have no video of their own: say so plainly, and point at the stage for a session. */
+export function LiveKitVideoSurface({ stageHref }: { stageHref?: string }) {
   return (
-    <div className="wpl-as-authored flex aspect-video items-center justify-center rounded-3xl bg-slate-950 text-white">
-      <div className="text-center">
-        <p className="text-sm font-medium uppercase tracking-[0.2em] text-brand-orange">LiveKit video surface</p>
-        <p className="mt-2 text-2xl font-semibold">{label}</p>
-        <p className="mt-2 text-sm text-slate-400">Provider: LiveKit primary. Automatic fallback uses Cloudflare Stream before Daily, then Zoom, then Google Meet.</p>
-      </div>
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4" data-testid="venue-no-video">
+      <p className="text-sm text-slate-700">{stageHref ? "No video on this page. The live show plays on the stage." : "This booth has no video."}</p>
+      {stageHref ? <a href={stageHref} className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white">Go to the stage</a> : null}
     </div>
   );
 }

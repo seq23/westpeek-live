@@ -1027,6 +1027,11 @@ export class D1RuntimeStore implements RuntimeStore {
     return session;
   }
 
+  async markAttendeeSeen(eventId: string, sessionId: string, at: string) {
+    const { error } = await this.client.from("attendee_sessions").update({ last_seen_at: at }).eq("session_id", sessionId).eq("event_id", eventId).is("last_seen_at", null);
+    if (error) fail(`attendee_sessions seen: ${error.message}`);
+  }
+
   async listAttendeeSessions(eventId: string, limit = 500) {
     // The 0037 columns are named explicitly, not swept up by `*`, so an unapplied migration is a
     // NAMED stop on the health probe instead of a Diagnose panel quietly reading "Not reported"

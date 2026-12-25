@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { LiveKitRoomClient } from "@/components/video/LiveKitRoomClient";
+import { guestVideoMessage } from "@/services/video/guestVideoMessage";
 
 interface Props {
   eventId: string;
@@ -30,7 +31,7 @@ export function BreakoutVideoJoinPanel({ eventId, roomId, displayName, attendeeI
       });
       const json = await response.json();
       if (!response.ok || !json.ok || !json.result?.token?.token || !json.result?.livekitUrl) {
-        throw new Error(json.error || "Breakout video token was not issued.");
+        throw new Error(guestVideoMessage(json, "Breakout video could not be loaded."));
       }
       setJoin({
         token: json.result.token.token,

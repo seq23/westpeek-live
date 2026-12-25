@@ -42,7 +42,13 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
   const errors: string[] = [];
   const watch = (who: string, target: Page) => {
     target.on("pageerror", (error) => errors.push(`${who}: ${error.message.slice(0, 200)}`));
-    target.on("console", (message) => { if (message.type() === "error") errors.push(`${who}: ${message.text().slice(0, 200)}`); });
+    target.on("console", (message) => {
+      if (message.type() !== "error") return;
+      const url = message.location().url;
+      // A local run has no video service, so the token route refuses with a 503 on purpose. Only that one is excused.
+      if (/\b503\b/.test(message.text()) && url.endsWith("/api/video/livekit-token")) return say(who, "video token refused", "expected: this run has no video service");
+      errors.push(`${who}: ${message.text().slice(0, 200)} ${url}`);
+    });
   };
   let pictures = 0;
   const picture = async (target: Page, name: string) => {
@@ -183,6 +189,7 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     say("speaker", "ran and recorded the tech check", await text(speaker.getByTestId("speaker-tech-check-recorded")));
     await gotoAndAssert(speaker, `/speaker/events/${eventId}/green-room`);
     await expect(speaker.getByTestId("speaker-green-room")).toBeVisible();
+    await expect(speaker.getByTestId("guest-room-video-message")).toHaveText("Video is not available right now. Try again in a moment.", { timeout: 30_000 });
     await picture(speaker, "speaker-green-room-390");
 
     // 4. The crew writes the speaker's cue cards.
@@ -318,6 +325,37 @@ test("a TEST show from the first cue to the morning report, everyone in their ow
     await picture(crew, "crew-ended-390");
     await gotoAndAssert(client, `/client/${slug}/events/${eventId}/reports`);
     await picture(client, "client-report-320");
+
+    // 12b. The owner reads what Miles kept from the client's note, then deletes it (this run's TEST client only).
+    const owner = await windowFor("owner", 320);
+    await owner.goto("/production-access/owner");
+    await owner.getByLabel(/owner master password/i).fill(process.env.E2E_OWNER_PASSWORD || process.env.OWNER_MASTER_ACCESS_PASSWORD || requiredDay1Default("OWNER_MASTER_ACCESS_PASSWORD"));
+    await owner.getByRole("button", { name: /enter owner workspace/i }).click();
+    await owner.waitForURL(/\/app/);
+    await gotoAndAssert(owner, "/app/owner/miles-memory");
+    const kept = owner.locator('[data-testid^="miles-memory-client-"]').filter({ hasText: name });
+    await expect(kept).toContainText(note);
+    say("owner", "read what Miles kept", await text(kept));
+    const widths = [320, 390];
+    for (const width of widths) {
+      await owner.setViewportSize({ width, height: 844 });
+      await picture(owner, `owner-memory-notes-${width}`);
+    }
+    await kept.getByRole("link", { name: "Delete these notes" }).click();
+    const confirm = owner.getByTestId("miles-memory-confirm");
+    await expect(confirm).toContainText("This cannot be undone.");
+    for (const width of widths) {
+      await owner.setViewportSize({ width, height: 844 });
+      for (const control of [confirm.getByTestId("miles-memory-yes"), confirm.getByRole("link", { name: "Keep them" })]) {
+        expect((await control.boundingBox())!.height, `memory delete at ${width}: 44 px`).toBeGreaterThanOrEqual(43.5);
+      }
+      await picture(owner, `owner-memory-confirm-${width}`);
+    }
+    await confirm.getByTestId("miles-memory-yes").click();
+    await expect(owner.getByTestId("miles-memory-result")).toHaveAttribute("data-result", "forgotten");
+    await expect(kept).toHaveCount(0);
+    say("owner", "pressed Yes, delete", await text(owner.getByTestId("miles-memory-result")));
+    await picture(owner, "owner-memory-deleted-390");
 
     // 13. The morning report, written out and not sent.
     const event = await ensureRuntimeEvent(eventId);

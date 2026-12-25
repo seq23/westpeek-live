@@ -52,16 +52,16 @@ export function LiveKitRoomClient({
     <div className="wpl-as-authored rounded-3xl border border-white/10 bg-black/40 p-6">
       {!connect ? (
         <div className="wpl-as-authored flex aspect-video flex-col items-center justify-center rounded-2xl border border-brand-orange/30 bg-slate-900 p-6 text-center">
-          <p className="text-lg font-semibold">LiveKit room is ready</p>
+          <p className="text-lg font-semibold">The video room is ready</p>
           <p className="mt-2 max-w-xl text-sm text-slate-400">
-            A server-issued LiveKit token is available. Join when the producer is ready to start the room session.
+            Join when your host says it is time.
           </p>
           <button
             type="button"
             onClick={() => setConnect(true)}
             className="mt-5 rounded-full bg-brand-orange px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-[#d94d13]"
           >
-            Join LiveKit room
+            Join video
           </button>
         </div>
       ) : (

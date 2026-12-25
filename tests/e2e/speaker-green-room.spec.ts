@@ -154,6 +154,7 @@ test("speaker: identity → green room → tech check → cue cards → paste/ap
 
   // Bring to stage → speaker sees "Go on stage" → on-stage surface; send backstage → gone.
   await gotoAndAssert(speaker.page, `/speaker/events/${eventId}/backstage`);
+  await expect(speaker.page.locator("main")).not.toContainText("stage token");
   await expect(speaker.page.getByTestId("speaker-on-stage")).toHaveAttribute("data-stage-grant", "backstage");
   await crew.getByTestId(`bring-to-stage-${speakerId}`).click();
   await expect(crew.getByTestId(`speaker-row-${speakerId}`)).toHaveAttribute("data-stage-status", "invited");
@@ -168,6 +169,7 @@ test("speaker: identity → green room → tech check → cue cards → paste/ap
   await crew.getByTestId(`send-backstage-${speakerId}`).click();
   await expect(crew.getByTestId(`speaker-row-${speakerId}`)).toHaveAttribute("data-stage-status", "backstage");
   await gotoAndAssert(speaker.page, `/speaker/events/${eventId}/backstage`);
+  await expect(speaker.page.locator("main")).not.toContainText("stage token");
   await expect(speaker.page.getByTestId("speaker-on-stage")).toHaveAttribute("data-stage-grant", "backstage");
   await expect(speaker.page.getByTestId("guest-room-video-main_stage")).toHaveCount(0);
 

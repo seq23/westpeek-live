@@ -81,12 +81,23 @@ describe("a sponsor's own numbers after the show", () => {
     expect(html).not.toContain("shared their details at your booth.</li>");
   });
 
+  it("says no leads yet only when it read the store and found none", async () => {
+    const saved = snapshot.sponsorLeadOptIns;
+    snapshot.sponsorLeadOptIns = [];
+    try {
+      expect(await page("leads")).toContain("No leads yet. They appear here when an attendee chooses to share their details at your booth. Name your booth first so it is in the Expo.");
+    } finally {
+      snapshot.sponsorLeadOptIns = saved;
+    }
+  });
+
   it("says it could not read, and never a zero, when the store is down", async () => {
     state.readFails = true;
     for (const surface of ["report", "leads"] as const) {
       const html = await page(surface);
       expect(html).toContain("We couldn’t read your");
       expect(html).not.toMatch(/\d (people|person|attendee)/);
+      expect(html).not.toContain("No leads yet");
     }
   });
 
@@ -96,6 +107,7 @@ describe("a sponsor's own numbers after the show", () => {
       const html = await page(surface);
       expect(html).toContain("We couldn’t read your");
       expect(html).not.toContain("Attendee a");
+      expect(html).not.toContain("No leads yet");
     }
   });
 });

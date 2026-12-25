@@ -321,6 +321,8 @@ export interface RuntimeStore {
   deleteEventTemplate(id: string): Promise<void>;
   upsertAttendeeSession(session: AttendeeSession): Promise<AttendeeSession>;
   getAttendeeSession(eventId: string, sessionId: string): Promise<AttendeeSession | undefined>;
+  /** Sets lastSeenAt on a session that has none. Changes nothing else, and never an earlier time. */
+  markAttendeeSeen(eventId: string, sessionId: string, at: string): Promise<void>;
   /** Every session of an event, newest heartbeat first: the Diagnose panel's one read for the roster. */
   listAttendeeSessions(eventId: string, limit?: number): Promise<AttendeeSession[]>;
   upsertAttendeeAgendaIntent(intent: AttendeeAgendaIntent): Promise<AttendeeAgendaIntent>;

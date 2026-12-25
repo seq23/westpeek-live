@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { LiveKitRoomClient } from "@/components/video/LiveKitRoomClient";
+import { guestVideoMessage } from "@/services/video/guestVideoMessage";
 import type { LiveKitRoomSurface } from "@/types/livekitRoomUi";
 
 /**
@@ -25,8 +26,8 @@ export function GuestRoomVideo({ eventId, roomId, roomType, role, displayName, t
           setToken(json.result.token.token);
           setServerUrl(json.result.livekitUrl);
           setPermissions({ canPublishAudio: Boolean(json.permissions?.canPublishAudio), canPublishVideo: Boolean(json.permissions?.canPublishVideo), canShareScreen: Boolean(json.permissions?.canShareScreen) });
-        } else setError(json.error || "The video room is not ready.");
-      } catch { if (!cancelled) setError("The video room token could not be loaded."); }
+        } else setError(role === "speaker" ? guestVideoMessage(json, "The video room is not ready.") : json.error || "The video room is not ready.");
+      } catch { if (!cancelled) setError("The video room could not be loaded."); }
     }
     load();
     return () => { cancelled = true; };

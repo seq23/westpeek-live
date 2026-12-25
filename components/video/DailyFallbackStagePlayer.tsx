@@ -10,7 +10,7 @@ interface DailyFallbackStagePlayerProps {
   volume: number;
 }
 
-export function DailyFallbackStagePlayer({ eventId, roomId, displayName, muted, volume }: DailyFallbackStagePlayerProps) {
+export function DailyFallbackStagePlayer({ eventId, roomId, displayName }: DailyFallbackStagePlayerProps) {
   const [dailyUrl, setDailyUrl] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
   useEffect(() => {
@@ -30,6 +30,6 @@ export function DailyFallbackStagePlayer({ eventId, roomId, displayName, muted, 
     load();
     return () => { cancelled = true; };
   }, [eventId, roomId, displayName]);
-  if (error) return <div className="rounded-3xl border border-amber-300/30 bg-amber-950/30 p-6 text-amber-50"><p className="font-black">Backup stream is being prepared.</p><p className="mt-2 text-sm">{error}</p></div>;
-  return <DailyVideoRoom roomUrl={dailyUrl} title="Daily backup stage" description={`Backup stream loaded with attendee-safe token. Preferred volume: ${Math.round(volume * 100)}%, muted: ${muted ? "yes" : "no"}.`} />;
+  if (error) return <div className="rounded-3xl border border-amber-300/30 bg-amber-950/30 p-6 text-amber-50"><p className="font-black">Backup stream is being prepared.</p><p className="mt-2 text-sm">Reload this page in a minute to try again.</p></div>;
+  return <DailyVideoRoom roomUrl={dailyUrl} title="Backup stage" description="The production team has moved the show to a backup stage. You can stay on this page." />;
 }
