@@ -96,7 +96,7 @@ function useDeadlineCountdown(secondsFromServer: number, receivedKey: string) {
 }
 
 /** The local camera, with no LiveKit room behind it: the setup beat is a mirror, not a meeting. */
-function CameraPreview({ testId }: { testId: string }) {
+export function CameraPreview({ testId }: { testId: string }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [denied, setDenied] = useState(false);
   useEffect(() => {
