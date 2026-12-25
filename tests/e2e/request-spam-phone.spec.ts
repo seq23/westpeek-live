@@ -39,13 +39,17 @@ function seedWaitingRequest(id: string, company: string) {
   writeFileSync(STORE, JSON.stringify(snapshot, null, 2));
 }
 
-/** The row a marked submission leaves in the database, put in by hand for the same reason. */
+/**
+ * The row a marked submission leaves in the database, put in by hand for the same reason. It is
+ * seeded as "passed": both widths share one local store, and a fifth unchecked row in a day would
+ * trip the site's cap on unchecked requests before the next width sends its form.
+ */
 function seedCheckRow(id: string, company: string, eventId: string) {
   const snapshot = JSON.parse(readFileSync(STORE, "utf8"));
   const at = new Date().toISOString();
   snapshot.eventRequests = [
     ...(snapshot.eventRequests || []),
-    { id, name: "Smoke TEST site check", email: "smoke-test@example.com", company, eventType: "Summit", budgetRange: "under_5k", state: "declined", declineReason: "site check (automatic) smoke-run-0001", declinedAt: at, eventId, botCheck: "unchecked", createdAt: at, updatedAt: at },
+    { id, name: "Smoke TEST site check", email: "smoke-test@example.com", company, eventType: "Summit", budgetRange: "under_5k", state: "declined", declineReason: "site check (automatic) smoke-run-0001", declinedAt: at, eventId, botCheck: "passed", createdAt: at, updatedAt: at },
   ];
   writeFileSync(STORE, JSON.stringify(snapshot, null, 2));
 }
