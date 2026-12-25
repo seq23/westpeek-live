@@ -38,6 +38,10 @@ export function pagePoll(read: (signal: AbortSignal) => Promise<unknown>) {
     away = false;
     void run();
   };
+  // WebKit cuts requests off before pagehide when the next document commits, so what is in flight is
+  // stopped as soon as the page starts to leave. It does not set `away`: a navigation that is called
+  // off, or a download link, never fires pageshow, and the next tick must still read.
+  window.addEventListener("beforeunload", abortAll);
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", comeBack);
 
@@ -46,6 +50,7 @@ export function pagePoll(read: (signal: AbortSignal) => Promise<unknown>) {
     stop() {
       stopped = true;
       abortAll();
+      window.removeEventListener("beforeunload", abortAll);
       window.removeEventListener("pagehide", leave);
       window.removeEventListener("pageshow", comeBack);
     },
