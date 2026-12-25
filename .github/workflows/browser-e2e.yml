@@ -62,6 +62,17 @@ jobs:
       - name: Install Chromium and its system libraries
         run: npx playwright install --with-deps chromium
 
+      # The stage footer test joins a real LiveKit server (tests/e2e/stage-link.spec.ts); the release is
+      # pinned and checked against its published digest.
+      - name: Install the LiveKit server
+        run: |
+          set -Eeuo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/livekit.tar.gz" https://github.com/livekit/livekit/releases/download/v1.14.1/livekit_1.14.1_linux_amd64.tar.gz
+          echo "29343c0fec9fd0ef87e68fd339eb7aae4b8c9c22217db7b5695bb0290f91eb54  $RUNNER_TEMP/livekit.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/livekit.tar.gz" -C "$RUNNER_TEMP" livekit-server
+          echo "LIVEKIT_SERVER_BIN=$RUNNER_TEMP/livekit-server" >> "$GITHUB_ENV"
+          echo "LIVEKIT_NODE_IP=$(hostname -I | awk '{print $1}')" >> "$GITHUB_ENV"
+
       - name: Run the browser suite
         env:
           SPEC: ${{ github.event_name == 'workflow_dispatch' && inputs.spec || '' }}

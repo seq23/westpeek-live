@@ -6,6 +6,7 @@ import { AudioTrack, LiveKitRoom, useTracks, ParticipantTile, GridLayout } from 
 import { Room, Track } from "livekit-client";
 import type { AttendeePublishGrant } from "@/components/video/AttendeeStageControls";
 import { StageClientHeartbeat } from "@/components/video/StageClientHeartbeat";
+import { stageLinkWithError, watchStageLink, type StageLink } from "@/lib/video/stageLink";
 
 /** The production feed's participant identity, as minted by the ingress service. */
 export function isProductionFeedIdentity(identity: string | undefined) {
@@ -78,9 +79,11 @@ interface Props {
   hideFeed?: boolean;
   /** A camera show (for the "host is off camera" wording when nobody is publishing). */
   cameraShow?: boolean;
+  /** Told what this browser's connection to the room is doing, for the footer. */
+  onLinkChange?: (link: StageLink) => void;
 }
 
-export function LiveKitIngressStagePlayer({ eventId, roomId, displayName, onIngressDropAfterLive, muted, volume, initialBufferMs = 4_000, publishGrant, room: givenRoom, tokenRole = "attendee", hideFeed = false, cameraShow = false }: Props) {
+export function LiveKitIngressStagePlayer({ eventId, roomId, displayName, onIngressDropAfterLive, muted, volume, initialBufferMs = 4_000, publishGrant, room: givenRoom, tokenRole = "attendee", hideFeed = false, cameraShow = false, onLinkChange }: Props) {
   const [token, setToken] = useState<string | undefined>();
   const [serverUrl, setServerUrl] = useState<string | undefined>();
   const [tokenCanPublish, setTokenCanPublish] = useState(false);
@@ -153,6 +156,11 @@ export function LiveKitIngressStagePlayer({ eventId, roomId, displayName, onIngr
       onIngressDropAfterLive(error);
     }
   }, [error, startedOnce, onIngressDropAfterLive]);
+
+  const [roomLink, setRoomLink] = useState<StageLink>("connecting");
+  useEffect(() => (room ? watchStageLink(room, setRoomLink) : undefined), [room]);
+  const link = removed ? "not-connected" : stageLinkWithError(roomLink, Boolean(error), startedOnce);
+  useEffect(() => { onLinkChange?.(link); }, [link, onLinkChange]);
 
   const consumptionState = removed ? "removed" : token && serverUrl ? "token-issued" : error ? "token-error" : "loading";
 
