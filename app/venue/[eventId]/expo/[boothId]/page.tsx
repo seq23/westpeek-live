@@ -1,13 +1,14 @@
 import { buildVirtualVenueModel, findBooth } from "@/services/venue";
 import { SponsorBoothExperience } from "@/components/venue/SponsorBoothExperience";
 import { VenuePageShell } from "@/components/venue/VenuePageShell";
-import { ensureRuntimeEvent } from "@/services/events/runtimeEventOverlay";
+import { requireEventRecord } from "@/services/events/requirePublicEvent";
 import { withRuntimeBooths } from "@/services/guests/runtimeBooths";
 import { getSponsorBooth } from "@/services/guests/guestStateService";
 
 export default async function BoothPage({ params }: { params: Promise<{ eventId: string; boothId: string }> }) {
   const resolvedParams = await params;
-  await ensureRuntimeEvent(resolvedParams.eventId);
+  // Pages render beside their layout, so without this an unknown event crashes here (logged) behind the 404.
+  await requireEventRecord(resolvedParams.eventId);
   const model = await withRuntimeBooths(buildVirtualVenueModel(resolvedParams.eventId));
   const booth = findBooth(model.booths, resolvedParams.boothId);
   const runtimeBooth = await getSponsorBooth(resolvedParams.eventId, resolvedParams.boothId).catch(() => undefined);

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { isDeployedBrowserRun, loginAsMasterOperator, loginAsOperator } from "./helpers/roleJourney";
+import { requiredDay1Default } from "./helpers/day1AccessDefaults";
+import { isDeployedBrowserRun, loginAsOperator } from "./helpers/roleJourney";
 
 // A guest mistypes the link on a flyer, on their phone, minutes before the show. Against the
 // production build: the answer is a real 404 with a page that offers the event-code door, and a
@@ -51,7 +52,11 @@ test("an unknown venue link answers 404 on every page, and a demo event opens th
 test("behind sign-in, an unknown event is a 404 too, and a demo event still opens", async ({ page }) => {
   test.skip(isDeployedBrowserRun(), "needs the local gate password");
   test.setTimeout(120_000);
-  await loginAsMasterOperator(page);
+  // The owner may open every area. An operator is turned back at the speaker, sponsor and client gates, as before.
+  await page.goto("/production-access/owner");
+  await page.getByLabel(/owner master password/i).fill(process.env.E2E_OWNER_PASSWORD || process.env.OWNER_MASTER_ACCESS_PASSWORD || requiredDay1Default("OWNER_MASTER_ACCESS_PASSWORD"));
+  await page.getByRole("button", { name: /enter owner workspace/i }).click();
+  await page.waitForURL(/\/app/, { timeout: 15_000 });
   for (const address of ROLE_PAGES) {
     const unknown = (await page.goto(address("zzz-not-real")))!;
     await expect(page.getByRole("heading", { name: "We can't find that event" })).toBeVisible();

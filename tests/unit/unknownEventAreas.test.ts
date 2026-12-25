@@ -33,7 +33,9 @@ import SpeakerNotFound from "@/app/speaker/events/not-found";
 import SponsorEventLayout from "@/app/sponsor/events/[eventId]/layout";
 import SponsorNotFound from "@/app/sponsor/events/not-found";
 import VenueEventLayout from "@/app/venue/[eventId]/layout";
+import BoothPage from "@/app/venue/[eventId]/expo/[boothId]/page";
 import VenueNotFound from "@/app/venue/not-found";
+import SessionRoomPage from "@/app/venue/[eventId]/sessions/[sessionId]/page";
 import { createDbClient, type D1DatabaseLike } from "@/lib/d1/query";
 import type { WorkspaceActor } from "@/lib/auth/workspaceActor";
 import { createEventRecord, findEventRecord } from "@/services/events/eventRepository";
@@ -97,6 +99,13 @@ describe("links into an event area", () => {
       await expect(open(area, event.id)).resolves.toBeTruthy();
     });
   }
+
+  it("the session and booth pages, which render beside the layout, give the same 404 and do not crash", async () => {
+    const pages = (eventId: string) =>
+      [SessionRoomPage, BoothPage].map((page) => (page as (props: unknown) => Promise<unknown>)({ params: Promise.resolve({ eventId, sessionId: "session-main", boothId: "booth-clarity" }) }));
+    for (const unknown of pages("zzz-not-real")) await expect(unknown).rejects.toMatchObject(NOT_FOUND);
+    for (const demo of pages("demo")) await expect(demo).resolves.toBeTruthy();
+  });
 
   it("a join code, with or without its hyphen, still lands on its event", async () => {
     const event = (await findEventRecord((await createEventRecord({ name: "Flyer Night", when: "now" }, owner)).id))!;
