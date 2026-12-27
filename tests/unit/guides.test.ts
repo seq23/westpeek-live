@@ -95,7 +95,15 @@ describe("planning guides", () => {
   });
 
   it("carries none of the unconfirmed claims left behind on the old pages", async () => {
-    const unconfirmed = [/\b400\b/, /since 20\d\d/i, /from our own shows/i, /\brecheck/i, /\bfounder\b/i, /checked (january|december) 20\d\d/i];
+    const unconfirmed = [
+      /\b400\b/,
+      /since 20\d\d/i,
+      /from our own shows/i,
+      /\brecheck/i,
+      /\bfounder\b/i,
+      /checked (january|december) 20\d\d/i,
+      /technical director and host at minimum/i,
+    ];
     for (const [name, text] of await visible()) for (const claim of unconfirmed) expect(text, name).not.toMatch(claim);
     expect(content).not.toMatch(/@|mailto:/);
   });

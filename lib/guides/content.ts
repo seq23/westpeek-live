@@ -1172,10 +1172,6 @@ export const GUIDES: Guide[] = [
    [
     "Timeline",
     "Send the details at eight weeks out for a large event."
-   ],
-   [
-    "Staffing",
-    "Priced by crew: producer, technical director and host at minimum, with more people as tracks and speakers grow."
    ]
   ],
   "body": [
