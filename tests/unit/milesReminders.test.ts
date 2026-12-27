@@ -424,12 +424,20 @@ describe("the morning report", () => {
     expect(to()).toEqual(["sequoia@example.com"]);
   });
 
-  it("sends no report for a show that recorded nothing", async () => {
-    await team(["Sequoia", "sequoia@example.com"]);
-    await approve("morning_report");
-    await switchOn();
-    expect((await runReminders(MORNING_AFTER)).note).toContain("recorded nothing");
-    expect(mails).toEqual([]);
+  // The report reads the show at the real time, so the machine's clock is set too: before the show, during it,
+  // and each day of the week after it (27 Dec 2026 is a Sunday).
+  const CLOCKS = ["2026-12-25T12:00:00.000Z", "2026-12-25T23:30:00.000Z", ...Array.from({ length: 7 }, (_, day) => new Date(Date.parse("2026-12-27T00:30:00.000Z") + day * 86_400_000).toISOString())];
+  it.each(CLOCKS)("sends no report for a show that recorded nothing (machine clock %s)", async (clock) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(clock) });
+    try {
+      await team(["Sequoia", "sequoia@example.com"]);
+      await approve("morning_report");
+      await switchOn();
+      expect((await runReminders(MORNING_AFTER)).note).toContain("recorded nothing");
+      expect(mails).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("never calls an unmarked segment on time", () => {
