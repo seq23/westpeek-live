@@ -143,7 +143,7 @@ export function MilesConcierge({ eventId, surface, initialAsks, collapsed = fals
               <button key={button} type="button" disabled={disabled} onClick={() => press(button)} data-testid={`miles-button-${button}`} className={`min-h-12 rounded-2xl px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${button === "person" ? "bg-slate-950 text-white" : "border border-slate-300 bg-white text-slate-950"}`}>{label}</button>
             ))}
           </div>
-          <p className="mt-3 text-sm leading-6 text-slate-700" data-testid="miles-standing-line">{MILES_STANDING_LINE}</p>
+          <p className="mt-3 text-xs leading-5 text-slate-700" data-testid="miles-standing-line">{MILES_STANDING_LINE}</p>
           {typed ? (
             <form className="mt-4 grid gap-2 border-t border-brand-line pt-4" onSubmit={(event) => { event.preventDefault(); ask(); }} data-testid="miles-ask-form">
               <p id={`miles-notice-${surface}`} className="text-sm leading-6 text-slate-700" data-testid="miles-notice">{milesTypedNotice(googleBackup)} <a href="/privacy" className="font-semibold underline">Privacy</a></p>
