@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildEventReport } from "@/services/reports/eventReport";
-import { computeShowProgress } from "@/services/run-of-show/showProgress";
+import { computeShowProgress, endedShowProgress, type ShowMark } from "@/services/run-of-show/showProgress";
 import { emptyRuntimeSnapshot } from "@/services/runtime/runtimeStore";
 import type { ShowSegment } from "@/services/run-of-show/eventShow";
 
@@ -19,6 +19,15 @@ describe("the post-event report", () => {
     const report = buildEventReport(E, emptyRuntimeSnapshot(), show, []);
     expect(report.hasData).toBe(false);
     expect(report.sections.find((section) => section.id === "engagement")?.figures).toEqual([]);
+  });
+
+  it("the clock passing a part is not a record of it: only a mark or an ended show is", () => {
+    const has = (at: string, marks: ShowMark[] = []) => buildEventReport(E, emptyRuntimeSnapshot(), computeShowProgress(SEGMENTS, marks, Date.parse(at)), []).hasData;
+    // During the show, minutes after it, and weeks after it, with nobody touching anything.
+    for (const at of ["2026-10-30T18:05:00.000Z", "2026-10-30T18:40:00.000Z", "2026-12-27T00:30:00.000Z"]) expect(has(at), at).toBe(false);
+    for (const action of ["mark_live", "mark_complete", "skip"] as const) expect(has("2026-10-31T13:00:00.000Z", [{ segmentId: "panel", action, createdAt: "2026-10-30T18:15:00.000Z" }]), action).toBe(true);
+    const ended = endedShowProgress(computeShowProgress(SEGMENTS, [], Date.parse("2026-10-31T13:00:00.000Z")), Date.parse("2026-10-30T18:40:00.000Z"), new Set<string>());
+    expect(buildEventReport(E, emptyRuntimeSnapshot(), ended, []).hasData).toBe(true);
   });
 
   it("counts only this event's rows, people once, and segments from the producer's marks", () => {

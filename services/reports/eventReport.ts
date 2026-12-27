@@ -100,7 +100,9 @@ export function buildEventReport(eventId: string, snapshot: ReportSnapshot, show
     { id: "engagement", title: "Engagement", figures: engagement.filter((item) => item.value > 0) },
     { id: "show", title: "The show", figures: show_.filter((item) => (!optionalShow.has(item.id) || item.value > 0) && !(unknownParts && timed.has(item.id))) },
   ];
-  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || segments.some((segment) => segment.timing !== "not_run" && segment.timing !== "unknown");
+  // A part the clock alone calls over was written down by nobody. It ran only if the producer marked it (the show clock writes marks too) or ended the show.
+  const ran = show.segments.some((run) => run.decidedBy === "mark" || Boolean(run.actualStartAt) || (show.ended === true && run.state === "done"));
+  const hasData = unsaved > 0 || registered > 0 || analytics.length > 0 || chat.length > 0 || incidents.length > 0 || ran;
   return { eventId, sections, segments, hasData, unsaved };
 }
 
