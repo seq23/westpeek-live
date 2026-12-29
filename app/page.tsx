@@ -3,6 +3,12 @@ import { LegalFooter } from "@/components/legal/LegalFooter";
 import { WestPeekLiveWordmark } from "@/components/brand/WestPeekLiveWordmark";
 import { WestPeekProductionsLogo } from "@/components/brand/WestPeekProductionsLogo";
 
+export const metadata = {
+  title: "West Peek Live! | Virtual and Hybrid Event Production Platform",
+  description: "An event production platform for agencies and production teams, and managed virtual and hybrid events for clients: attendee venues, production command centers, run-of-show control and reporting.",
+  alternates: { canonical: "https://westpeek.live/" },
+};
+
 export default function HomePage() {
   return (
     <>

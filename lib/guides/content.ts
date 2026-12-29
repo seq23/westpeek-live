@@ -503,6 +503,21 @@ export const GUIDES: Guide[] = [
    },
    {
     "t": "h2",
+    "c": "If you are comparing Hopin alternatives"
+   },
+   {
+    "t": "p",
+    "c": [
+     "RingCentral Events is the successor to Hopin Events following the 2023 acquisition, as RingCentral explains on ",
+     {
+      "href": "https://www.ringcentral.com/pricing/events",
+      "text": "its Events product page"
+     },
+     ". If you used Hopin for several tracks, networking and sponsor areas, make those needs part of your comparison. Ask whether you are buying a platform for your own producers to operate, or a production service that runs the event for you. Test the attendee journey before you decide."
+    ]
+   },
+   {
+    "t": "h2",
     "c": "Seven questions that sort the field"
    },
    {
@@ -2429,6 +2444,25 @@ export const GUIDES: Guide[] = [
      [
       "The two or three moments where they hand off to someone else."
      ]
+    ]
+   },
+   {
+    "t": "h2",
+    "c": "How do StreamYard and LiveKit fit a backup plan?"
+   },
+   {
+    "t": "p",
+    "c": [
+     {
+      "href": "https://streamyard.com/",
+      "text": "StreamYard"
+     },
+     " offers a browser-based studio for producing, broadcasting and recording video. ",
+     {
+      "href": "https://docs.livekit.io/intro/basics/",
+      "text": "LiveKit"
+     },
+     " provides real-time media and data infrastructure that developers integrate into applications. They serve different roles, so comparing the two names alone is not an event plan. Decide who runs the studio, who owns the attendee room, and what the crew switches to if either fails. Rehearse that transition on the actual system."
     ]
    },
    {
