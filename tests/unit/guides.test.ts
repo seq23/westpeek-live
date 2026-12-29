@@ -4,6 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import GuidesHubPage, { metadata as hubMetadata } from "@/app/guides/page";
+import { metadata as homeMetadata } from "@/app/page";
 import GuidePage, { generateMetadata } from "@/app/guides/[slug]/page";
 import { GUIDES, HUB_GROUPS } from "@/lib/guides/content";
 import { guideJsonLd } from "@/lib/guides/jsonLd";
@@ -64,6 +65,24 @@ describe("planning guides", () => {
       }
       for (const slug of guide.related) expect(slugs, `${guide.slug} related`).toContain(slug);
     }
+  });
+
+  it("preserves buyer intent redirected from the old comparison pages with primary source links", async () => {
+    const platform = renderToStaticMarkup(await GuidePage(params("how-to-choose-a-virtual-event-platform")));
+    expect(platform).toContain("Hopin alternatives");
+    expect(platform).toContain("RingCentral Events");
+    expect(platform).toContain('href="https://www.ringcentral.com/pricing/events"');
+    const backup = renderToStaticMarkup(await GuidePage(params("virtual-event-rehearsal-and-backup")));
+    expect(backup).toContain("StreamYard");
+    expect(backup).toContain("LiveKit");
+    expect(backup).toContain('href="https://streamyard.com/"');
+    expect(backup).toContain('href="https://docs.livekit.io/intro/basics/"');
+  });
+
+  it("describes the public product and its managed production service in homepage metadata", () => {
+    expect(homeMetadata.title).toContain("Virtual and Hybrid Event Production Platform");
+    expect(homeMetadata.description).toContain("managed virtual and hybrid events");
+    expect(homeMetadata.alternates.canonical).toBe("https://westpeek.live/");
   });
 
   it("offers the run of show template on its own page", async () => {
